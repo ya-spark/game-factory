@@ -356,8 +356,10 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen> {
     final b = _boardFor(context, p, index);
     final prompt = (p.item.json['prompt'] as String?) ?? 'Find the pairs.';
     final limit = b.timeLimit;
+    // Short landscape window (a phone on its side): tighter padding and cards, so the board fits without scrolling.
+    final short = MediaQuery.sizeOf(context).height < 520;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(short ? 8 : 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -425,7 +427,7 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen> {
               style: theme.textTheme.titleLarge,
             ),
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: short ? 6 : 16),
           LayoutBuilder(
             builder: (context, c) {
               // Few columns keep cards big; at large text a card grows with its text.
@@ -436,10 +438,10 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen> {
                 itemCount: b.cards.length,
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: cols,
-                  crossAxisSpacing: 8,
-                  mainAxisSpacing: 8,
-                  mainAxisExtent:
-                      96 * MediaQuery.textScalerOf(context).scale(1),
+                  crossAxisSpacing: short ? 6 : 8,
+                  mainAxisSpacing: short ? 6 : 8,
+                  mainAxisExtent: (short ? 54 : 96) *
+                      MediaQuery.textScalerOf(context).scale(1),
                 ),
                 itemBuilder: (_, i) => _card(theme, b, i),
               );
