@@ -440,7 +440,7 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen> {
                   crossAxisCount: cols,
                   crossAxisSpacing: short ? 6 : 8,
                   mainAxisSpacing: short ? 6 : 8,
-                  mainAxisExtent: (short ? 54 : 96) *
+                  mainAxisExtent: (short ? 44 : 96) *
                       MediaQuery.textScalerOf(context).scale(1),
                 ),
                 itemBuilder: (_, i) => _card(theme, b, i),
