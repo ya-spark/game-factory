@@ -384,7 +384,7 @@ class _WordGridScreenState extends State<WordGridScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       key: GameIds.mgScreen(_g),
-      backgroundColor: JuiceColors.night,
+      backgroundColor: JuiceColors.night2,
       appBar: AppBar(
         backgroundColor: JuiceColors.night,
         foregroundColor: Colors.white,

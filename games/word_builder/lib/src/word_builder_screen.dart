@@ -313,7 +313,7 @@ class _WordBuilderScreenState extends State<WordBuilderScreen>
     }
     return Scaffold(
       key: WordBuilderIds.wordBuilderScreen,
-      backgroundColor: JuiceColors.night,
+      backgroundColor: JuiceColors.night2,
       appBar: AppBar(
         backgroundColor: JuiceColors.night,
         foregroundColor: Colors.white,
@@ -492,6 +492,8 @@ class _WordBuilderScreenState extends State<WordBuilderScreen>
                   style: FilledButton.styleFrom(
                     backgroundColor: JuiceColors.good,
                     foregroundColor: JuiceColors.night,
+                    disabledBackgroundColor: Colors.white12,
+                    disabledForegroundColor: Colors.white54,
                   ),
                   onPressed: r.built.isEmpty ? null : () => _check(r),
                   child: Text(withKey('Check', '1')),
@@ -500,6 +502,7 @@ class _WordBuilderScreenState extends State<WordBuilderScreen>
                   key: WordBuilderIds.wordBuilderUndo,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.white,
+                    disabledForegroundColor: Colors.white54,
                     side: const BorderSide(color: Colors.white54),
                   ),
                   onPressed: r.built.isEmpty ? null : () => _undo(r),
@@ -510,6 +513,7 @@ class _WordBuilderScreenState extends State<WordBuilderScreen>
                   key: WordBuilderIds.wordBuilderClear,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.white,
+                    disabledForegroundColor: Colors.white54,
                     side: const BorderSide(color: Colors.white54),
                   ),
                   onPressed: r.built.isEmpty ? null : () => _clear(r),
@@ -527,6 +531,7 @@ class _WordBuilderScreenState extends State<WordBuilderScreen>
                   key: WordBuilderIds.wordBuilderUndo,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.white,
+                    disabledForegroundColor: Colors.white54,
                     side: const BorderSide(color: Colors.white54),
                   ),
                   onPressed: () => _undo(r),
