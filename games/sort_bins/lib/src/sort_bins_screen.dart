@@ -7,6 +7,8 @@ import 'package:game_core/game_core.dart';
 
 import 'sort_bins_art.dart';
 import 'sort_bins_ids.dart';
+import 'sort_bins_svg_core.dart';
+import 'sort_bins_svg_data.dart';
 
 import 'rules/sort_bins_rules.dart';
 
@@ -266,67 +268,73 @@ class _SortBinsScreenState extends State<SortBinsScreen>
           onPressed: widget.onExit,
         ),
       ),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [SortPalette.night, SortPalette.night2],
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: LayoutBuilder(
+              builder: (_, b) => _svg(
+                b.maxWidth > b.maxHeight
+                    ? 'scene_backdrop_desktop'
+                    : 'scene_backdrop_tall',
+                cover: true,
+              ),
+            ),
           ),
-        ),
-        child: SafeArea(
-          child: KeyedBody(
-            onInput: _onKey,
-            spaceGoesOn: done || _result != null,
-            hints: const [
-              GameAction.up,
-              GameAction.down,
-              GameAction.action,
-              GameAction.question,
-              GameAction.exit,
-            ],
-            words: const {GameAction.up: 'bins', GameAction.action: 'drop'},
-            child: done
-                ? Stack(
-                    children: [
-                      Center(
-                        child: Container(
-                          margin: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.surface,
-                            borderRadius: BorderRadius.circular(24),
-                          ),
-                          child: MiniGameSummary(
-                            summaryKey: SortBinsIds.sortSummary,
-                            starsKey: SortBinsIds.sortStars,
-                            doneKey: SortBinsIds.sortNext,
-                            correct: _s.report.correct,
-                            answered: _s.report.answered,
-                            stars: _s.report.stars,
-                            showStars: _s.rewardsConfig.starsEnabled && !_study,
-                            onDone: widget.onExit,
+          SafeArea(
+            child: KeyedBody(
+              onInput: _onKey,
+              spaceGoesOn: done || _result != null,
+              hints: const [
+                GameAction.up,
+                GameAction.down,
+                GameAction.action,
+                GameAction.question,
+                GameAction.exit,
+              ],
+              words: const {GameAction.up: 'bins', GameAction.action: 'drop'},
+              child: done
+                  ? Stack(
+                      children: [
+                        Center(
+                          child: Container(
+                            margin: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.surface,
+                              borderRadius: BorderRadius.circular(24),
+                            ),
+                            child: MiniGameSummary(
+                              summaryKey: SortBinsIds.sortSummary,
+                              starsKey: SortBinsIds.sortStars,
+                              doneKey: SortBinsIds.sortNext,
+                              correct: _s.report.correct,
+                              answered: _s.report.answered,
+                              stars: _s.report.stars,
+                              showStars:
+                                  _s.rewardsConfig.starsEnabled && !_study,
+                              onDone: widget.onExit,
+                            ),
                           ),
                         ),
-                      ),
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: AnimatedBuilder(
-                            animation: _party,
-                            builder: (_, _) => CustomPaint(
-                              painter: ConfettiPainter(
-                                _party.value,
-                                5,
-                                count: 50,
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: AnimatedBuilder(
+                              animation: _party,
+                              builder: (_, _) => CustomPaint(
+                                painter: ConfettiPainter(
+                                  _party.value,
+                                  5,
+                                  count: 50,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  )
-                : _roundView(context, _s.items[shownIndex], shownIndex),
+                      ],
+                    )
+                  : _roundView(context, _s.items[shownIndex], shownIndex),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -441,10 +449,10 @@ class _SortBinsScreenState extends State<SortBinsScreen>
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
-                        Icons.local_fire_department,
-                        size: 18,
-                        color: SortPalette.yellow,
+                      SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: _svg('combo_flame'),
                       ),
                       const SizedBox(width: 2),
                       Text('Combo x$_combo', style: chipStyle),
@@ -463,10 +471,12 @@ class _SortBinsScreenState extends State<SortBinsScreen>
                     for (var i = 0; i < allowed; i++)
                       Padding(
                         padding: const EdgeInsets.only(right: 2),
-                        child: Icon(
-                          i < hearts ? Icons.favorite : Icons.favorite_border,
-                          size: 20,
-                          color: i < hearts ? SortPalette.bad : Colors.white38,
+                        child: SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: _svg(
+                            i < hearts ? 'heart_filled' : 'heart_empty',
+                          ),
                         ),
                       ),
                   ],
@@ -520,6 +530,11 @@ class _SortBinsScreenState extends State<SortBinsScreen>
     );
   }
 
+  static const _binNames = ['blue', 'orange', 'green', 'purple'];
+
+  Widget _svg(String name, {bool cover = false}) =>
+      SvgArt(name, sortSvg[name]!, cover: cover);
+
   Widget _chip(Widget child, {Color color = const Color(0x33FFFFFF)}) =>
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -557,7 +572,7 @@ class _SortBinsScreenState extends State<SortBinsScreen>
                 bottom: 22,
                 width: 76,
                 height: 76,
-                child: CustomPaint(painter: RobotPainter(_mood, _fx.value)),
+                child: _svg('robot_${_mood.name}'),
               ),
               if (item != null)
                 Positioned(
@@ -596,31 +611,33 @@ class _SortBinsScreenState extends State<SortBinsScreen>
   }
 
   Widget _itemTile(ThemeData theme, SortEntry item) {
-    final tile = Container(
+    final tile = ConstrainedBox(
       key: SortBinsIds.sortItem,
-      constraints: const BoxConstraints(minWidth: 96, maxWidth: 240),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: SortPalette.crate,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: SortPalette.crateDark, width: 3),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.drag_indicator, color: SortPalette.night, size: 20),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              item.text,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleLarge?.copyWith(
-                color: SortPalette.night,
-                fontWeight: FontWeight.w800,
+      constraints: const BoxConstraints(minWidth: 120, maxWidth: 220),
+      child: AspectRatio(
+        aspectRatio: 2.5,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            _svg('crate_card'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 22, 14, 18),
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    item.text,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: SortPalette.night,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
     return Semantics(
@@ -736,8 +753,8 @@ class _SortBinsScreenState extends State<SortBinsScreen>
                                       alignment: Alignment.center,
                                       children: [
                                         Positioned.fill(
-                                          child: CustomPaint(
-                                            painter: BinPainter(color, open),
+                                          child: _svg(
+                                            'bin_${_binNames[i % 4]}_${open > 0.4 ? 'open' : 'closed'}',
                                           ),
                                         ),
                                         if (i < 4)
@@ -834,12 +851,7 @@ class _SortBinsScreenState extends State<SortBinsScreen>
                     SizedBox(
                       width: 56,
                       height: 56,
-                      child: CustomPaint(
-                        painter: RobotPainter(
-                          r.correct ? RobotMood.happy : RobotMood.calm,
-                          _party.value,
-                        ),
-                      ),
+                      child: _svg(r.correct ? 'robot_happy' : 'robot_calm'),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -889,9 +901,7 @@ class _SortBinsScreenState extends State<SortBinsScreen>
                             child: SizedBox(
                               width: 34,
                               height: 34,
-                              child: CustomPaint(
-                                painter: FlatStarPainter(SortPalette.yellow),
-                              ),
+                              child: _svg('star_gold'),
                             ),
                           ),
                         ),
