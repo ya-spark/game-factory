@@ -404,7 +404,6 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
     final wide = keyHintsFit(context);
     return Scaffold(
       key: GameIds.mgScreen(_g),
-      backgroundColor: JuiceColors.night2,
       body: SafeArea(
         child: GameKeyboard(
           onInput: _onInput,
@@ -724,6 +723,7 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: JuiceResultCard(
         contentKey: GameIds.mgFeedback(_g),
+        ok: r.correct,
         title: headline,
         explanation: r.explanation,
         stars: r.stars,

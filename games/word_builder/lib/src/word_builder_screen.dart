@@ -692,6 +692,7 @@ class _WordBuilderScreenState extends State<WordBuilderScreen>
       const SizedBox(height: 16),
       JuiceResultCard(
         contentKey: WordBuilderIds.wordBuilderFeedback,
+        ok: res.correct,
         title: res.correct ? 'Well built!' : 'Built. Try again for a star.',
         extra: showSpelling ? 'The spelling is: ${answers.join(', ')}' : null,
         explanation: res.explanation,

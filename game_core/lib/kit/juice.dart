@@ -333,7 +333,9 @@ class JuiceResultCard extends StatelessWidget {
     required this.button,
     this.extra,
     this.calm = false,
+    this.ok = true,
   });
+  final bool ok;
   final Key contentKey;
   final String title;
   final String explanation;
@@ -366,9 +368,9 @@ class JuiceResultCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(
-                      Icons.check_circle,
-                      color: JuiceColors.good,
+                    Icon(
+                      ok ? Icons.check_circle : Icons.info,
+                      color: ok ? JuiceColors.good : JuiceColors.orange,
                       size: 28,
                     ),
                     const SizedBox(width: 8),
