@@ -58,7 +58,8 @@ class WordBuilderScreen extends StatefulWidget {
   State<WordBuilderScreen> createState() => _WordBuilderScreenState();
 }
 
-class _WordBuilderScreenState extends State<WordBuilderScreen> {
+class _WordBuilderScreenState extends State<WordBuilderScreen>
+    with TickerProviderStateMixin {
   late final Random _random = widget.random ?? Random();
   late final SecondsTicker _ticker = SecondsTicker(() {
     if (mounted) setState(() {});
@@ -71,6 +72,20 @@ class _WordBuilderScreenState extends State<WordBuilderScreen> {
   int _score = 0;
   int _streak = 0;
   bool _scoreSent = false;
+
+  // Juice: a shake on a wrong try, confetti on a finished round, a combo of rounds solved clean.
+  late final AnimationController _fx = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 600),
+  );
+  late final AnimationController _party = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  );
+  int _combo = 0;
+  int _bestCombo = 0;
+  bool _partied = false;
+  bool get _calm => reduceMotionOf(context);
 
   /// The tile under the keyboard cursor; shown once a key has been used.
   int _cursor = 0;
@@ -92,6 +107,8 @@ class _WordBuilderScreenState extends State<WordBuilderScreen> {
   void dispose() {
     _ticker.stop();
     _reader?.stop();
+    _fx.dispose();
+    _party.dispose();
     super.dispose();
   }
 
@@ -123,7 +140,18 @@ class _WordBuilderScreenState extends State<WordBuilderScreen> {
   }
 
   void _afterMove(WordRound r, {required bool ok, required int slotBefore}) {
-    setState(() => _lastWrong = !ok);
+    setState(() {
+      _lastWrong = !ok;
+      if (!ok) {
+        _combo = 0;
+        HapticFeedback.mediumImpact();
+        if (!_calm) _fx.forward(from: 0);
+      } else if (r.slotIndex != slotBefore) {
+        _combo++;
+        _bestCombo = max(_bestCombo, _combo);
+        HapticFeedback.lightImpact();
+      }
+    });
     if (r.slotIndex != slotBefore) _lastWrong = false;
     if (r.complete) _finish(r);
   }
@@ -262,6 +290,9 @@ class _WordBuilderScreenState extends State<WordBuilderScreen> {
       _result = null;
       _round = null;
       _cursor = 0;
+      _combo = 0;
+      _bestCombo = 0;
+      _partied = false;
     });
     if (_s.finished && !_scoreSent) {
       _scoreSent = true;
@@ -274,9 +305,18 @@ class _WordBuilderScreenState extends State<WordBuilderScreen> {
     final answered = _result != null;
     final shownIndex = answered ? _s.index - 1 : _s.index;
     final done = _s.finished && !answered;
+    if (done && !_partied && !_calm) {
+      _partied = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _party.forward(from: 0);
+      });
+    }
     return Scaffold(
       key: WordBuilderIds.wordBuilderScreen,
+      backgroundColor: JuiceColors.night,
       appBar: AppBar(
+        backgroundColor: JuiceColors.night,
+        foregroundColor: Colors.white,
         title: Text(_study ? 'Word builder: study' : 'Word builder'),
         leadingWidth: KeyedBackButton.width,
         leading: KeyedBackButton(
@@ -286,40 +326,45 @@ class _WordBuilderScreenState extends State<WordBuilderScreen> {
           onPressed: widget.onExit,
         ),
       ),
-      body: SafeArea(
-        child: KeyedBody(
-          onInput: _onKey,
-          shortcuts: _shortcuts,
-          extraHints: done || _result != null
-              ? const []
-              : const [('A-Z', 'pick that letter'), ('Backspace', 'undo')],
-          spaceGoesOn: done || _result != null,
-          hints: const [
-            GameAction.left,
-            GameAction.right,
-            GameAction.action,
-            GameAction.pick1,
-            GameAction.pick2,
-            GameAction.pick3,
-            GameAction.question,
-            GameAction.exit,
-          ],
-          words: const {
-            GameAction.action: 'add letter',
-            GameAction.pick1: 'check, undo, clear',
-          },
-          child: done
-              ? MiniGameSummary(
-                  summaryKey: WordBuilderIds.wordBuilderSummary,
-                  starsKey: WordBuilderIds.wordBuilderStars,
-                  doneKey: WordBuilderIds.wordBuilderNext,
-                  correct: _s.report.correct,
-                  answered: _s.report.answered,
-                  stars: _s.report.stars,
-                  showStars: _s.rewardsConfig.starsEnabled && !_study,
-                  onDone: widget.onExit,
-                )
-              : _roundView(context, _s.items[shownIndex], shownIndex),
+      body: JuiceStage(
+        child: SafeArea(
+          child: KeyedBody(
+            onInput: _onKey,
+            shortcuts: _shortcuts,
+            extraHints: done || _result != null
+                ? const []
+                : const [('A-Z', 'pick that letter'), ('Backspace', 'undo')],
+            spaceGoesOn: done || _result != null,
+            hints: const [
+              GameAction.left,
+              GameAction.right,
+              GameAction.action,
+              GameAction.pick1,
+              GameAction.pick2,
+              GameAction.pick3,
+              GameAction.question,
+              GameAction.exit,
+            ],
+            words: const {
+              GameAction.action: 'add letter',
+              GameAction.pick1: 'check, undo, clear',
+            },
+            child: done
+                ? JuiceSummaryFrame(
+                    party: _party,
+                    child: MiniGameSummary(
+                      summaryKey: WordBuilderIds.wordBuilderSummary,
+                      starsKey: WordBuilderIds.wordBuilderStars,
+                      doneKey: WordBuilderIds.wordBuilderNext,
+                      correct: _s.report.correct,
+                      answered: _s.report.answered,
+                      stars: _s.report.stars,
+                      showStars: _s.rewardsConfig.starsEnabled && !_study,
+                      onDone: widget.onExit,
+                    ),
+                  )
+                : _roundView(context, _s.items[shownIndex], shownIndex),
+          ),
         ),
       ),
     );
@@ -332,32 +377,29 @@ class _WordBuilderScreenState extends State<WordBuilderScreen> {
     final hint = r.hintText ?? '';
     final limit = r.timeLimit;
     final older = r.level != WordLevel.younger;
+    final per = r.level.missesPerSlot;
+    final allowed = per == null || _study ? 0 : (per * r.total).ceil();
+    final chip = juiceChipStyle(context);
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
+              JuiceChip(
                 child: Text(
                   'Round ${index + 1} of ${_s.total}'
                   '${r.total > 1 ? ': word ${min(r.slotIndex + 1, r.total)} of ${r.total}' : ''}',
                   key: WordBuilderIds.wordBuilderProgress,
-                  style: theme.textTheme.labelLarge,
+                  style: chip,
                 ),
               ),
-              if (limit != null && !_study)
-                Semantics(
-                  label:
-                      'Time ${clock(_ticker.seconds)} of about ${clock(limit)}',
-                  excludeSemantics: true,
-                  child: Text(
-                    '${clock(_ticker.seconds)} / ${clock(limit)}',
-                    key: WordBuilderIds.wordBuilderTimer,
-                    style: theme.textTheme.labelLarge,
-                  ),
-                ),
+              JuiceCombo(_combo, calm: _calm),
+              JuiceHearts(allowed: allowed, left: max(0, allowed - r.misses)),
               if (_reader != null)
                 KeyedIconButton(
                   key: WordBuilderIds.wordBuilderSpeak,
@@ -371,35 +413,49 @@ class _WordBuilderScreenState extends State<WordBuilderScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 8),
+          if (limit != null && !_study) ...[
+            const SizedBox(height: 6),
+            Semantics(
+              label: 'Time ${clock(_ticker.seconds)} of about ${clock(limit)}',
+              excludeSemantics: true,
+              child: JuiceTimeBar(
+                seconds: _ticker.seconds,
+                limit: limit,
+                label: Text(
+                  '${clock(_ticker.seconds)} / ${clock(limit)}',
+                  key: WordBuilderIds.wordBuilderTimer,
+                  style: chip,
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
           Semantics(
             header: true,
             child: Text(
               hint,
               key: WordBuilderIds.wordBuilderHint,
-              style: theme.textTheme.titleLarge,
+              style: theme.textTheme.titleLarge?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           if (slot != null) _builtRow(theme, r, slot),
           if (_lastWrong && _result == null)
             Semantics(
               liveRegion: true,
               child: Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Row(
-                  children: [
-                    const Icon(Icons.info_outline),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        older
-                            ? 'Not quite. Have another go.'
-                            : 'Not that letter. Have another go.',
-                        style: theme.textTheme.bodyLarge,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  older
+                      ? 'Not quite. Have another go.'
+                      : 'Not that letter. Have another go.',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: JuiceColors.bad,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
@@ -408,7 +464,10 @@ class _WordBuilderScreenState extends State<WordBuilderScreen> {
               padding: const EdgeInsets.only(top: 8),
               child: Text(
                 'The spelling is: ${_missed.last}',
-                style: theme.textTheme.bodyLarge,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: JuiceColors.yellow,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           const SizedBox(height: 16),
@@ -416,6 +475,7 @@ class _WordBuilderScreenState extends State<WordBuilderScreen> {
             Wrap(
               spacing: 10,
               runSpacing: 10,
+              alignment: WrapAlignment.center,
               children: [
                 for (var i = 0; i < slot.tiles.length; i++) _tile(theme, r, i),
               ],
@@ -425,20 +485,33 @@ class _WordBuilderScreenState extends State<WordBuilderScreen> {
             Wrap(
               spacing: 12,
               runSpacing: 8,
+              alignment: WrapAlignment.center,
               children: [
                 FilledButton(
                   key: WordBuilderIds.wordBuilderCheck,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: JuiceColors.good,
+                    foregroundColor: JuiceColors.night,
+                  ),
                   onPressed: r.built.isEmpty ? null : () => _check(r),
                   child: Text(withKey('Check', '1')),
                 ),
                 OutlinedButton.icon(
                   key: WordBuilderIds.wordBuilderUndo,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Colors.white54),
+                  ),
                   onPressed: r.built.isEmpty ? null : () => _undo(r),
                   icon: const Icon(Icons.backspace_outlined),
                   label: Text(withKey('Undo', 'Backspace / 2')),
                 ),
                 OutlinedButton(
                   key: WordBuilderIds.wordBuilderClear,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Colors.white54),
+                  ),
                   onPressed: r.built.isEmpty ? null : () => _clear(r),
                   child: Text(withKey('Clear', '3')),
                 ),
@@ -449,9 +522,13 @@ class _WordBuilderScreenState extends State<WordBuilderScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 12),
               child: Align(
-                alignment: Alignment.centerLeft,
+                alignment: Alignment.center,
                 child: OutlinedButton.icon(
                   key: WordBuilderIds.wordBuilderUndo,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Colors.white54),
+                  ),
                   onPressed: () => _undo(r),
                   icon: const Icon(Icons.backspace_outlined),
                   label: Text(withKey('Undo', 'Backspace / 2')),
@@ -464,42 +541,84 @@ class _WordBuilderScreenState extends State<WordBuilderScreen> {
     );
   }
 
+  /// The word so far, in a lit panel, with a row of empty slots under it (one per letter still to come).
   Widget _builtRow(ThemeData theme, WordRound r, WordSlot slot) {
-    final cs = theme.colorScheme;
     final text = r.built;
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      label: text.isEmpty ? 'Your word is empty' : 'Your word: $text',
-      excludeSemantics: true,
-      child: Container(
-        key: WordBuilderIds.wordBuilderBuilt,
-        constraints: const BoxConstraints(minHeight: 64),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        alignment: Alignment.centerLeft,
-        decoration: BoxDecoration(
-          color: cs.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: cs.primary, width: 2),
-        ),
-        child: Text(
-          text.isEmpty ? '...' : text,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            color: cs.onSurface,
-            letterSpacing: 2,
+    final slots = max(slot.correct.length, text.length);
+    return AnimatedBuilder(
+      animation: _fx,
+      builder: (context, _) {
+        final shake = _lastWrong && _fx.isAnimating
+            ? sin(_fx.value * pi * 7) * 8 * (1 - _fx.value)
+            : 0.0;
+        return Transform.translate(
+          offset: Offset(shake, 0),
+          child: Semantics(
+            container: true,
+            liveRegion: true,
+            label: text.isEmpty ? 'Your word is empty' : 'Your word: $text',
+            excludeSemantics: true,
+            child: Container(
+              key: WordBuilderIds.wordBuilderBuilt,
+              constraints: const BoxConstraints(minHeight: 84),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: _lastWrong ? JuiceColors.bad : JuiceColors.yellow,
+                  width: 3,
+                ),
+              ),
+              child: Column(
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      text.isEmpty ? '...' : text,
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 4,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < slots; i++)
+                        Container(
+                          width: 22,
+                          height: 6,
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          decoration: BoxDecoration(
+                            color: i < text.length
+                                ? JuiceColors.yellow
+                                : Colors.white30,
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
+  /// A gold keycap with a darker edge below it; it sinks when used.
   Widget _tile(ThemeData theme, WordRound r, int i) {
-    final cs = theme.colorScheme;
     final used = r.isUsed(i);
     final greyed = r.isGreyed(i);
     final text = r.current!.tiles[i];
     final big = r.level == WordLevel.younger;
     final enabled = !used && !greyed && _result == null;
+    final focused = _keyed && _cursor == i;
+    final size = big ? 64.0 : 52.0;
     return Semantics(
       button: true,
       enabled: enabled,
@@ -507,38 +626,44 @@ class _WordBuilderScreenState extends State<WordBuilderScreen> {
           ? 'Letter $text, already used'
           : (greyed ? 'Letter $text, not this one' : 'Letter $text'),
       excludeSemantics: true,
-      child: Opacity(
-        opacity: used ? 0.35 : (greyed ? 0.5 : 1),
-        child: Material(
-          color: cs.secondaryContainer,
-          shape: RoundedRectangleBorder(
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 150),
+        opacity: used ? 0.3 : (greyed ? 0.5 : 1),
+        child: Container(
+          decoration: BoxDecoration(
+            color: JuiceColors.goldDark,
             borderRadius: BorderRadius.circular(14),
-            side: BorderSide(
-              color: _keyed && _cursor == i ? cs.tertiary : cs.outline,
-              width: _keyed && _cursor == i ? 4 : 1,
-            ),
+            border: focused ? Border.all(color: Colors.white, width: 3) : null,
           ),
-          child: InkWell(
-            key: WordBuilderIds.wordBuilderTile(i),
-            borderRadius: BorderRadius.circular(14),
-            onTap: enabled ? () => _tap(r, i) : null,
-            child: Container(
-              constraints: BoxConstraints(
-                minWidth: big ? 64 : 52,
-                minHeight: big ? 64 : 52,
-              ),
-              // No `alignment` on the Container: it stretches the tile to the whole row (B-17).
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: Center(
-                widthFactor: 1,
-                heightFactor: 1,
-                child: Text(
-                  text,
-                  style:
-                      (big
-                              ? theme.textTheme.headlineSmall
-                              : theme.textTheme.titleLarge)
-                          ?.copyWith(color: cs.onSecondaryContainer),
+          padding: EdgeInsets.only(bottom: used ? 2 : 5),
+          child: Material(
+            color: JuiceColors.gold,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              key: WordBuilderIds.wordBuilderTile(i),
+              borderRadius: BorderRadius.circular(12),
+              onTap: enabled ? () => _tap(r, i) : null,
+              child: Container(
+                constraints: BoxConstraints(minWidth: size, minHeight: size),
+                // No `alignment` on the Container: it stretches the tile to the whole row (B-17).
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                child: Center(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: Text(
+                    text,
+                    style:
+                        (big
+                                ? theme.textTheme.headlineSmall
+                                : theme.textTheme.titleLarge)
+                            ?.copyWith(
+                              color: JuiceColors.night,
+                              fontWeight: FontWeight.w800,
+                            ),
+                  ),
                 ),
               ),
             ),
@@ -551,58 +676,32 @@ class _WordBuilderScreenState extends State<WordBuilderScreen> {
   List<Widget> _feedback(ThemeData theme, WordRound r) {
     final res = _result!;
     final answers = [for (final s in r.slots) s.correct];
+    if (!_partied && !_calm) {
+      _partied = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _party.forward(from: 0);
+      });
+    }
+    final showSpelling = _missed.isNotEmpty || r.misses > 0 || !res.correct;
     return [
       const SizedBox(height: 16),
-      Semantics(
-        liveRegion: true,
-        container: true,
-        child: Column(
-          key: WordBuilderIds.wordBuilderFeedback,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.check_circle),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    res.correct
-                        ? 'Well built!'
-                        : 'Built. Try again for a star.',
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ),
-              ],
-            ),
-            if (_missed.isNotEmpty || r.misses > 0 || !res.correct) ...[
-              const SizedBox(height: 8),
-              Text(
-                'The spelling is: ${answers.join(', ')}',
-                style: theme.textTheme.bodyLarge,
-              ),
-            ],
-            if (res.explanation.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(res.explanation, style: theme.textTheme.bodyLarge),
-            ],
-            if (!_study && res.stars > 0) ...[
-              const SizedBox(height: 8),
-              Text(
-                '+${res.stars} ${res.stars == 1 ? 'star' : 'stars'}',
-                style: theme.textTheme.titleMedium,
-              ),
-            ],
-          ],
-        ),
-      ),
-      const SizedBox(height: 16),
-      FilledButton(
-        key: WordBuilderIds.wordBuilderNext,
-        onPressed: _next,
-        child: KeyedText(
-          _s.finished ? 'See results' : 'Next',
-          GameAction.action,
-          alsoSpace: true,
+      JuiceResultCard(
+        contentKey: WordBuilderIds.wordBuilderFeedback,
+        title: res.correct ? 'Well built!' : 'Built. Try again for a star.',
+        extra: showSpelling ? 'The spelling is: ${answers.join(', ')}' : null,
+        explanation: res.explanation,
+        stars: !_study && res.stars > 0 ? res.stars : 0,
+        bestCombo: _bestCombo,
+        party: _party,
+        calm: _calm,
+        button: FilledButton(
+          key: WordBuilderIds.wordBuilderNext,
+          onPressed: _next,
+          child: KeyedText(
+            _s.finished ? 'See results' : 'Next',
+            GameAction.action,
+            alsoSpace: true,
+          ),
         ),
       ),
     ];

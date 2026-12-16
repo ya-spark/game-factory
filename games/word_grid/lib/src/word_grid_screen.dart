@@ -61,7 +61,8 @@ class WordGridScreen extends StatefulWidget {
   State<WordGridScreen> createState() => _WordGridScreenState();
 }
 
-class _WordGridScreenState extends State<WordGridScreen> {
+class _WordGridScreenState extends State<WordGridScreen>
+    with TickerProviderStateMixin {
   static const _g = wordGridId;
   late final Random _random = widget.random ?? Random();
   _Phase _phase = _Phase.intro;
@@ -71,6 +72,19 @@ class _WordGridScreenState extends State<WordGridScreen> {
   int _score = 0;
   int _streak = 0;
   String _message = '';
+  bool _messageBad = false;
+
+  // Juice: a pop and confetti when a word is found, confetti on the results.
+  late final AnimationController _fx = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 700),
+  );
+  late final AnimationController _party = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  );
+  bool _partied = false;
+  bool get _calm => reduceMotionOf(context);
   bool _scoreSent = false;
   SecondsTicker? _ticker;
   int _left = 0;
@@ -106,6 +120,8 @@ class _WordGridScreenState extends State<WordGridScreen> {
   void dispose() {
     _ticker?.stop();
     _reader?.stop();
+    _fx.dispose();
+    _party.dispose();
     super.dispose();
   }
 
@@ -137,12 +153,17 @@ class _WordGridScreenState extends State<WordGridScreen> {
       _streak++;
     }
     _message = 'Found ${w.word.word}!';
+    _messageBad = false;
+    HapticFeedback.lightImpact();
+    if (!_calm) _fx.forward(from: 0);
     if (_found.length == _grid!.placed.length) _finish();
   }
 
   void _miss(String msg) {
     _streak = 0;
     _message = msg;
+    _messageBad = true;
+    HapticFeedback.mediumImpact();
   }
 
   void _finish() {
@@ -161,6 +182,10 @@ class _WordGridScreenState extends State<WordGridScreen> {
       widget.onScore?.call(_score);
     }
     setState(() => _phase = _Phase.results);
+    if (!_calm && !_partied) {
+      _partied = true;
+      _party.forward(from: 0);
+    }
   }
 
   int _order(PlacedWord w) =>
@@ -359,7 +384,10 @@ class _WordGridScreenState extends State<WordGridScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       key: GameIds.mgScreen(_g),
+      backgroundColor: JuiceColors.night,
       appBar: AppBar(
+        backgroundColor: JuiceColors.night,
+        foregroundColor: Colors.white,
         title: const Text('Word search and crossword'),
         leadingWidth: KeyedBackButton.width,
         leading: KeyedBackButton(
@@ -369,27 +397,29 @@ class _WordGridScreenState extends State<WordGridScreen> {
           onPressed: widget.onExit,
         ),
       ),
-      body: SafeArea(
-        child: KeyedBody(
-          onInput: _onKey,
-          shortcuts: _shortcuts,
-          extraHints: _phase == _Phase.play && _grid != null
-              ? [
-                  if (_grid!.kind == GridKind.crossword && _clue != null)
-                    ('A-Z', 'pick that letter'),
-                  if (_grid!.kind == GridKind.crossword && _clue != null)
-                    ('Backspace', 'undo'),
-                  ('E', 'finish round'),
-                ]
-              : const [],
-          hints: _hints,
-          spaceGoesOn: _phase != _Phase.play,
-          words: const {GameAction.action: 'pick'},
-          child: switch (_phase) {
-            _Phase.intro => _intro(context),
-            _Phase.play => _grid == null ? _noGrid(context) : _play(context),
-            _Phase.results => _results(context),
-          },
+      body: JuiceStage(
+        child: SafeArea(
+          child: KeyedBody(
+            onInput: _onKey,
+            shortcuts: _shortcuts,
+            extraHints: _phase == _Phase.play && _grid != null
+                ? [
+                    if (_grid!.kind == GridKind.crossword && _clue != null)
+                      ('A-Z', 'pick that letter'),
+                    if (_grid!.kind == GridKind.crossword && _clue != null)
+                      ('Backspace', 'undo'),
+                    ('E', 'finish round'),
+                  ]
+                : const [],
+            hints: _hints,
+            spaceGoesOn: _phase != _Phase.play,
+            words: const {GameAction.action: 'pick'},
+            child: switch (_phase) {
+              _Phase.intro => _intro(context),
+              _Phase.play => _grid == null ? _noGrid(context) : _play(context),
+              _Phase.results => _results(context),
+            },
+          ),
         ),
       ),
     );
@@ -407,26 +437,41 @@ class _WordGridScreenState extends State<WordGridScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    'Words',
-                    style: theme.textTheme.headlineMedium,
-                    textAlign: TextAlign.center,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final ch in 'WORDS'.split(''))
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          child: _keycap(theme, ch, 44),
+                        ),
+                    ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   Text(
                     'Word search: tap the first and last letter of a hidden word, '
                     'or drag across it. Crossword: tap a clue, then tap its letters in order.',
-                    style: theme.textTheme.bodyLarge,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: Colors.white,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 24),
                   FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: JuiceColors.good,
+                      foregroundColor: JuiceColors.night,
+                    ),
                     key: GameIds.mgStart(_g),
                     onPressed: () => _start(GridKind.wordSearch),
                     child: Text(withKey('Word search', 'Enter / Space / 1')),
                   ),
                   const SizedBox(height: 12),
                   FilledButton.tonal(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: JuiceColors.sky,
+                      foregroundColor: JuiceColors.night,
+                    ),
                     key: WordGridIds.mgStartAlt(_g),
                     onPressed: () => _start(GridKind.crossword),
                     child: Text(withKey('Crossword', '2')),
@@ -441,6 +486,37 @@ class _WordGridScreenState extends State<WordGridScreen> {
     );
   }
 
+  /// A gold keycap with a darker edge under it.
+  Widget _keycap(
+    ThemeData theme,
+    String text,
+    double size, {
+    bool used = false,
+  }) => Container(
+    decoration: BoxDecoration(
+      color: JuiceColors.goldDark,
+      borderRadius: BorderRadius.circular(size * 0.25),
+    ),
+    padding: EdgeInsets.only(bottom: used ? 2 : 4),
+    child: Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: JuiceColors.gold,
+        borderRadius: BorderRadius.circular(size * 0.22),
+      ),
+      child: Text(
+        text,
+        style: theme.textTheme.titleLarge?.copyWith(
+          color: JuiceColors.night,
+          fontWeight: FontWeight.w800,
+          fontSize: size * 0.5,
+        ),
+      ),
+    ),
+  );
+
   Widget _noGrid(BuildContext context) => Center(
     child: Padding(
       padding: const EdgeInsets.all(24),
@@ -450,6 +526,7 @@ class _WordGridScreenState extends State<WordGridScreen> {
           const Text(
             'There are not enough words that fit a grid yet. Try another game.',
             textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white),
           ),
           const SizedBox(height: 16),
           FilledButton(
@@ -468,7 +545,8 @@ class _WordGridScreenState extends State<WordGridScreen> {
     return Column(
       children: [
         Expanded(
-          child: Center(
+          child: JuiceSummaryFrame(
+            party: _party,
             child: SingleChildScrollView(
               key: GameIds.mgResults(_g),
               padding: const EdgeInsets.all(24),
@@ -494,6 +572,11 @@ class _WordGridScreenState extends State<WordGridScreen> {
                       key: GameIds.mgStars(_g),
                       style: theme.textTheme.titleMedium,
                     ),
+                  ],
+                  if (widget.session.rewardsConfig.starsEnabled &&
+                      r.stars > 0) ...[
+                    const SizedBox(height: 8),
+                    JuiceStarRow(r.stars, calm: _calm),
                   ],
                   const SizedBox(height: 24),
                   FilledButton(
@@ -524,25 +607,49 @@ class _WordGridScreenState extends State<WordGridScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
+              JuiceChip(
+                color: const Color(0x552ECC71),
                 child: Text(
                   '${_found.length} of ${g.placed.length} found',
                   key: GameIds.mgProgress(_g),
-                  style: theme.textTheme.labelLarge,
+                  style: juiceChipStyle(context),
+                ),
+              ),
+              JuiceCombo(_streak, calm: _calm),
+              JuiceChip(
+                child: Text(
+                  'Score $_score',
+                  key: GameIds.mgScore(_g),
+                  style: juiceChipStyle(context),
                 ),
               ),
               if (_timed)
-                Text(
-                  clock(max(0, _left)),
-                  key: GameIds.mgTimer(_g),
-                  semanticsLabel: 'Time left ${clock(max(0, _left))}',
+                JuiceChip(
+                  color: _left <= 10
+                      ? JuiceColors.orange
+                      : const Color(0x33FFFFFF),
+                  child: Text(
+                    clock(max(0, _left)),
+                    key: GameIds.mgTimer(_g),
+                    semanticsLabel: 'Time left ${clock(max(0, _left))}',
+                    style: juiceChipStyle(context),
+                  ),
                 ),
-              const SizedBox(width: 12),
-              Text('Score $_score', key: GameIds.mgScore(_g)),
             ],
           ),
+          if (_timed && _st.secondsPerRound > 0) ...[
+            const SizedBox(height: 6),
+            JuiceTimeBar(
+              seconds: _st.secondsPerRound - max(0, _left),
+              limit: _st.secondsPerRound,
+              label: const SizedBox.shrink(),
+            ),
+          ],
           const SizedBox(height: 8),
           _gridView(context, search),
           if (_message.isNotEmpty)
@@ -554,7 +661,10 @@ class _WordGridScreenState extends State<WordGridScreen> {
                   _message,
                   key: GameIds.mgFeedback(_g),
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.titleMedium,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: _messageBad ? JuiceColors.bad : JuiceColors.yellow,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ),
@@ -564,6 +674,7 @@ class _WordGridScreenState extends State<WordGridScreen> {
           const SizedBox(height: 8),
           TextButton(
             key: WordGridIds.mgGiveUp(_g),
+            style: TextButton.styleFrom(foregroundColor: Colors.white70),
             onPressed: _finish,
             child: Text(withKey('Finish round', 'E')),
           ),
@@ -674,17 +785,13 @@ class _WordGridScreenState extends State<WordGridScreen> {
     final fill = empty
         ? Colors.transparent
         : isFound
-        ? pal.success
+        ? JuiceColors.good
         : preview.contains((r, c))
-        ? pal.accent
+        ? JuiceColors.yellow
         : clueCells.contains((r, c))
-        ? pal.surface
-        : pal.bg;
-    final fg = isFound
-        ? pal.bg
-        : preview.contains((r, c))
-        ? pal.onAccent
-        : pal.text;
+        ? const Color(0xFFBFE6F7)
+        : JuiceColors.cream;
+    final fg = JuiceColors.night;
     return Container(
       key: WordGridIds.mgCell(_g, r, c),
       width: size,
@@ -693,13 +800,14 @@ class _WordGridScreenState extends State<WordGridScreen> {
           ? null
           : BoxDecoration(
               color: fill,
+              borderRadius: BorderRadius.circular(size * 0.18),
               border: Border.all(
                 color: _keyed && search && _kcell == (r, c)
-                    ? pal.accent
-                    : pal.border,
+                    ? Colors.white
+                    : (isFound ? JuiceColors.night : JuiceColors.goldDark),
                 width: _keyed && search && _kcell == (r, c)
                     ? 4
-                    : (clueCells.contains((r, c)) ? 2.5 : 0.5),
+                    : (clueCells.contains((r, c)) ? 2.5 : 1),
               ),
             ),
       child: empty
@@ -751,8 +859,18 @@ class _WordGridScreenState extends State<WordGridScreen> {
       children: [
         for (final w in g.placed)
           Chip(
+            backgroundColor: _found.contains(w.word.id)
+                ? JuiceColors.good
+                : const Color(0x33FFFFFF),
+            side: BorderSide.none,
+            labelStyle: TextStyle(
+              color: _found.contains(w.word.id)
+                  ? JuiceColors.night
+                  : Colors.white,
+              fontWeight: FontWeight.w700,
+            ),
             avatar: _found.contains(w.word.id)
-                ? const Icon(Icons.check, size: 18)
+                ? const Icon(Icons.check, size: 18, color: JuiceColors.night)
                 : null,
             label: Text(
               _found.contains(w.word.id) || _showWords
@@ -766,33 +884,40 @@ class _WordGridScreenState extends State<WordGridScreen> {
 
   Widget _clueList(BuildContext context) {
     final g = _grid!;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (var i = 0; i < g.placed.length; i++)
-          Builder(
-            builder: (_) {
-              final w = g.placed[i];
-              final done = _found.contains(w.word.id);
-              return ListTile(
-                key: WordGridIds.mgClue(_g, i),
-                dense: true,
-                selected:
-                    _clue == i || (_keyed && _clue == null && _kclue == i),
-                leading: done ? const Icon(Icons.check) : null,
-                title: Text(
-                  '${w.number} ${w.across ? 'across' : 'down'}: ${w.word.hint} (${w.word.word.length} letters)',
-                ),
-                onTap: done ? null : () => _pickClue(i),
-              );
-            },
-          ),
-      ],
+    return ListTileTheme(
+      data: const ListTileThemeData(
+        textColor: Colors.white,
+        iconColor: JuiceColors.good,
+        selectedColor: JuiceColors.yellow,
+        selectedTileColor: Color(0x33FFFFFF),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < g.placed.length; i++)
+            Builder(
+              builder: (_) {
+                final w = g.placed[i];
+                final done = _found.contains(w.word.id);
+                return ListTile(
+                  key: WordGridIds.mgClue(_g, i),
+                  dense: true,
+                  selected:
+                      _clue == i || (_keyed && _clue == null && _kclue == i),
+                  leading: done ? const Icon(Icons.check) : null,
+                  title: Text(
+                    '${w.number} ${w.across ? 'across' : 'down'}: ${w.word.hint} (${w.word.word.length} letters)',
+                  ),
+                  onTap: done ? null : () => _pickClue(i),
+                );
+              },
+            ),
+        ],
+      ),
     );
   }
 
   Widget _letterBank(BuildContext context) {
-    final pal = MiniGamePalette(context);
     final typed = _typed.map((j) => _bank[j]).join();
     return Column(
       children: [
@@ -802,7 +927,11 @@ class _WordGridScreenState extends State<WordGridScreen> {
             liveRegion: true,
             child: Text(
               typed.isEmpty ? 'Tap the letters in order' : typed,
-              style: Theme.of(context).textTheme.headlineSmall,
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 3,
+              ),
             ),
           ),
         ),
@@ -819,12 +948,16 @@ class _WordGridScreenState extends State<WordGridScreen> {
                 enabled: !_typed.contains(i),
                 onTap: _typed.contains(i) ? null : () => _typeLetter(i),
                 child: Material(
-                  color: _typed.contains(i) ? pal.surface : pal.primary,
+                  color: _typed.contains(i)
+                      ? const Color(0x55FFC857)
+                      : JuiceColors.gold,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                     side: BorderSide(
-                      color: _keyed && _kletter == i ? pal.accent : pal.border,
-                      width: _keyed && _kletter == i ? 4 : 1,
+                      color: _keyed && _kletter == i
+                          ? Colors.white
+                          : JuiceColors.goldDark,
+                      width: _keyed && _kletter == i ? 4 : 2,
                     ),
                   ),
                   child: InkWell(
@@ -842,8 +975,8 @@ class _WordGridScreenState extends State<WordGridScreen> {
                           style: Theme.of(context).textTheme.titleLarge
                               ?.copyWith(
                                 color: _typed.contains(i)
-                                    ? pal.text.withValues(alpha: 0.7)
-                                    : pal.onPrimary,
+                                    ? Colors.white54
+                                    : JuiceColors.night,
                                 fontWeight: FontWeight.bold,
                               ),
                         ),
@@ -856,6 +989,7 @@ class _WordGridScreenState extends State<WordGridScreen> {
         ),
         TextButton(
           key: WordGridIds.mgUndo(_g),
+          style: TextButton.styleFrom(foregroundColor: Colors.white70),
           onPressed: _typed.isEmpty ? null : () => setState(_typed.removeLast),
           child: Text(withKey('Undo', 'Backspace')),
         ),

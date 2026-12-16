@@ -23,3 +23,6 @@ The text below was collected from the apps' docs when the game moved; refine it 
 ## Button keys (B-09, 2026-11-22)
 - Every button prints its shortcut key, for example "Next (Enter / Space)"; the key works. Rule: Enter and Space go forward, Esc leaves or closes (pauses in play), 1 to 4 choose, Backspace takes back, H hints, P pauses where Space is an action, L leaves a round.
 - Word search prints "(Enter / Space / 1)", Crossword "(2)", Finish round "(E)", Undo "(Backspace)"; in a crossword typing a letter picks that letter from the bank; Done prints "(Enter / Space)"; the back arrow prints Esc.
+
+## Look and feel (16 Dec 2026, owner: games too plain)
+- Dark navy stage and gold keycap letter tiles, drawn in code with the shared juice kit (`game_core/lib/kit/juice.dart`): chips, combo flame, hearts (the allowed misses; rounds never end early), a shrinking time bar, a shake on a wrong try, confetti and popping stars at the end. Reduced motion turns the motion off. Rules, content and saved progress unchanged.
