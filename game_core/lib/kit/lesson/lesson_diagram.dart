@@ -198,6 +198,8 @@ void _numberLine(_P p, Map d) {
   );
   final count = ((mx - mn) / st).round();
   final stride = math.max(1, ((p.fs * 2.4) / ((p.w - 2 * pad) / count)).ceil());
+  // Labels count away from zero, so 0 is always one of them and never squeezed against a neighbour.
+  final zeroIdx = (mn <= 0 && mx >= 0) ? ((0 - mn) / st).round() : 0;
   for (var i = 0; i <= count; i++) {
     final v = mn + i * st;
     final isZero = v.abs() < 1e-9;
@@ -206,7 +208,7 @@ void _numberLine(_P p, Map d) {
       Offset(x(v), y + (isZero ? 9 : 6)),
       p.line(p.ink.ink, isZero ? 3 : 1.5),
     );
-    if (i % stride == 0 || isZero) {
+    if ((i - zeroIdx) % stride == 0 || isZero) {
       p.text(
         _fmt(double.parse(v.toStringAsFixed(6))),
         Offset(x(v), y + 14),
