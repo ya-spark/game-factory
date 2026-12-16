@@ -183,6 +183,20 @@ class LearningService {
   ];
 
   /// Owned through its own product or a bundle that lists it.
+  /// The lesson of a topic's built-in pack, or null when there is none (the quiz opens at once).
+  Future<Lesson?> lessonForTopic(String subject, int year, String topic) async {
+    try {
+      for (final e in await repository.builtIn.listPacks()) {
+        if (e.subject == subject && e.year == year && e.topic == topic && !e.isExtra && e.lesson != null) {
+          return await repository.lessonFor(e.id);
+        }
+      }
+    } on Object {
+      return null;
+    }
+    return null;
+  }
+
   bool owns(CatalogPack c) => repository.owns(c.entry);
 
   bool ownsBundle(BundleEntry b) => profile.ownsPack(b.productId);

@@ -12,3 +12,4 @@ export 'constellation/constellation_ids.dart';
 export 'constellation/constellation_trail.dart';
 export 'progress/browser_progress.dart';
 export 'juice.dart';
+export 'lesson/lesson_diagram.dart';

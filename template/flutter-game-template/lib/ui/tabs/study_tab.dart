@@ -8,6 +8,7 @@ import '../../core/services.dart';
 import 'package:game_core/engine/engine.dart';
 
 import '../exam_practice.dart';
+import '../lesson_screen.dart';
 import '../rules_dialog.dart';
 import '../kit/ds_bars.dart';
 import '../kit/ds_cards.dart';
@@ -109,6 +110,17 @@ class _StudyTabState extends State<StudyTab> {
   }) async {
     final s = ServicesScope.of(context);
     final nav = Navigator.of(context);
+    // A topic with a lesson opens it first (once), with a visible Skip; no lesson: the quiz at once.
+    Lesson? lesson;
+    if (!others && topic != null) {
+      lesson = await s.learning?.lessonForTopic(subject, year, topic);
+      if (lesson != null && !mounted) return;
+      final state = _lessonState(s, topicKey(subject, year, topic));
+      if (lesson != null && state.opensFirst) {
+        final go = await _readLesson(lesson, topicKey(subject, year, topic), first: true);
+        if (go != true || !mounted) return;
+      }
+    }
     final child = s.profile.children.firstWhere((c) => c.id == widget.child.id);
     final session = QuizSession.start(
       open: pool ?? d.open,
@@ -143,12 +155,53 @@ class _StudyTabState extends State<StudyTab> {
               onExit: () {
                 if (nav.mounted) nav.pop();
               },
+              onOpenLesson: lesson == null
+                  ? null
+                  : () => _readLesson(lesson!, topicKey(subject, year, topic!)),
             ),
           ) as Widget,
         ),
       ),
     );
     if (mounted) _reload();
+  }
+
+  LessonState _lessonState(Services s, String key) {
+    final c = s.profile.children.firstWhere((c) => c.id == widget.child.id);
+    return c.progress.lessons[key] ?? const LessonState();
+  }
+
+  Future<void> _saveLesson(Services s, String key, LessonState Function(LessonState) f) {
+    final c = s.profile.children.firstWhere((c) => c.id == widget.child.id);
+    final now = f(c.progress.lessons[key] ?? const LessonState());
+    return s.profile.setChildProgress(
+      c.id,
+      c.progress.copyWith(lessons: {...c.progress.lessons, key: now}),
+    );
+  }
+
+  /// Shows the lesson. First visit: Skip and finishing are remembered. Opened again from the quiz:
+  /// nothing is changed and the back button returns to the quiz where it was. True: go on to the questions.
+  Future<bool?> _readLesson(Lesson lesson, String key, {bool first = false}) {
+    final s = ServicesScope.of(context);
+    final nav = Navigator.of(context);
+    return nav.push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (ctx) => LessonScreen(
+          lesson: lesson,
+          skipLabel: first ? 'Skip to questions' : 'Back to questions',
+          onBack: () => Navigator.of(ctx).pop(first ? false : true),
+          onSkip: () async {
+            if (first) await _saveLesson(s, key, (st) => st.copyWith(skipped: true));
+            if (ctx.mounted) Navigator.of(ctx).pop(true);
+          },
+          onTry: (n) async {
+            if (first) await _saveLesson(s, key, (st) => st.copyWith(seen: lesson.version));
+            if (ctx.mounted) Navigator.of(ctx).pop(true);
+          },
+        ),
+      ),
+    );
   }
 
   /// Items in "Today's review" (the same set the round draws from), capped for the screen.

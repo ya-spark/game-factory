@@ -7,6 +7,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'index.dart';
+import 'lesson.dart';
+import 'lesson_validator.dart';
 import 'models.dart';
 
 /// Why a content operation failed. [code] is stable and used by tests.
@@ -69,7 +71,11 @@ class PackEntry {
     required this.previewFile,
     required this.assets,
     this.status = 'live',
+    this.lesson,
   });
+
+  /// The topic's lesson file (`<pack>.lesson.json`), when the pack has one.
+  final FileRef? lesson;
 
   final String id;
   final int version;
@@ -125,6 +131,7 @@ class PackEntry {
       assets: [
         for (final a in (j['assets'] as List? ?? const [])) FileRef.fromJson(a),
       ],
+      lesson: j['lesson'] == null ? null : FileRef.fromJson(j['lesson']),
     );
   }
 }
@@ -289,6 +296,24 @@ class BuiltInContentSource implements ContentSource {
     if (bytes == null) return null;
     ref.verify(bytes);
     return ContentPack(jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>);
+  }
+
+  /// The lesson of pack [packId], or null when the pack has none, it is hidden, or the file is
+  /// missing or not a valid lesson (a broken lesson never blocks the questions).
+  Future<Lesson?> loadLesson(String packId) async {
+    try {
+      final ref = (await _ensureIndex()).pack(packId)?.lesson;
+      if (ref == null) return null;
+      final bytes = await _load('$root${ref.path}');
+      if (bytes == null) return null;
+      ref.verify(bytes);
+      final json = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
+      if (!validateLesson(json).ok) return null;
+      final lesson = Lesson.fromJson(json);
+      return lesson.hidden ? null : lesson;
+    } on Object {
+      return null;
+    }
   }
 
   @override

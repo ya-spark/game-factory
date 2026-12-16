@@ -18,6 +18,7 @@ final MiniGame quickQuizGame = MiniGame(
     mode: ctx.mode,
     onExit: ctx.onExit,
     onAnswered: ctx.onAnswered,
+    onOpenLesson: ctx.onOpenLesson,
   ),
 );
 
@@ -33,6 +34,7 @@ class QuickQuizScreen extends StatefulWidget {
     required this.mode,
     required this.onExit,
     this.onAnswered,
+    this.onOpenLesson,
     this.reader,
     this.autoRead,
     this.recordedClip,
@@ -54,6 +56,9 @@ class QuickQuizScreen extends StatefulWidget {
   /// Called after every answer with the result and the updated session (save progress and
   /// add coins here).
   final void Function(AnswerResult result, QuizSession session)? onAnswered;
+
+  /// Opens the topic's lesson (a "Lesson" button); null when the topic has none.
+  final VoidCallback? onOpenLesson;
 
   @override
   State<QuickQuizScreen> createState() => _QuickQuizScreenState();
@@ -212,6 +217,13 @@ class _QuickQuizScreenState extends State<QuickQuizScreen> {
                   style: theme.textTheme.labelLarge,
                 ),
               ),
+              if (widget.onOpenLesson != null)
+                IconButton(
+                  key: TestIds.quizLessonButton,
+                  tooltip: 'Read the lesson',
+                  icon: const Icon(Icons.menu_book_outlined),
+                  onPressed: widget.onOpenLesson,
+                ),
               if (_reader != null)
                 IconButton(
                   key: TestIds.quizSpeak,

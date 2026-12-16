@@ -138,6 +138,17 @@ abstract final class TestIds {
   static Key moreGamesCard(String id) => Key('moreGames.card.$id');
   static Key moreGamesGet(String id) => Key('moreGames.get.$id');
 
+  // Lessons (read before the questions of a topic)
+  static const lessonScreen = Key('lesson.screen');
+  static const lessonSkip = Key('lesson.skip');
+  static const lessonNext = Key('lesson.next');
+  static const lessonPrev = Key('lesson.prev');
+  static const lessonTry = Key('lesson.try');
+  static const lessonDiagram = Key('lesson.diagram');
+  static const lessonProgress = Key('lesson.progress');
+  static const topicLessonButton = Key('topic.lesson');
+  static const quizLessonButton = Key('quiz.lesson');
+
   // Quick quiz (minigame framework)
   static const quizScreen = Key('quiz.screen');
   static const quizPrompt = Key('quiz.prompt');

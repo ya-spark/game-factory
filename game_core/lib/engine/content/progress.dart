@@ -205,6 +205,41 @@ class TopicResult {
   );
 }
 
+/// What one child did with one topic's lesson. Reading a lesson earns nothing.
+class LessonState {
+  const LessonState({
+    this.seen = 0,
+    this.skipped = false,
+    this.lastSection = 0,
+  });
+
+  /// The lesson version read to the end (0: not finished).
+  final int seen;
+  final bool skipped;
+  final int lastSection;
+
+  /// A topic opens the lesson first until it was read to the end or skipped once.
+  bool get opensFirst => seen == 0 && !skipped;
+
+  LessonState copyWith({int? seen, bool? skipped, int? lastSection}) =>
+      LessonState(
+        seen: seen ?? this.seen,
+        skipped: skipped ?? this.skipped,
+        lastSection: lastSection ?? this.lastSection,
+      );
+
+  Map<String, Object?> toJson() => {
+    'v': seen,
+    if (skipped) 's': true,
+    'l': lastSection,
+  };
+  factory LessonState.fromJson(Map<String, Object?> j) => LessonState(
+    seen: (j['v'] as num?)?.toInt() ?? 0,
+    skipped: j['s'] == true,
+    lastSection: (j['l'] as num?)?.toInt() ?? 0,
+  );
+}
+
 /// What one child did in one minigame: distinct-by-answer passes and the best score.
 class GameStat {
   const GameStat({this.passed = 0, this.best = 0});
@@ -251,7 +286,11 @@ class ChildProgress {
     this.rewards = const RewardState(),
     this.games = const {},
     this.skills = const {},
+    this.lessons = const {},
   });
+
+  /// Lesson state per topic key (`subject/year/topic`). Missing means never seen.
+  final Map<String, LessonState> lessons;
 
   /// What this child has done on each skill, by skill key (`subject/year/id`).
   final Map<String, SkillProgress> skills;
@@ -291,7 +330,9 @@ class ChildProgress {
     RewardState? rewards,
     Map<String, GameStat>? games,
     Map<String, SkillProgress>? skills,
+    Map<String, LessonState>? lessons,
   }) => ChildProgress(
+    lessons: lessons ?? this.lessons,
     skills: skills ?? this.skills,
     games: games ?? this.games,
     items: items ?? this.items,
@@ -461,6 +502,8 @@ class ChildProgress {
     'rewards': rewards.toJson(),
     if (skills.isNotEmpty)
       'skills': {for (final e in skills.entries) e.key: e.value.toJson()},
+    if (lessons.isNotEmpty)
+      'lessons': {for (final e in lessons.entries) e.key: e.value.toJson()},
   };
 
   factory ChildProgress.fromJson(Map<String, Object?>? j) {
@@ -476,6 +519,7 @@ class ChildProgress {
       release: read(j['release'], ReleaseState.fromJson),
       games: read(j['games'], GameStat.fromJson),
       skills: read(j['skills'], SkillProgress.fromJson),
+      lessons: read(j['lessons'], LessonState.fromJson),
       recent: [...?(j['recent'] as List?)?.cast<String>()],
       rewards: RewardState.fromJson(
         (j['rewards'] as Map?)?.cast<String, Object?>(),

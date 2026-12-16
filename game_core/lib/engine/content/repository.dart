@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'content_source.dart';
+import 'lesson.dart';
 import 'models.dart';
 
 /// A pack as the parent area and the game see it.
@@ -156,6 +157,9 @@ class ContentRepository {
     }
     return null;
   }
+
+  /// The lesson of a built-in pack: null when it has none, it is hidden or it cannot be read.
+  Future<Lesson?> lessonFor(String packId) => builtIn.loadLesson(packId);
 
   /// Every pack that can be played right now.
   Future<List<({ContentPack pack, bool previewOnly})>> loadAllForPlay() async {

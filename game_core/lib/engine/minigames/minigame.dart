@@ -31,7 +31,12 @@ class MiniGameContext {
     required this.onExit,
     this.onAnswered,
     this.onScore,
+    this.onOpenLesson,
   });
+
+  /// Set when the topic has a lesson: the quiz shows a "Lesson" button that calls it. Games that
+  /// ask questions in play ignore it (only the Study quiz shows a lesson).
+  final void Function()? onOpenLesson;
 
   /// Called after every answer: save `session.progress` and add `result.coins` to the wallet.
   final void Function(AnswerResult result, QuizSession session)? onAnswered;
