@@ -38,3 +38,5 @@ The text below was collected from the apps' docs when the game moved; refine it 
 
 ## Look and feel (16 Dec 2026)
 - Uses the shared choice kit stage (navy, chips, combo, result card, confetti).
+
+- Tug of war field (16 Dec 2026): two toy robots at the ends (blue is the child, orange is the quiz; the one losing the pull looks worried), a braided gold rope with a flag that slides to its new place, step ticks, gold answer keycaps, a Won/Lost chip. Head to head uses the same rope picture in the two players colours. Reduced motion: the flag jumps.

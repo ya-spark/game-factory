@@ -178,25 +178,34 @@ class _TugField extends StatelessWidget {
             child: ExcludeSemantics(
               child: SizedBox(
                 key: GameIds.mgRope(f.gameId),
-                height: 64,
+                height: 104,
                 width: double.infinity,
-                child: CustomPaint(
-                  painter: TugRopePainter(
-                    position: run.position,
-                    reach: run.settings.reach,
-                    me: pal.primary,
-                    them: pal.accent,
-                    rope: pal.text,
-                    marker: pal.success,
-                    edge: pal.border,
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(end: run.position.toDouble()),
+                  duration: reduceMotionOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 450),
+                  curve: Curves.easeOutBack,
+                  builder: (_, pos, _) => CustomPaint(
+                    painter: TugRopePainter(
+                      position: pos,
+                      reach: run.settings.reach,
+                      me: JuiceColors.sky,
+                      them: const Color(0xFFF2994A),
+                      rope: JuiceColors.gold,
+                      marker: JuiceColors.good,
+                      edge: Colors.white,
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-          Text(
-            'Won ${run.roundsWon}  ·  Lost ${run.roundsLost}',
-            style: theme.textTheme.labelLarge,
+          JuiceChip(
+            child: Text(
+              'Won ${run.roundsWon}  ·  Lost ${run.roundsLost}',
+              style: juiceChipStyle(context),
+            ),
           ),
           if (end != TugRoundEnd.none && f.answered)
             Semantics(
@@ -205,7 +214,10 @@ class _TugField extends StatelessWidget {
                 end == TugRoundEnd.won
                     ? 'You pulled it all the way. Round won!'
                     : 'The rope slipped to the other end. New round!',
-                style: theme.textTheme.titleMedium,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: JuiceColors.yellow,
+                  fontWeight: FontWeight.w800,
+                ),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -222,10 +234,10 @@ class _TugField extends StatelessWidget {
     final off = f.disabled.contains(i);
     final shownRight = f.revealed && o.correct;
     final (fill, fg) = off
-        ? (pal.surface, pal.text.withValues(alpha: 0.7))
+        ? (const Color(0x33FFFFFF), Colors.white54)
         : shownRight
-        ? (pal.success, pal.bg)
-        : (pal.primary, pal.onPrimary);
+        ? (JuiceColors.good, JuiceColors.night)
+        : (JuiceColors.gold, JuiceColors.night);
     final status = off
         ? 'not this one'
         : shownRight
@@ -244,7 +256,10 @@ class _TugField extends StatelessWidget {
           color: fill,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: pal.border, width: shownRight ? 3 : 1),
+            side: BorderSide(
+              color: shownRight ? Colors.white : JuiceColors.goldDark,
+              width: shownRight ? 3 : 2,
+            ),
           ),
           child: InkWell(
             key: GameIds.mgChoice(f.gameId, i),
@@ -274,7 +289,8 @@ class _TugField extends StatelessWidget {
   }
 }
 
-/// Two shapes at the ends, a rope between them and a marker on it. Shapes only, no figures.
+/// Two toy robots at the ends, a braided rope between them and a flag on it. Shapes only, no people or animals.
+/// The robot on the side that is losing the pull looks worried; the other one smiles.
 class TugRopePainter extends CustomPainter {
   TugRopePainter({
     required this.position,
@@ -285,7 +301,7 @@ class TugRopePainter extends CustomPainter {
     required this.marker,
     required this.edge,
   });
-  final int position;
+  final num position;
   final int reach;
   final Color me;
   final Color them;
@@ -293,54 +309,179 @@ class TugRopePainter extends CustomPainter {
   final Color marker;
   final Color edge;
 
+  void _robot(Canvas c, Offset center, double s, Color color, int mood) {
+    final p = Paint()..isAntiAlias = true;
+    final dark = Color.lerp(color, Colors.black, 0.25)!;
+    final head = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: center, width: s, height: s * 0.9),
+      Radius.circular(s * 0.25),
+    );
+    // antenna
+    c.drawLine(
+      center.translate(0, -s * 0.45),
+      center.translate(0, -s * 0.72),
+      Paint()
+        ..color = dark
+        ..strokeWidth = s * 0.07
+        ..strokeCap = StrokeCap.round,
+    );
+    c.drawCircle(
+      center.translate(0, -s * 0.76),
+      s * 0.1,
+      p..color = const Color(0xFFFFD23F),
+    );
+    c.drawRRect(head.shift(Offset(0, s * 0.06)), p..color = dark);
+    c.drawRRect(head, p..color = color);
+    // face plate
+    c.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: center.translate(0, s * 0.02),
+          width: s * 0.74,
+          height: s * 0.5,
+        ),
+        Radius.circular(s * 0.16),
+      ),
+      p..color = const Color(0xFF14213D),
+    );
+    final eye = Paint()
+      ..color = Colors.white
+      ..strokeWidth = s * 0.07
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    for (final dx in [-0.17, 0.17]) {
+      if (mood > 0) {
+        c.drawArc(
+          Rect.fromCenter(
+            center: center.translate(s * dx, -s * 0.02),
+            width: s * 0.17,
+            height: s * 0.14,
+          ),
+          3.14159,
+          3.14159,
+          false,
+          eye,
+        );
+      } else {
+        c.drawCircle(
+          center.translate(s * dx, -s * 0.03),
+          s * (mood < 0 ? 0.075 : 0.06),
+          p..color = Colors.white,
+        );
+      }
+    }
+    if (mood > 0) {
+      c.drawArc(
+        Rect.fromCenter(
+          center: center.translate(0, s * 0.1),
+          width: s * 0.3,
+          height: s * 0.16,
+        ),
+        0,
+        3.14159,
+        false,
+        eye..color = const Color(0xFFFFD23F),
+      );
+    } else if (mood < 0) {
+      c.drawArc(
+        Rect.fromCenter(
+          center: center.translate(0, s * 0.2),
+          width: s * 0.26,
+          height: s * 0.12,
+        ),
+        3.14159,
+        3.14159,
+        false,
+        eye..color = const Color(0xFFFF6B6B),
+      );
+    }
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
-    final y = size.height / 2;
-    const end = 22.0;
-    final left = end * 2;
-    final right = size.width - end * 2;
+    final y = size.height * 0.55;
+    final end = size.height * 0.42;
+    final left = end * 2.1;
+    final right = size.width - end * 2.1;
+    // ground
+    canvas.drawRRect(
+      RRect.fromLTRBR(
+        0,
+        y + end * 0.9,
+        size.width,
+        y + end * 1.15,
+        const Radius.circular(4),
+      ),
+      Paint()..color = edge.withValues(alpha: 0.35),
+    );
+    // braided rope: a thick line with short slanted marks
     canvas.drawLine(
       Offset(left, y),
       Offset(right, y),
       Paint()
         ..color = rope
-        ..strokeWidth = 4,
+        ..strokeWidth = 8
+        ..strokeCap = StrokeCap.round,
     );
-    // The quiz's end on the left (a square), the child's end on the right (a circle).
-    final box = Rect.fromCenter(
-      center: Offset(end, y),
-      width: end * 1.6,
-      height: end * 1.6,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(box, const Radius.circular(6)),
-      Paint()..color = them,
-    );
-    canvas.drawCircle(
-      Offset(size.width - end, y),
-      end * 0.9,
-      Paint()..color = me,
-    );
-    // Tick marks for each step, the middle one taller.
+    final braid = Paint()
+      ..color = edge.withValues(alpha: 0.55)
+      ..strokeWidth = 2;
+    for (var x = left + 6; x < right - 6; x += 9) {
+      canvas.drawLine(Offset(x, y - 3.5), Offset(x + 4, y + 3.5), braid);
+    }
+    // step ticks under the rope, the middle one taller
     for (var k = -reach; k <= reach; k++) {
       final x = left + (right - left) * (k + reach) / (2 * reach);
       canvas.drawLine(
-        Offset(x, y - (k == 0 ? 14 : 8)),
-        Offset(x, y + (k == 0 ? 14 : 8)),
+        Offset(x, y + 10),
+        Offset(x, y + (k == 0 ? 24 : 17)),
         Paint()
           ..color = edge
           ..strokeWidth = 2,
       );
     }
+    // robots: the quiz on the left, the child on the right
+    final lead = position.toDouble();
+    _robot(
+      canvas,
+      Offset(end, y - end * 0.1),
+      end * 1.5,
+      them,
+      lead > 0 ? -1 : (lead < 0 ? 1 : 0),
+    );
+    _robot(
+      canvas,
+      Offset(size.width - end, y - end * 0.1),
+      end * 1.5,
+      me,
+      lead > 0 ? 1 : (lead < 0 ? -1 : 0),
+    );
+    // the flag on a pole
     final mx = left + (right - left) * (position + reach) / (2 * reach);
-    canvas.drawCircle(Offset(mx, y), 13, Paint()..color = marker);
+    canvas.drawLine(
+      Offset(mx, y),
+      Offset(mx, y - 30),
+      Paint()
+        ..color = edge
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(mx, y - 30)
+        ..lineTo(mx + (lead >= 0 ? 20 : -20), y - 23)
+        ..lineTo(mx, y - 16)
+        ..close(),
+      Paint()..color = marker,
+    );
+    canvas.drawCircle(Offset(mx, y), 8, Paint()..color = marker);
     canvas.drawCircle(
       Offset(mx, y),
-      13,
+      8,
       Paint()
         ..color = edge
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3,
+        ..strokeWidth = 2,
     );
   }
 
