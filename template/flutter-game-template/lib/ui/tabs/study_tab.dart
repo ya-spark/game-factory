@@ -6,9 +6,9 @@ import '../../core/profile/child_profile.dart';
 import '../../core/services.dart';
 
 import 'package:game_core/engine/engine.dart';
+import 'package:game_core/kit/kit.dart' show LessonScreen;
 
 import '../exam_practice.dart';
-import '../lesson_screen.dart';
 import '../rules_dialog.dart';
 import '../kit/ds_bars.dart';
 import '../kit/ds_cards.dart';
@@ -117,7 +117,11 @@ class _StudyTabState extends State<StudyTab> {
       if (lesson != null && !mounted) return;
       final state = _lessonState(s, topicKey(subject, year, topic));
       if (lesson != null && state.opensFirst) {
-        final go = await _readLesson(lesson, topicKey(subject, year, topic), first: true);
+        final go = await _readLesson(
+          lesson,
+          topicKey(subject, year, topic),
+          first: true,
+        );
         if (go != true || !mounted) return;
       }
     }
@@ -171,7 +175,11 @@ class _StudyTabState extends State<StudyTab> {
     return c.progress.lessons[key] ?? const LessonState();
   }
 
-  Future<void> _saveLesson(Services s, String key, LessonState Function(LessonState) f) {
+  Future<void> _saveLesson(
+    Services s,
+    String key,
+    LessonState Function(LessonState) f,
+  ) {
     final c = s.profile.children.firstWhere((c) => c.id == widget.child.id);
     final now = f(c.progress.lessons[key] ?? const LessonState());
     return s.profile.setChildProgress(
@@ -192,11 +200,19 @@ class _StudyTabState extends State<StudyTab> {
           skipLabel: first ? 'Skip to questions' : 'Back to questions',
           onBack: () => Navigator.of(ctx).pop(first ? false : true),
           onSkip: () async {
-            if (first) await _saveLesson(s, key, (st) => st.copyWith(skipped: true));
+            if (first) {
+              await _saveLesson(s, key, (st) => st.copyWith(skipped: true));
+            }
             if (ctx.mounted) Navigator.of(ctx).pop(true);
           },
           onTry: (n) async {
-            if (first) await _saveLesson(s, key, (st) => st.copyWith(seen: lesson.version));
+            if (first) {
+              await _saveLesson(
+                s,
+                key,
+                (st) => st.copyWith(seen: lesson.version),
+              );
+            }
             if (ctx.mounted) Navigator.of(ctx).pop(true);
           },
         ),

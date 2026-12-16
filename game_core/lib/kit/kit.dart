@@ -13,3 +13,5 @@ export 'constellation/constellation_trail.dart';
 export 'progress/browser_progress.dart';
 export 'juice.dart';
 export 'lesson/lesson_diagram.dart';
+export 'lesson/lesson_ids.dart';
+export 'lesson/lesson_screen.dart';

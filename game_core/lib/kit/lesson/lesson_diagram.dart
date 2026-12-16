@@ -341,7 +341,7 @@ void _shapeDims(_P p, Map d) {
       ? sidesN[1]
       : (hRaw is num ? hRaw.toDouble() : null);
   // Pick a box that keeps the proportions of the numbers when they are numbers.
-  final maxW = p.w * .62, maxH = p.h * .56;
+  final maxW = p.w * .62, maxH = p.h * .5;
   double bw = maxW, bh = maxH;
   final wide = a ?? 3.0,
       tall =
@@ -434,7 +434,7 @@ void _shapeDims(_P p, Map d) {
         : 'Area';
     p.text(
       text,
-      Offset(p.w / 2, math.min(p.h - 6, top + bh + p.fs * 2.4)),
+      Offset(p.w / 2, math.min(p.h - 6, top + bh + p.fs * 3.4)),
       ay: 1,
       color: p.ink.accent,
       bold: true,
@@ -443,7 +443,7 @@ void _shapeDims(_P p, Map d) {
   if (peri && !area) {
     p.text(
       'Perimeter: distance around',
-      Offset(p.w / 2, math.min(p.h - 6, top + bh + p.fs * 2.4)),
+      Offset(p.w / 2, math.min(p.h - 6, top + bh + p.fs * 3.4)),
       ay: 1,
       color: p.ink.ink,
       bold: true,

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_core/engine/engine.dart';
-import 'package:flutter_game_template/ui/lesson_screen.dart';
+import 'package:game_core/kit/kit.dart';
 import 'package:flutter_game_template/ui/test_ids.dart';
 
 Lesson sample() => Lesson.fromJson(

@@ -187,7 +187,11 @@ class LearningService {
   Future<Lesson?> lessonForTopic(String subject, int year, String topic) async {
     try {
       for (final e in await repository.builtIn.listPacks()) {
-        if (e.subject == subject && e.year == year && e.topic == topic && !e.isExtra && e.lesson != null) {
+        if (e.subject == subject &&
+            e.year == year &&
+            e.topic == topic &&
+            !e.isExtra &&
+            e.lesson != null) {
           return await repository.lessonFor(e.id);
         }
       }

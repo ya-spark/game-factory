@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:game_core/kit/kit.dart' show LessonIds;
 
 /// Stable widget keys for tests and automation. Rule: every interactive widget and key
 /// element gets an ID here; tests must find widgets by these keys, never by text or position.
@@ -139,13 +140,13 @@ abstract final class TestIds {
   static Key moreGamesGet(String id) => Key('moreGames.get.$id');
 
   // Lessons (read before the questions of a topic)
-  static const lessonScreen = Key('lesson.screen');
-  static const lessonSkip = Key('lesson.skip');
-  static const lessonNext = Key('lesson.next');
-  static const lessonPrev = Key('lesson.prev');
-  static const lessonTry = Key('lesson.try');
-  static const lessonDiagram = Key('lesson.diagram');
-  static const lessonProgress = Key('lesson.progress');
+  static const lessonScreen = LessonIds.screen;
+  static const lessonSkip = LessonIds.skip;
+  static const lessonNext = LessonIds.next;
+  static const lessonPrev = LessonIds.prev;
+  static const lessonTry = LessonIds.tryIt;
+  static const lessonDiagram = LessonIds.diagram;
+  static const lessonProgress = LessonIds.progress;
   static const topicLessonButton = Key('topic.lesson');
   static const quizLessonButton = Key('quiz.lesson');
 

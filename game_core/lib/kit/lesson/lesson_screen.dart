@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'package:game_core/engine/engine.dart';
-import 'package:game_core/kit/kit.dart';
-
-import 'test_ids.dart';
+import '../../engine/content/lesson.dart';
+import 'lesson_diagram.dart';
+import 'lesson_ids.dart';
 
 /// A topic's lesson: one section at a time as a card (explain, worked example, tip, hand-off).
 /// It does no saving and no navigation of its own: the caller gets [onSection], [onSkip] and
@@ -120,7 +119,7 @@ class _LessonScreenState extends State<LessonScreen> {
       child: Focus(
         autofocus: true,
         child: Scaffold(
-          key: TestIds.lessonScreen,
+          key: LessonIds.screen,
           body: SafeArea(
             child: LayoutBuilder(
               builder: (context, box) {
@@ -176,7 +175,7 @@ class _LessonScreenState extends State<LessonScreen> {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Row(
-                  key: TestIds.lessonProgress,
+                  key: LessonIds.progress,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     for (var k = 0; k < _sections.length; k++)
@@ -201,7 +200,7 @@ class _LessonScreenState extends State<LessonScreen> {
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 150),
             child: TextButton(
-              key: TestIds.lessonSkip,
+              key: LessonIds.skip,
               style: TextButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
               ),
@@ -292,7 +291,7 @@ class _LessonScreenState extends State<LessonScreen> {
       duration: animate ? const Duration(milliseconds: 220) : Duration.zero,
       child: view,
     );
-    return SizedBox(key: TestIds.lessonDiagram, height: height, child: view);
+    return SizedBox(key: LessonIds.diagram, height: height, child: view);
   }
 
   List<Widget> _content(ThemeData theme, double size) {
@@ -453,7 +452,7 @@ class _LessonScreenState extends State<LessonScreen> {
       child: Row(
         children: [
           OutlinedButton(
-            key: TestIds.lessonPrev,
+            key: LessonIds.prev,
             style: OutlinedButton.styleFrom(minimumSize: const Size(96, 48)),
             onPressed: _i == 0 && _stepsShown(_i) <= 1 ? null : _back,
             child: const Text('Back'),
@@ -461,7 +460,7 @@ class _LessonScreenState extends State<LessonScreen> {
           const SizedBox(width: 12),
           Expanded(
             child: FilledButton(
-              key: tryNow ? TestIds.lessonTry : TestIds.lessonNext,
+              key: tryNow ? LessonIds.tryIt : LessonIds.next,
               style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
               onPressed: _main,
               child: Text(_mainLabel, textAlign: TextAlign.center),
