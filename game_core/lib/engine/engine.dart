@@ -12,6 +12,8 @@ export 'content/csv_import.dart';
 export 'content/expression.dart';
 export 'content/format_limits.dart';
 export 'content/index.dart';
+export 'content/lesson.dart';
+export 'content/lesson_validator.dart';
 export 'content/mastery.dart';
 export 'content/models.dart';
 export 'content/numeric.dart';

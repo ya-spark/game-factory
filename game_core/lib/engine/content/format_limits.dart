@@ -126,3 +126,71 @@ SizeClass sizeClassOfJson(Map<String, dynamic> j) {
   }
   return SizeClass.short;
 }
+
+/// Lesson limits (spec docs/specs/learn-lessons.md section 3). Checked by `lesson_validator.dart`.
+abstract final class LessonLimits {
+  static const int titleMin = 3, titleMax = 60;
+  static const int summaryMin = 10, summaryMax = 120;
+  static const int readMinutesMin = 1, readMinutesMax = 10;
+  static const int sectionsMin = 3, sectionsMax = 12;
+  static const int headingMin = 3, headingMax = 50;
+  static const int paragraphMin = 20, paragraphMax = 320;
+  static const int paragraphsMax = 4;
+  static const int stepMin = 5, stepMax = 200;
+  static const int stepsMin = 2, stepsMaxPerExample = 6;
+  static const int problemMin = 5, problemMax = 160;
+  static const int answerMin = 1, answerMax = 40;
+  static const int tipMin = 10, tipMax = 200;
+  static const int keyTermsMax = 4;
+  static const int termMin = 2, termMax = 30;
+  static const int meaningMin = 5, meaningMax = 100;
+  static const int altMin = 10, altMax = 140;
+  static const int tryMin = 3, tryMax = 8;
+  static const int totalCharsMax = 3500;
+  static const int totalCharsWarn = 3000;
+  static const int questionsMin = 8;
+  static const int labelMax = 30;
+
+  /// App names the web must not show (whole words, any case).
+  static const List<String> bannedWords = [
+    'craft',
+    'scout',
+    'ranger',
+    'champion',
+    'mind',
+    'ember',
+    'presto',
+  ];
+
+  /// Living-being words refused in `alt` and diagram labels (the art has no people or animals).
+  static const List<String> livingWords = [
+    'person',
+    'people',
+    'boy',
+    'girl',
+    'man',
+    'woman',
+    'men',
+    'women',
+    'kid',
+    'kids',
+    'child',
+    'children',
+    'baby',
+    'dog',
+    'cat',
+    'bird',
+    'fish',
+    'horse',
+    'cow',
+    'pig',
+    'sheep',
+    'rabbit',
+    'animal',
+    'human',
+    'student',
+    'teacher',
+    'player',
+    'face',
+  ];
+}

@@ -16,7 +16,8 @@ const String _usage = '''
 Usage: dart run tool/content_cli.dart <command> [options]
 
   from-csv <pack.csv> --out <dir>      CSV to <dir>/<id>.json (+ <id>.ids), then validate
-  validate <file|dir>...               check packs; exit 1 on any error (warnings do not fail)
+  validate <file|dir>...               check packs and the *.lesson.json beside them; exit 1 on any error (warnings do not fail)
+  validate-lessons <file|dir>...       check lesson files only (packs/<id>/<id>.lesson.json)
   pool <file|dir>...                   count items per type, subject, year and topic
   build-index --app <id> --packs <dir> --out <dir> [--version N]
                                        write <dir>/index.json with sha256 and size of every file
@@ -76,7 +77,13 @@ Future<int> runCli(
       case 'from-csv':
         return await _fromCsv(o, root, topicsPath, out, err);
       case 'validate':
-        return _validate(o, root, topicsPath, out, err);
+        final code = _validate(o, root, topicsPath, out, err);
+        final lessons = _lessonFilesIn(o.positional);
+        if (lessons.isEmpty) return code;
+        final lc = _validateLessons(o.positional, out, err);
+        return code != 0 ? code : lc;
+      case 'validate-lessons':
+        return _validateLessons(o.positional, out, err);
       case 'pool':
         return _pool(o, root, topicsPath, out, err);
       case 'build-index':
@@ -152,7 +159,8 @@ List<File> _packFiles(List<String> paths) {
     for (final f in files)
       if (f.path.endsWith('.json') &&
           !f.path.endsWith('index.json') &&
-          !f.path.endsWith('.ids.json'))
+          !f.path.endsWith('.ids.json') &&
+          !f.path.endsWith('.lesson.json'))
         f,
   ]..sort((a, b) => a.path.compareTo(b.path));
 }
@@ -202,6 +210,72 @@ int _validate(
     '${files.length} pack(s): ${r.errors.length} error(s), ${r.warnings.length} warning(s)',
   );
   return r.ok ? 0 : 1;
+}
+
+List<File> _lessonFilesIn(List<String> paths) {
+  final files = <File>[];
+  for (final p in paths) {
+    if (FileSystemEntity.isDirectorySync(p)) {
+      for (final e in Directory(p).listSync(recursive: true)) {
+        if (e is File) files.add(e);
+      }
+    } else {
+      files.add(File(p));
+    }
+  }
+  return [
+    for (final f in files)
+      if (f.path.endsWith('.lesson.json')) f,
+  ]..sort((a, b) => a.path.compareTo(b.path));
+}
+
+/// Checks every `*.lesson.json` under [paths]. The pack folder (the file's parent) must hold `<pack>.json`.
+int _validateLessons(List<String> paths, StringSink out, StringSink err) {
+  if (paths.isEmpty) {
+    err.writeln('validate-lessons needs a file or directory');
+    return 64;
+  }
+  final files = _lessonFilesIn(paths);
+  var errors = 0, warnings = 0;
+  for (final f in files) {
+    final name = f.uri.pathSegments.last;
+    final dir = f.parent;
+    final packId = name.substring(0, name.length - '.lesson.json'.length);
+    final packFile = File('${dir.path}/$packId.json');
+    int? questions;
+    if (packFile.existsSync()) {
+      try {
+        questions =
+            ((jsonDecode(packFile.readAsStringSync()) as Map)['items'] as List)
+                .length;
+      } catch (_) {}
+    }
+    Object? json;
+    try {
+      json = jsonDecode(f.readAsStringSync());
+    } on FormatException catch (e) {
+      out.writeln(
+        'ERROR [lesson_json] ${f.path}: not valid JSON (${e.message})',
+      );
+      errors++;
+      continue;
+    }
+    final r = validateLesson(
+      json,
+      fileName: name,
+      packIds: packFile.existsSync() ? {packId} : <String>{},
+      questionCount: questions,
+    );
+    for (final i in r.issues) {
+      out.writeln(i.toString().replaceFirst(': ', ' ${f.path} '));
+    }
+    errors += r.errors.length;
+    warnings += r.warnings.length;
+  }
+  out.writeln(
+    '${files.length} lesson(s): $errors error(s), $warnings warning(s)',
+  );
+  return errors == 0 ? 0 : 1;
 }
 
 int _pool(

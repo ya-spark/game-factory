@@ -1,0 +1,164 @@
+{
+  "id": "sample_times_tables.lesson",
+  "pack": "sample_times_tables",
+  "version": 1,
+  "lang": "en-AU",
+  "title": "Fractions and ratios",
+  "summary": "Parts of a whole, and comparing two amounts.",
+  "readMinutes": 4,
+  "status": "draft",
+  "sections": [
+    {
+      "type": "explain",
+      "heading": "Parts of a whole",
+      "text": [
+        "A fraction names equal parts of a whole. In {3/4}, the whole is cut into 4 equal parts and we take 3 of them.",
+        "The bottom number is the *denominator*: how many equal parts there are. The top number is the *numerator*: how many parts we take."
+      ],
+      "diagram": {
+        "kind": "fraction_bar",
+        "data": {
+          "parts": 4,
+          "shaded": 3,
+          "label": "3 of 4 parts"
+        },
+        "alt": "A bar cut into 4 equal parts with 3 of them shaded."
+      },
+      "keyTerms": [
+        {
+          "term": "numerator",
+          "meaning": "the top number: how many parts we take"
+        },
+        {
+          "term": "denominator",
+          "meaning": "the bottom number: how many equal parts"
+        }
+      ]
+    },
+    {
+      "type": "example",
+      "heading": "A fraction of an amount",
+      "problem": "What is {3/4} of 20?",
+      "steps": [
+        {
+          "text": "Cut 20 into 4 equal parts: 20 ÷ 4 = 5.",
+          "diagram": {
+            "kind": "fraction_bar",
+            "data": {
+              "parts": 4,
+              "shaded": 0,
+              "label": "5 in each part"
+            },
+            "alt": "A bar cut into 4 equal parts, each worth 5."
+          }
+        },
+        {
+          "text": "Take 3 of those parts: 3 × 5 = 15.",
+          "diagram": {
+            "kind": "fraction_bar",
+            "data": {
+              "parts": 4,
+              "shaded": 3,
+              "label": "3 × 5 = 15"
+            },
+            "alt": "A bar cut into 4 equal parts with 3 shaded, worth 15 in all."
+          }
+        },
+        {
+          "text": "So {3/4} of 20 is 15."
+        }
+      ],
+      "answer": "15"
+    },
+    {
+      "type": "explain",
+      "heading": "Same value, different names",
+      "text": [
+        "Fractions can look different and still be equal. {1/2}, {2/4} and {4/8} are all the same amount. Multiply the top and bottom by the same number to find one.",
+        "To add or subtract fractions, first make the bottoms the same. Then add or subtract the tops and keep the bottom."
+      ],
+      "diagram": {
+        "kind": "fraction_bar",
+        "data": {
+          "parts": 8,
+          "shaded": 4,
+          "label": "4/8 = 1/2"
+        },
+        "alt": "A bar cut into 8 equal parts with 4 shaded, which is half."
+      }
+    },
+    {
+      "type": "example",
+      "heading": "Subtracting fractions",
+      "problem": "What is {3/4} − {1/8}?",
+      "steps": [
+        {
+          "text": "Make the bottoms the same. {3/4} is the same as {6/8}."
+        },
+        {
+          "text": "Subtract the tops: 6 − 1 = 5."
+        },
+        {
+          "text": "Keep the bottom number. The answer is {5/8}."
+        }
+      ],
+      "answer": "{5/8}"
+    },
+    {
+      "type": "explain",
+      "heading": "Comparing with a ratio",
+      "text": [
+        "A *ratio* compares two amounts. A drink with 1 part syrup to 4 parts water has the ratio 1 : 4.",
+        "There are 5 parts in all, so the syrup is {1/5} of the drink."
+      ],
+      "diagram": {
+        "kind": "ratio_blocks",
+        "data": {
+          "rows": [
+            {
+              "count": 1,
+              "label": "syrup"
+            },
+            {
+              "count": 4,
+              "label": "water"
+            }
+          ]
+        },
+        "alt": "Two rows of blocks: 1 block of syrup and 4 blocks of water."
+      },
+      "keyTerms": [
+        {
+          "term": "ratio",
+          "meaning": "a comparison of two amounts, such as 1 : 4"
+        }
+      ]
+    },
+    {
+      "type": "example",
+      "heading": "Using a ratio",
+      "problem": "A drink has 1 part syrup to 4 parts water. How many mL of syrup are in 2000 mL of drink?",
+      "steps": [
+        {
+          "text": "There are 1 + 4 = 5 parts altogether."
+        },
+        {
+          "text": "Each part is 2000 ÷ 5 = 400 mL."
+        },
+        {
+          "text": "Syrup is 1 part, so there is 400 mL of syrup."
+        }
+      ],
+      "answer": "400 mL"
+    },
+    {
+      "type": "tip",
+      "text": "Check your answer. A fraction less than 1 always gives an answer smaller than the amount you started with."
+    },
+    {
+      "type": "try",
+      "text": "Ready to try it?",
+      "count": 5
+    }
+  ]
+}
