@@ -26,3 +26,6 @@ The text below was collected from the apps' docs when the game moved; refine it 
 
 ## Look and feel (16 Dec 2026, owner: games too plain)
 - Dark navy stage and gold keycap letter tiles, drawn in code with the shared juice kit (`game_core/lib/kit/juice.dart`): chips, combo flame, hearts (the allowed misses; rounds never end early), a shrinking time bar, a shake on a wrong try, confetti and popping stars at the end. Reduced motion turns the motion off. Rules, content and saved progress unchanged.
+
+## Score chip (W7, 2026-12-16)
+The web shell draws one shared chip above the game ("Score N · Best N", game_core `GameScoreChip`). This game reports its running score with `context.reportGameScore(score: ...)` after every scored answer; the shell keeps the best on this device (`amc.best.word_grid`) and shows the game's stars only when a game reports them (this one reports none).

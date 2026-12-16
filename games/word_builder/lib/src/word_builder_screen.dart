@@ -165,6 +165,7 @@ class _WordBuilderScreenState extends State<WordBuilderScreen>
         streak: _streak,
         older: r.level != WordLevel.younger,
       );
+      context.reportGameScore(score: _score);
       _streak++;
     } else {
       _streak = 0;

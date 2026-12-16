@@ -5,6 +5,8 @@ library;
 
 import 'package:flutter/widgets.dart';
 
+import '../kit/layout/game_score.dart';
+
 /// Where a container may show an ad banner for a game: menu-like screens only, never in play.
 enum GameBannerSlot { menu, preGame, postGame }
 
@@ -83,6 +85,10 @@ abstract class GameHost {
   /// An ad of [format] for the frame around the game, or null when the container has none (apps
   /// without web ads, Remove Ads, child profiles). The frame shows it only outside play.
   GameAdUnit? adUnit(BuildContext context, GameAdFormat format) => null;
+
+  /// Where a game reports its score, best and stars so the container can show them (the web's score chip and side
+  /// panel); null when the container shows none. Games call `context.reportGameScore(...)`, never this directly.
+  GameScoreBoard? scoreBoard(BuildContext context) => null;
 
   /// The container's colours, or null to use the Material colour scheme.
   GamePalette? palette(BuildContext context) => null;

@@ -221,6 +221,7 @@ class _JudgeBotScreenState extends State<JudgeBotScreen>
         older: widget.level.older,
         fast: fast,
       );
+      context.reportGameScore(score: _score);
       _streak++;
       if (_streak > _best) _best = _streak;
     } else {

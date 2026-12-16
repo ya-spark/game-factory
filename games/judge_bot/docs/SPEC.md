@@ -59,3 +59,6 @@ Code art (`lib/src/ui/judge_art.dart`): ink 0xFF2B2A4C outline, TRUE green 0xFF1
 
 ## Not in this version
 Native true/False content (a later queue item, about 2 statements per topic), sound, a Figma art prompt, Play again inside the game, apps (paused; they stay on `true_false` through `renamedGameIds` and the web build's `patch_renamed_games.py`).
+
+## Score chip (W7, 2026-12-16)
+The web shell draws one shared chip above the game ("Score N · Best N", game_core `GameScoreChip`). This game reports its running score with `context.reportGameScore(score: ...)` after every scored answer; the shell keeps the best on this device (`amc.best.judge_bot`) and shows the game's stars only when a game reports them (this one reports none).

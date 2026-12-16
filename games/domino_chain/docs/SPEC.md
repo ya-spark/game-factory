@@ -67,3 +67,6 @@ Tab reaches every domino, slot, Go and Hint (focus ring); Enter or Space presses
 ## Button keys (B-09, 2026-11-22)
 - Every button prints its shortcut key, for example "Next (Enter / Space)"; the key works. Rule: Enter and Space go forward, Esc leaves or closes (pauses in play), 1 to 4 choose, Backspace takes back, H hints, P pauses where Space is an action, L leaves a round.
 - B-09: exit and read aloud print L and Q, pause prints "Esc / P" (P also pauses; Space is Go when every slot is full); L leaves from anywhere; the hint row adds L leave and P pause. Start, Next and Done already printed their key; Hint prints "(H)"; Go prints "(Space)".
+
+## Score chip (W7, 2026-12-16)
+The web shell draws one shared chip above the game ("Score N · Best N", game_core `GameScoreChip`). This game reports its running score with `context.reportGameScore(score: ...)` after every scored answer; the shell keeps the best on this device (`amc.best.domino_chain`) and shows the game's stars only when a game reports them (this one reports none).

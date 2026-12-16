@@ -150,6 +150,7 @@ class _WordGridScreenState extends State<WordGridScreen>
     if (!clean) _missed.add(w.word.id);
     if (clean) {
       _score += scoreForAnswer(streak: _streak, older: widget.level.older);
+      context.reportGameScore(score: _score);
       _streak++;
     }
     _message = 'Found ${w.word.word}!';

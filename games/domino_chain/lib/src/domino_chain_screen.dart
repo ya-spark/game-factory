@@ -414,6 +414,7 @@ class _DominoChainScreenState extends State<DominoChainScreen>
         streak: _streak,
         older: widget.level.isOlder,
       );
+      context.reportGameScore(score: _score);
     }
     if (firstTry) {
       _streak++;

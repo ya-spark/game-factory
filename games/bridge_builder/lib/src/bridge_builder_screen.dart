@@ -240,6 +240,7 @@ class _BridgeBuilderScreenState extends State<BridgeBuilderScreen>
     widget.onAnswered?.call(r, _s);
     if (solved) {
       _score += scoreForAnswer(streak: _streak, older: widget.level.older);
+      context.reportGameScore(score: _score);
       _streak = _missed ? 0 : _streak + 1;
       if (_streak > _best) _best = _streak;
     } else {
