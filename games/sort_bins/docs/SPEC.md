@@ -23,3 +23,9 @@ The text below was collected from the apps' docs when the game moved; refine it 
 ## Button keys (B-09, 2026-11-22)
 - Every button prints its shortcut key, for example "Next (Enter / Space)"; the key works. Rule: Enter and Space go forward, Esc leaves or closes (pauses in play), 1 to 4 choose, Backspace takes back, H hints, P pauses where Space is an action, L leaves a round.
 - Next, See results and Done print "(Enter / Space)"; each bin shows its number cap 1 to 4; Q reads (the speaker prints it); the exit control prints Esc.
+
+## Look and feel (16 Dec 2026, owner: "too plain")
+- Flat navy stage with a toy sorter robot, a conveyor belt that slides each crate in, coloured bins with lids (lid opens on hover or a right drop), all drawn in code (`lib/src/sort_bins_art.dart`; no people or animals, no image files).
+- Right drop: bin pops, lid opens, confetti, robot smiles, combo x2+ chip. Wrong drop: crate and bin shake, robot frowns, combo resets, a heart is spent (hearts = the allowed misses; the round still never ends early). Time shows as a shrinking bar. Round end: confetti, stars pop in, best combo. Results screen has confetti.
+- Reduced motion: no slide, shake or confetti. Rules, content and saved progress are unchanged.
+- Layout: wide windows put the robot, belt and crate on the left and the bins on the right; narrow ones stack them. No page scroll.

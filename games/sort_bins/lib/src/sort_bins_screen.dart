@@ -1,9 +1,11 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:game_core/game_core.dart';
 
+import 'sort_bins_art.dart';
 import 'sort_bins_ids.dart';
 
 import 'rules/sort_bins_rules.dart';
@@ -53,7 +55,8 @@ class SortBinsScreen extends StatefulWidget {
   State<SortBinsScreen> createState() => _SortBinsScreenState();
 }
 
-class _SortBinsScreenState extends State<SortBinsScreen> {
+class _SortBinsScreenState extends State<SortBinsScreen>
+    with TickerProviderStateMixin {
   late final Random _random = widget.random ?? Random();
   late final SecondsTicker _ticker = SecondsTicker(() {
     if (mounted) setState(() {});
@@ -68,6 +71,28 @@ class _SortBinsScreenState extends State<SortBinsScreen> {
   int _cursor = 0;
   bool _keyed = false;
 
+  // Juice: a belt slide for each new item, a short effect (pop, shake, confetti), a combo.
+  late final AnimationController _slide = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 450),
+  );
+  late final AnimationController _fx = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 750),
+  );
+  late final AnimationController _party = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  );
+  int _combo = 0;
+  int _bestCombo = 0;
+  int? _hitBin;
+  int? _missBin;
+  int _burstSeed = 1;
+  RobotMood _mood = RobotMood.calm;
+  bool _partied = false;
+  bool _calm = false;
+
   QuizSession get _s => widget.session;
   bool get _study => widget.mode == MiniGameMode.study;
 
@@ -75,12 +100,16 @@ class _SortBinsScreenState extends State<SortBinsScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _reader = resolveReader(context, widget.reader);
+    _calm = reduceMotionOf(context);
   }
 
   @override
   void dispose() {
     _ticker.stop();
     _reader?.stop();
+    _slide.dispose();
+    _fx.dispose();
+    _party.dispose();
     super.dispose();
   }
 
@@ -102,6 +131,11 @@ class _SortBinsScreenState extends State<SortBinsScreen> {
       _lastWrong = false;
       _ticker.reset();
       if (_round!.timeLimit != null && !_study) _ticker.start();
+      _combo = 0;
+      _bestCombo = 0;
+      _mood = RobotMood.calm;
+      _slide.value = _calm ? 1 : 0;
+      if (!_calm) _slide.forward(from: 0);
     }
     return _round!;
   }
@@ -109,7 +143,26 @@ class _SortBinsScreenState extends State<SortBinsScreen> {
   void _drop(SortRound r, int bin) {
     if (_result != null) return;
     final ok = r.drop(bin);
-    setState(() => _lastWrong = !ok);
+    setState(() {
+      _lastWrong = !ok;
+      if (ok) {
+        _combo++;
+        _bestCombo = max(_bestCombo, _combo);
+        _hitBin = bin;
+        _missBin = null;
+        _mood = RobotMood.happy;
+        _burstSeed++;
+        HapticFeedback.lightImpact();
+        if (!r.complete && !_calm) _slide.forward(from: 0);
+      } else {
+        _combo = 0;
+        _missBin = bin;
+        _hitBin = null;
+        _mood = RobotMood.sad;
+        HapticFeedback.mediumImpact();
+      }
+    });
+    if (!_calm) _fx.forward(from: 0);
     if (r.complete) {
       _ticker.stop();
       final passed = _study ? true : r.passed(elapsedSeconds: _ticker.seconds);
@@ -183,6 +236,8 @@ class _SortBinsScreenState extends State<SortBinsScreen> {
     _result = null;
     _round = null;
     _cursor = 0;
+    _hitBin = null;
+    _missBin = null;
   });
 
   @override
@@ -190,9 +245,18 @@ class _SortBinsScreenState extends State<SortBinsScreen> {
     final answered = _result != null;
     final shownIndex = answered ? _s.index - 1 : _s.index;
     final done = _s.finished && !answered;
+    if (done && !_partied && !_calm) {
+      _partied = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _party.forward(from: 0);
+      });
+    }
     return Scaffold(
       key: SortBinsIds.sortScreen,
+      backgroundColor: SortPalette.night,
       appBar: AppBar(
+        backgroundColor: SortPalette.night,
+        foregroundColor: Colors.white,
         title: Text(_study ? 'Sort into bins: study' : 'Sort into bins'),
         leadingWidth: KeyedBackButton.width,
         leading: KeyedBackButton(
@@ -202,135 +266,357 @@ class _SortBinsScreenState extends State<SortBinsScreen> {
           onPressed: widget.onExit,
         ),
       ),
-      body: SafeArea(
-        child: KeyedBody(
-          onInput: _onKey,
-          spaceGoesOn: done || _result != null,
-          hints: const [
-            GameAction.up,
-            GameAction.down,
-            GameAction.action,
-            GameAction.question,
-            GameAction.exit,
-          ],
-          words: const {GameAction.up: 'bins', GameAction.action: 'drop'},
-          child: done
-              ? MiniGameSummary(
-                  summaryKey: SortBinsIds.sortSummary,
-                  starsKey: SortBinsIds.sortStars,
-                  doneKey: SortBinsIds.sortNext,
-                  correct: _s.report.correct,
-                  answered: _s.report.answered,
-                  stars: _s.report.stars,
-                  showStars: _s.rewardsConfig.starsEnabled && !_study,
-                  onDone: widget.onExit,
-                )
-              : _roundView(context, _s.items[shownIndex], shownIndex),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [SortPalette.night, SortPalette.night2],
+          ),
+        ),
+        child: SafeArea(
+          child: KeyedBody(
+            onInput: _onKey,
+            spaceGoesOn: done || _result != null,
+            hints: const [
+              GameAction.up,
+              GameAction.down,
+              GameAction.action,
+              GameAction.question,
+              GameAction.exit,
+            ],
+            words: const {GameAction.up: 'bins', GameAction.action: 'drop'},
+            child: done
+                ? Stack(
+                    children: [
+                      Center(
+                        child: Container(
+                          margin: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.surface,
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: MiniGameSummary(
+                            summaryKey: SortBinsIds.sortSummary,
+                            starsKey: SortBinsIds.sortStars,
+                            doneKey: SortBinsIds.sortNext,
+                            correct: _s.report.correct,
+                            answered: _s.report.answered,
+                            stars: _s.report.stars,
+                            showStars: _s.rewardsConfig.starsEnabled && !_study,
+                            onDone: widget.onExit,
+                          ),
+                        ),
+                      ),
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: AnimatedBuilder(
+                            animation: _party,
+                            builder: (_, _) => CustomPaint(
+                              painter: ConfettiPainter(
+                                _party.value,
+                                5,
+                                count: 50,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : _roundView(context, _s.items[shownIndex], shownIndex),
+          ),
         ),
       ),
     );
   }
 
   Widget _roundView(BuildContext context, PoolItem p, int index) {
-    final theme = Theme.of(context);
     final r = _roundFor(context, p, index);
     final prompt = (p.item.json['prompt'] as String?) ?? 'Sort each one.';
-    final limit = r.timeLimit;
-    final item = r.current;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Round ${index + 1} of ${_s.total}: '
-                  '${min(r.index + 1, r.total)} of ${r.total}',
-                  key: SortBinsIds.sortProgress,
-                  style: theme.textTheme.labelLarge,
-                ),
-              ),
-              if (limit != null && !_study)
-                Semantics(
-                  label:
-                      'Time ${clock(_ticker.seconds)} of about ${clock(limit)}',
-                  excludeSemantics: true,
-                  child: Text(
-                    '${clock(_ticker.seconds)} / ${clock(limit)}',
-                    key: SortBinsIds.sortTimer,
-                    style: theme.textTheme.labelLarge,
-                  ),
-                ),
-              if (_reader != null)
-                KeyedIconButton(
-                  key: SortBinsIds.sortSpeak,
-                  tooltip: 'Read the instructions and the item aloud',
-                  icon: Icons.volume_up,
-                  keyName: keyNameOf(context, GameAction.question),
-                  onPressed: () => _readItem(p, r),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Semantics(
-            header: true,
-            child: Text(
-              prompt,
-              key: SortBinsIds.sortPrompt,
-              style: theme.textTheme.titleLarge,
+    return LayoutBuilder(
+      builder: (context, box) {
+        final wide = box.maxWidth > box.maxHeight * 1.2;
+        final left = _leftPane(context, p, r, index, prompt, wide);
+        final bins = _binsPane(context, r, wide);
+        if (wide) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(flex: 5, child: left),
+                const SizedBox(width: 12),
+                Expanded(flex: 4, child: bins),
+              ],
+            ),
+          );
+        }
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight - 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [left, const SizedBox(height: 12), bins],
             ),
           ),
-          const SizedBox(height: 16),
-          if (item != null) _itemTile(theme, item),
-          if (_lastWrong && _result == null)
-            Semantics(
-              liveRegion: true,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Row(
-                  children: [
-                    const Icon(Icons.info_outline),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Not that bin. Have another go.',
-                        style: theme.textTheme.bodyLarge,
+        );
+      },
+    );
+  }
+
+  // ---- left pane: HUD, prompt, robot, belt and crate (or the result) ----
+
+  Widget _leftPane(
+    BuildContext context,
+    PoolItem p,
+    SortRound r,
+    int index,
+    String prompt,
+    bool wide,
+  ) {
+    final theme = Theme.of(context);
+    final stage = _result != null ? _resultCard(theme) : _stage(theme, r, wide);
+    final col = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _hud(theme, p, r, index),
+        const SizedBox(height: 6),
+        Semantics(
+          header: true,
+          child: Text(
+            prompt,
+            key: SortBinsIds.sortPrompt,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (wide)
+          Expanded(child: SingleChildScrollView(child: stage))
+        else
+          stage,
+      ],
+    );
+    return col;
+  }
+
+  Widget _hud(ThemeData theme, PoolItem p, SortRound r, int index) {
+    final limit = r.timeLimit;
+    final per = r.level.missesPerItem;
+    final allowed = per == null ? 0 : (per * r.total).floor();
+    final hearts = max(0, allowed - r.misses);
+    final chipStyle = theme.textTheme.labelLarge?.copyWith(
+      color: Colors.white,
+      fontWeight: FontWeight.w700,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            _chip(
+              Text(
+                'Round ${index + 1} of ${_s.total}: '
+                '${min(r.index + 1, r.total)} of ${r.total}',
+                key: SortBinsIds.sortProgress,
+                style: chipStyle,
+              ),
+            ),
+            if (_combo >= 2)
+              TweenAnimationBuilder<double>(
+                key: ValueKey('combo$_combo'),
+                tween: Tween(begin: _calm ? 1 : 1.5, end: 1),
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOutBack,
+                builder: (_, v, child) =>
+                    Transform.scale(scale: v, child: child),
+                child: _chip(
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.local_fire_department,
+                        size: 18,
+                        color: SortPalette.yellow,
                       ),
-                    ),
+                      const SizedBox(width: 2),
+                      Text('Combo x$_combo', style: chipStyle),
+                    ],
+                  ),
+                  color: const Color(0xFFD9480F),
+                ),
+              ),
+            if (allowed > 0 && !_study)
+              Semantics(
+                label: '$hearts of $allowed tries left',
+                excludeSemantics: true,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < allowed; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 2),
+                        child: Icon(
+                          i < hearts ? Icons.favorite : Icons.favorite_border,
+                          size: 20,
+                          color: i < hearts ? SortPalette.bad : Colors.white38,
+                        ),
+                      ),
                   ],
                 ),
               ),
+            if (_reader != null)
+              KeyedIconButton(
+                key: SortBinsIds.sortSpeak,
+                tooltip: 'Read the instructions and the item aloud',
+                icon: Icons.volume_up,
+                keyName: keyNameOf(context, GameAction.question),
+                onPressed: () => _readItem(p, r),
+              ),
+          ],
+        ),
+        if (limit != null && !_study) ...[
+          const SizedBox(height: 6),
+          Semantics(
+            label: 'Time ${clock(_ticker.seconds)} of about ${clock(limit)}',
+            excludeSemantics: true,
+            child: Row(
+              children: [
+                Expanded(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(
+                      end: (1 - _ticker.seconds / limit).clamp(0.0, 1.0),
+                    ),
+                    duration: const Duration(milliseconds: 900),
+                    builder: (_, v, _) => ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: LinearProgressIndicator(
+                        value: v,
+                        minHeight: 8,
+                        backgroundColor: Colors.white24,
+                        color: v > 0.25 ? SortPalette.good : SortPalette.bad,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '${clock(_ticker.seconds)} / ${clock(limit)}',
+                  key: SortBinsIds.sortTimer,
+                  style: chipStyle,
+                ),
+              ],
             ),
-          const SizedBox(height: 16),
-          for (var i = 0; i < r.bins.length; i++) _bin(theme, r, i),
-          if (_result != null) ..._feedback(theme),
+          ),
         ],
-      ),
+      ],
+    );
+  }
+
+  Widget _chip(Widget child, {Color color = const Color(0x33FFFFFF)}) =>
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: child,
+      );
+
+  /// Robot, belt and the crate that rides in on it.
+  Widget _stage(ThemeData theme, SortRound r, bool wide) {
+    final item = r.current;
+    return AnimatedBuilder(
+      animation: Listenable.merge([_slide, _fx]),
+      builder: (context, _) {
+        final slide = Curves.easeOutCubic.transform(_slide.value);
+        final shake = (_missBin != null && _fx.isAnimating)
+            ? sin(_fx.value * pi * 6) * 10 * (1 - _fx.value)
+            : 0.0;
+        return SizedBox(
+          height: wide ? 190 : 170,
+          child: Stack(
+            alignment: Alignment.bottomCenter,
+            children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 30,
+                child: CustomPaint(painter: BeltPainter(slide)),
+              ),
+              Positioned(
+                right: 4,
+                bottom: 22,
+                width: 76,
+                height: 76,
+                child: CustomPaint(painter: RobotPainter(_mood, _fx.value)),
+              ),
+              if (item != null)
+                Positioned(
+                  left: 8 + (1 - slide) * -220,
+                  right: 88,
+                  bottom: 26,
+                  child: Transform.translate(
+                    offset: Offset(shake, 0),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: _itemTile(theme, item),
+                    ),
+                  ),
+                ),
+              if (_lastWrong && _result == null)
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      'Not that bin. Have another go.',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: SortPalette.bad,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 
   Widget _itemTile(ThemeData theme, SortEntry item) {
-    final cs = theme.colorScheme;
     final tile = Container(
       key: SortBinsIds.sortItem,
-      padding: const EdgeInsets.all(16),
+      constraints: const BoxConstraints(minWidth: 96, maxWidth: 240),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: cs.secondaryContainer,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: cs.outline),
+        color: SortPalette.crate,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: SortPalette.crateDark, width: 3),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.drag_indicator, color: cs.onSecondaryContainer),
-          const SizedBox(width: 8),
+          const Icon(Icons.drag_indicator, color: SortPalette.night, size: 20),
+          const SizedBox(width: 6),
           Flexible(
             child: Text(
               item.text,
+              textAlign: TextAlign.center,
               style: theme.textTheme.titleLarge?.copyWith(
-                color: cs.onSecondaryContainer,
+                color: SortPalette.night,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),
@@ -344,131 +630,307 @@ class _SortBinsScreenState extends State<SortBinsScreen> {
         data: 0,
         feedback: Material(
           color: Colors.transparent,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 260),
-            child: tile,
+          child: Transform.rotate(
+            angle: 0.06,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 260),
+              child: tile,
+            ),
           ),
         ),
-        childWhenDragging: Opacity(opacity: 0.4, child: tile),
+        childWhenDragging: Opacity(opacity: 0.35, child: tile),
         child: tile,
       ),
     );
   }
 
-  Widget _bin(ThemeData theme, SortRound r, int i) {
-    final cs = theme.colorScheme;
-    final big = r.level == SortLevel.younger;
-    final name = r.bins[i];
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: DragTarget<int>(
-        onAcceptWithDetails: (_) => _drop(r, i),
-        builder: (context, candidates, _) => Semantics(
-          button: true,
-          excludeSemantics: true,
-          label: 'Bin: $name',
-          onTap: _result == null ? () => _drop(r, i) : null,
-          child: Material(
-            color: candidates.isEmpty
-                ? cs.surfaceContainerHighest
-                : cs.primaryContainer,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(
-                color: candidates.isNotEmpty
-                    ? cs.primary
-                    : (_keyed && _cursor == i ? cs.tertiary : cs.outline),
-                width: candidates.isNotEmpty || (_keyed && _cursor == i)
-                    ? 4
-                    : 1,
-              ),
+  // ---- bins ----
+
+  Widget _binsPane(BuildContext context, SortRound r, bool wide) {
+    final n = r.bins.length;
+    final cols = wide ? (n > 2 ? 2 : 1) : (n >= 4 ? 2 : n);
+    final rows = (n / cols).ceil();
+    final tiles = [for (var i = 0; i < n; i++) _bin(Theme.of(context), r, i)];
+    final table = Column(
+      children: [
+        for (var row = 0; row < rows; row++)
+          Expanded(
+            child: Row(
+              children: [
+                for (var c = 0; c < cols; c++)
+                  Expanded(
+                    child: row * cols + c < n
+                        ? Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: tiles[row * cols + c],
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+              ],
             ),
-            child: InkWell(
-              key: SortBinsIds.sortBin(i),
-              borderRadius: BorderRadius.circular(16),
+          ),
+      ],
+    );
+    final height = wide ? null : rows * (n == 3 ? 150.0 : 132.0);
+    return SizedBox(height: height, child: table);
+  }
+
+  Widget _bin(ThemeData theme, SortRound r, int i) {
+    final name = r.bins[i];
+    final color = SortPalette.bins[i % SortPalette.bins.length];
+    final keyedHere = _keyed && _cursor == i;
+    return DragTarget<int>(
+      onAcceptWithDetails: (_) => _drop(r, i),
+      builder: (context, candidates, _) {
+        final hover = candidates.isNotEmpty;
+        return AnimatedBuilder(
+          animation: _fx,
+          builder: (context, _) {
+            final hit = _hitBin == i && _fx.isAnimating;
+            final miss = _missBin == i && _fx.isAnimating;
+            final pop = hit
+                ? 1 + sin(_fx.value * pi) * 0.12
+                : (hover ? 1.06 : 1.0);
+            final dx = miss
+                ? sin(_fx.value * pi * 7) * 6 * (1 - _fx.value)
+                : 0.0;
+            final open = hover
+                ? 1.0
+                : (hit ? (1 - _fx.value).clamp(0.0, 1.0) : 0.0);
+            return Semantics(
+              button: true,
+              excludeSemantics: true,
+              label: 'Bin: $name',
               onTap: _result == null ? () => _drop(r, i) : null,
-              child: Container(
-                constraints: BoxConstraints(minHeight: big ? 96 : 64),
-                alignment: Alignment.center,
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (i < 4) ...[
-                      KeyCap(label: '${i + 1}'),
-                      const SizedBox(width: 8),
+              child: Transform.translate(
+                offset: Offset(dx, 0),
+                child: Transform.scale(
+                  scale: pop,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned.fill(
+                        child: Material(
+                          color: Colors.white.withValues(
+                            alpha: hover ? 0.22 : 0.1,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18),
+                            side: BorderSide(
+                              color: miss
+                                  ? SortPalette.bad
+                                  : (hover || keyedHere ? Colors.white : color),
+                              width: hover || keyedHere || miss ? 4 : 2,
+                            ),
+                          ),
+                          child: InkWell(
+                            key: SortBinsIds.sortBin(i),
+                            borderRadius: BorderRadius.circular(18),
+                            onTap: _result == null ? () => _drop(r, i) : null,
+                            child: Padding(
+                              padding: const EdgeInsets.all(6),
+                              child: Column(
+                                children: [
+                                  Expanded(
+                                    child: Stack(
+                                      alignment: Alignment.center,
+                                      children: [
+                                        Positioned.fill(
+                                          child: CustomPaint(
+                                            painter: BinPainter(color, open),
+                                          ),
+                                        ),
+                                        if (i < 4)
+                                          Positioned(
+                                            top: 0,
+                                            left: 0,
+                                            child: KeyCap(label: '${i + 1}'),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                      name,
+                                      textAlign: TextAlign.center,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(
+                                            color: SortPalette.night,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (hit)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: CustomPaint(
+                              painter: ConfettiPainter(
+                                _fx.value,
+                                _burstSeed,
+                                count: 16,
+                                spread: 0.6,
+                              ),
+                            ),
+                          ),
+                        ),
                     ],
-                    Icon(Icons.inventory_2_outlined, color: cs.onSurface),
-                    const SizedBox(width: 8),
-                    Flexible(
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // ---- result of one round ----
+
+  Widget _resultCard(ThemeData theme) {
+    final r = _result!;
+    if (!_partied && !_calm) {
+      _partied = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _party.forward(from: 0);
+      });
+    }
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Semantics(
+          liveRegion: true,
+          container: true,
+          child: Container(
+            key: SortBinsIds.sortFeedback,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 56,
+                      height: 56,
+                      child: CustomPaint(
+                        painter: RobotPainter(
+                          r.correct ? RobotMood.happy : RobotMood.calm,
+                          _party.value,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
                       child: Text(
-                        name,
-                        textAlign: TextAlign.center,
-                        style:
-                            (big
-                                    ? theme.textTheme.titleLarge
-                                    : theme.textTheme.titleMedium)
-                                ?.copyWith(color: cs.onSurface),
+                        r.correct
+                            ? 'Everything sorted!'
+                            : 'Everything sorted. Try again for a star.',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: SortPalette.night,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ],
                 ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  List<Widget> _feedback(ThemeData theme) {
-    final r = _result!;
-    return [
-      Semantics(
-        liveRegion: true,
-        container: true,
-        child: Column(
-          key: SortBinsIds.sortFeedback,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.check_circle),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    r.correct
-                        ? 'Everything sorted!'
-                        : 'Everything sorted. Try again for a star.',
-                    style: theme.textTheme.titleMedium,
+                if (_bestCombo >= 2) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Best combo: x$_bestCombo',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: const Color(0xFFD9480F),
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+                if (r.explanation.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    r.explanation,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: SortPalette.night,
+                    ),
+                  ),
+                ],
+                if (!_study && r.stars > 0) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < r.stars; i++)
+                        TweenAnimationBuilder<double>(
+                          tween: Tween(begin: _calm ? 1 : 0, end: 1),
+                          duration: Duration(milliseconds: 350 + i * 150),
+                          curve: Curves.elasticOut,
+                          builder: (_, v, _) => Transform.scale(
+                            scale: v,
+                            child: SizedBox(
+                              width: 34,
+                              height: 34,
+                              child: CustomPaint(
+                                painter: FlatStarPainter(SortPalette.yellow),
+                              ),
+                            ),
+                          ),
+                        ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '+${r.stars} ${r.stars == 1 ? 'star' : 'stars'}',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: SortPalette.night,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 10),
+                FilledButton(
+                  key: SortBinsIds.sortNext,
+                  onPressed: _next,
+                  child: KeyedText(
+                    _s.finished ? 'See results' : 'Next',
+                    GameAction.action,
+                    alsoSpace: true,
                   ),
                 ),
               ],
             ),
-            if (r.explanation.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(r.explanation, style: theme.textTheme.bodyLarge),
-            ],
-            if (!_study && r.stars > 0) ...[
-              const SizedBox(height: 8),
-              Text(
-                '+${r.stars} ${r.stars == 1 ? 'star' : 'stars'}',
-                style: theme.textTheme.titleMedium,
+          ),
+        ),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedBuilder(
+              animation: _party,
+              builder: (_, _) => CustomPaint(
+                painter: ConfettiPainter(_party.value, 77, count: 40),
               ),
-            ],
-          ],
+            ),
+          ),
         ),
-      ),
-      const SizedBox(height: 16),
-      FilledButton(
-        key: SortBinsIds.sortNext,
-        onPressed: _next,
-        child: KeyedText(
-          _s.finished ? 'See results' : 'Next',
-          GameAction.action,
-          alsoSpace: true,
-        ),
-      ),
-    ];
+      ],
+    );
   }
 }
