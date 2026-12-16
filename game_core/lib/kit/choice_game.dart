@@ -11,6 +11,8 @@ import '../engine/engine.dart';
 import '../host/game_host.dart';
 import 'game_ids.dart';
 import 'game_palette.dart';
+import 'game_parts.dart';
+import 'juice.dart';
 import 'keys/keys.dart';
 import 'layout/game_chrome.dart';
 import 'layout/game_frame.dart';
@@ -142,7 +144,7 @@ class ChoiceGameScreen extends StatefulWidget {
 enum _Phase { intro, play, results }
 
 class _ChoiceGameScreenState extends State<ChoiceGameScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   _Phase _phase = _Phase.intro;
   late final Random _random = widget.random ?? Random();
   late final AnimationController _timer;
@@ -160,6 +162,12 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
   GameReadAloud? _reader;
   bool _autoRead = false;
   int? _autoReadIndex;
+
+  // Game feel: confetti when a question is right, confetti on the results.
+  late final AnimationController _party = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1500),
+  );
 
   QuizSession get _s => widget.session;
   MiniGameLevel get _lv => widget.level;
@@ -187,6 +195,7 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
   @override
   void dispose() {
     _timer.dispose();
+    _party.dispose();
     _reader?.stop();
     super.dispose();
   }
@@ -253,6 +262,7 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
       timedOut: _timedOut,
     );
     widget.onAnswered?.call(r, _s);
+    if (correct && !reduceMotionOf(context)) _party.forward(from: 0);
     setState(() {
       if (correct) {
         _score += scoreForAnswer(streak: _streak, older: _lv.older);
@@ -394,6 +404,7 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
     final wide = keyHintsFit(context);
     return Scaffold(
       key: GameIds.mgScreen(_g),
+      backgroundColor: JuiceColors.night2,
       body: SafeArea(
         child: GameKeyboard(
           onInput: _onInput,
@@ -421,22 +432,24 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
                   paused: _paused,
                 ),
                 Expanded(
-                  child: Stack(
-                    children: [
-                      switch (_phase) {
-                        _Phase.intro => _intro(context),
-                        _Phase.play => _play(context),
-                        _Phase.results => _results(context),
-                      },
-                      if (_paused)
-                        PauseOverlay(
-                          overlayKey: GameIds.mgPaused(_g),
-                          resumeKey: GameIds.mgResume(_g),
-                          onResume: _togglePause,
-                          onLeave: widget.onExit,
-                          leaveKey: GameIds.mgLeave(_g),
-                        ),
-                    ],
+                  child: JuiceStage(
+                    child: Stack(
+                      children: [
+                        switch (_phase) {
+                          _Phase.intro => _intro(context),
+                          _Phase.play => _play(context),
+                          _Phase.results => _results(context),
+                        },
+                        if (_paused)
+                          PauseOverlay(
+                            overlayKey: GameIds.mgPaused(_g),
+                            resumeKey: GameIds.mgResume(_g),
+                            onResume: _togglePause,
+                            onLeave: widget.onExit,
+                            leaveKey: GameIds.mgLeave(_g),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
                 if (wide)
@@ -473,17 +486,26 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
                 children: [
                   Text(
                     widget.title,
-                    style: theme.textTheme.headlineMedium,
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),
                   Text(
                     widget.howTo,
-                    style: theme.textTheme.bodyLarge,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: Colors.white,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 24),
                   FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: JuiceColors.good,
+                      foregroundColor: JuiceColors.night,
+                    ),
                     key: GameIds.mgStart(_g),
                     onPressed: _start,
                     child: KeyedText(
@@ -512,7 +534,8 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
     return Column(
       children: [
         Expanded(
-          child: Center(
+          child: JuiceSummaryFrame(
+            party: _party,
             child: SingleChildScrollView(
               key: GameIds.mgResults(_g),
               padding: const EdgeInsets.all(24),
@@ -535,6 +558,7 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
                     Text('Best streak $_best in a row'),
                   if (_s.rewardsConfig.starsEnabled) ...[
                     const SizedBox(height: 8),
+                    if (r.stars > 0) JuiceStarRow(r.stars),
                     Text(
                       '${r.stars} stars earned',
                       key: GameIds.mgStars(_g),
@@ -574,16 +598,27 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
-          child: Row(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
+              JuiceChip(
                 child: Text(
                   'Question ${index + 1} of ${_s.total}',
                   key: GameIds.mgProgress(_g),
-                  style: theme.textTheme.labelLarge,
+                  style: juiceChipStyle(context),
                 ),
               ),
-              Text('Score $_score', key: GameIds.mgScore(_g)),
+              JuiceCombo(_streak, calm: reduce),
+              JuiceChip(
+                color: const Color(0x552ECC71),
+                child: Text(
+                  'Score $_score',
+                  key: GameIds.mgScore(_g),
+                  style: juiceChipStyle(context),
+                ),
+              ),
               if (_reader != null)
                 KeyedIconButton(
                   key: GameIds.mgSpeak(_g),
@@ -605,10 +640,17 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
               label: 'Time left',
               child: AnimatedBuilder(
                 animation: _timer,
-                builder: (_, _) => LinearProgressIndicator(
-                  key: GameIds.mgTimer(_g),
-                  minHeight: 8,
-                  value: 1 - _timer.value,
+                builder: (_, _) => ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    key: GameIds.mgTimer(_g),
+                    minHeight: 8,
+                    value: 1 - _timer.value,
+                    backgroundColor: Colors.white24,
+                    color: _timer.value < 0.75
+                        ? JuiceColors.good
+                        : JuiceColors.bad,
+                  ),
                 ),
               ),
             ),
@@ -620,7 +662,10 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
             child: Text(
               _prompt(p),
               key: GameIds.mgPrompt(_g),
-              style: theme.textTheme.titleLarge,
+              style: theme.textTheme.titleLarge?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
               textAlign: TextAlign.center,
             ),
           ),
@@ -651,7 +696,10 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
               liveRegion: true,
               child: Text(
                 'Not that one. Try another!',
-                style: theme.textTheme.titleMedium,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: JuiceColors.bad,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
           ),
@@ -674,37 +722,22 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
         : 'Not quite. The answer was ${right?.label}.';
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: Semantics(
-        liveRegion: true,
-        container: true,
-        child: Column(
-          key: GameIds.mgFeedback(_g),
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(r.correct ? Icons.check_circle : Icons.info_outline),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(headline, style: theme.textTheme.titleMedium),
-                ),
-              ],
-            ),
-            if (r.explanation.isNotEmpty) Text(r.explanation),
-            if (r.stars > 0)
-              Text('+${r.stars} ${r.stars == 1 ? 'star' : 'stars'}'),
-            const SizedBox(height: 8),
-            FilledButton(
-              key: GameIds.mgNext(_g),
-              onPressed: _next,
-              child: KeyedText(
-                _s.finished ? 'See results' : 'Next',
-                GameAction.action,
-                alsoSpace: true,
-              ),
-            ),
-          ],
+      child: JuiceResultCard(
+        contentKey: GameIds.mgFeedback(_g),
+        title: headline,
+        explanation: r.explanation,
+        stars: r.stars,
+        bestCombo: 0,
+        party: _party,
+        calm: reduceMotionOf(context),
+        button: FilledButton(
+          key: GameIds.mgNext(_g),
+          onPressed: _next,
+          child: KeyedText(
+            _s.finished ? 'See results' : 'Next',
+            GameAction.action,
+            alsoSpace: true,
+          ),
         ),
       ),
     );
