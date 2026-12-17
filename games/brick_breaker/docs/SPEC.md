@@ -45,3 +45,8 @@ level and score. **Stars:** best score 300 / 1000 / 2500. **Coins:** 1 per 50 po
 ## Button keys (B-09, 2026-11-22)
 - Every button prints its shortcut key, for example "Next (Enter / Space)"; the key works. Rule: Enter and Space go forward, Esc leaves or closes (pauses in play), 1 to 4 choose, Backspace takes back, H hints, P pauses where Space is an action, L leaves a round.
 - Launch prints "(Enter / ↑)"; Play, Play again, Done and Continue come from `ArcadeFrame`: "(Enter / Space)", "(Esc)", "(C)"; the pause screen prints "Resume (Esc / Space)" and "Leave game (L)" (L leaves a round).
+
+## Web intro and results (B-20 points 4 and 5, 2026-12-16)
+
+- Intro: the big button reads "Start (Enter)"; Enter and Space start, Esc exits. On the web the how-to is a one-line banner over the intro, not a blocking dialog; "Rules" stays on the bar.
+- Results on the web: the results screen is the shared one of game_core (`RoundResults`): 1 to 3 stars (a finished round earns at least 1), the score, a streak line, one big "Next game: <title> (Enter)" button, "Play again (R)" and "Done (Esc)"; no store buttons (coins, Continue, Remove ads, leaderboards); the stars and score are kept for the landing cards and My stars. Without a web container (the apps) the game keeps its own results.

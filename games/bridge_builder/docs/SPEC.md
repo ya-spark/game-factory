@@ -78,3 +78,8 @@ Drawn in code for now. The owner's Figma limit blocked the kit on 22 Nov 2026 (a
 
 ## Score chip (W7, 2026-12-16)
 The web shell draws one shared chip above the game ("Score N · Best N", game_core `GameScoreChip`). This game reports its running score with `context.reportGameScore(score: ...)` after every scored answer; the shell keeps the best on this device (`amc.best.bridge_builder`) and shows the game's stars only when a game reports them (this one reports none).
+
+## Web intro and results (B-20 points 4 and 5, 2026-12-16)
+
+- Intro: the big button reads "Start (Enter)"; Enter and Space start, Esc exits. On the web the how-to is a one-line banner over the intro, not a blocking dialog; "Rules" stays on the bar.
+- Results on the web: the results screen is the shared one of game_core (`RoundResults`): 1 to 3 stars (a finished round earns at least 1), the score, a streak line, one big "Next game: <title> (Enter)" button, "Play again (R)" and "Done (Esc)"; no store buttons (coins, Continue, Remove ads, leaderboards); the stars and score are kept for the landing cards and My stars. Without a web container (the apps) the game keeps its own results.

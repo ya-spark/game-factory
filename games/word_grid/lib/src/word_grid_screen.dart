@@ -543,6 +543,19 @@ class _WordGridScreenState extends State<WordGridScreen>
   Widget _results(BuildContext context) {
     final theme = Theme.of(context);
     final r = widget.session.report;
+    // The web: stars, score, streak, Next game and Play again (B-20 point 5).
+    if (RoundFlowScope.maybeOf(context) != null) {
+      return RoundResults(
+        key: GameIds.mgResults(_g),
+        gameId: _g,
+        stars: roundStars(correct: r.correct, total: r.answered),
+        score: _score,
+        headline: 'Round finished',
+        detail: '${r.correct} of ${r.answered} words found',
+        roundStreak: null,
+        onDone: widget.onExit,
+      );
+    }
     return Column(
       children: [
         Expanded(

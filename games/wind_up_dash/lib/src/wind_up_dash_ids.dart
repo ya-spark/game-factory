@@ -34,6 +34,7 @@ abstract final class DashIds {
   static const resultScore = Key('wind_up_dash.result.score');
   static const resultStars = Key('wind_up_dash.result.stars');
   static const resultCoins = Key('wind_up_dash.result.coins');
+  static const nextGame = Key('wind_up_dash.next_game');
   static const next = Key('wind_up_dash.next');
   static const replay = Key('wind_up_dash.replay');
   static const again = Key('wind_up_dash.again');

@@ -36,6 +36,7 @@ abstract final class ParcelTrainIds {
   static const resultScore = Key('parcel_train.result.score');
   static const resultStars = Key('parcel_train.result.stars');
   static const resultCoins = Key('parcel_train.result.coins');
+  static const nextGame = Key('parcel_train.next_game');
   static const next = Key('parcel_train.next');
   static const replay = Key('parcel_train.replay');
   static const again = Key('parcel_train.again');

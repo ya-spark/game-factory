@@ -303,6 +303,7 @@ class _SortBinsScreenState extends State<SortBinsScreen>
                               borderRadius: BorderRadius.circular(24),
                             ),
                             child: MiniGameSummary(
+                              gameId: 'sort_bins',
                               summaryKey: SortBinsIds.sortSummary,
                               starsKey: SortBinsIds.sortStars,
                               doneKey: SortBinsIds.sortNext,

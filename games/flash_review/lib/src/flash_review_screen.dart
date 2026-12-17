@@ -348,6 +348,19 @@ class _FlashReviewScreenState extends State<FlashReviewScreen> {
   Widget _results(BuildContext context) {
     final theme = Theme.of(context);
     final r = _run;
+    // The web: stars, Next game and Play again (B-20 point 5).
+    if (RoundFlowScope.maybeOf(context) != null) {
+      return RoundResults(
+        key: GameIds.mgResults(_g),
+        gameId: _g,
+        stars: roundStars(correct: r.known, total: r.total),
+        headline: 'Review finished',
+        detail: r.notYet > 0
+            ? 'You knew ${r.known} of ${r.total}. ${r.notYet} will come back.'
+            : 'You knew ${r.known} of ${r.total}',
+        onDone: widget.onExit,
+      );
+    }
     return Column(
       children: [
         Expanded(

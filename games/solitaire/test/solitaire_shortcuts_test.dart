@@ -19,7 +19,7 @@ void main() {
       ),
     );
     await t.pump(const Duration(milliseconds: 200));
-    expect(find.text('Play (Enter / Space)'), findsOneWidget);
+    expect(find.text('Play (Enter)'), findsOneWidget);
     await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await t.pump();
     await t.sendKeyEvent(LogicalKeyboardKey.enter);

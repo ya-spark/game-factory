@@ -409,6 +409,7 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen>
               borderRadius: BorderRadius.circular(24),
             ),
             child: MiniGameSummary(
+              gameId: 'memory_match',
               summaryKey: MemoryMatchIds.matchSummary,
               starsKey: MemoryMatchIds.matchStars,
               doneKey: MemoryMatchIds.matchNext,

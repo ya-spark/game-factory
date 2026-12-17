@@ -17,6 +17,8 @@ import 'keys/keys.dart';
 import 'layout/game_chrome.dart';
 import 'layout/game_frame.dart';
 import 'layout/window_class.dart';
+import 'results/round_flow.dart';
+import 'results/round_results.dart';
 
 /// One thing the child can pick: a door or a balloon.
 class ChoiceOption {
@@ -342,7 +344,12 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
       case _Phase.intro:
         if (_goesOn(i)) _start();
       case _Phase.results:
-        if (_goesOn(i)) widget.onExit();
+        if (_goesOn(i)) {
+          final flow = RoundFlowScope.maybeOf(context);
+          flow != null && flow.nextGameTitle != null
+              ? flow.playNext()
+              : widget.onExit();
+        }
       case _Phase.play:
         if (i.action == GameAction.pause && _result != null) {
           // Space is Next while a result shows; it never pauses then (U2).
@@ -504,6 +511,10 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
                     style: FilledButton.styleFrom(
                       backgroundColor: JuiceColors.good,
                       foregroundColor: JuiceColors.night,
+                      minimumSize: const Size(220, 56),
+                      textStyle: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     key: GameIds.mgStart(_g),
                     onPressed: _start,
@@ -530,6 +541,33 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
   Widget _results(BuildContext context) {
     final theme = Theme.of(context);
     final r = _s.report;
+    // The web: stars, score, streak, Next game and Play again (B-20 point 5); no store buttons, no banner.
+    if (RoundFlowScope.maybeOf(context) != null) {
+      return Stack(
+        children: [
+          RoundResults(
+            key: GameIds.mgResults(_g),
+            gameId: _g,
+            stars: roundStars(correct: r.correct, total: r.answered),
+            score: _score,
+            headline: 'Round finished',
+            detail: '${r.correct} of ${r.answered} right',
+            roundStreak: _best,
+            onDone: widget.onExit,
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: _party,
+                builder: (_, _) => CustomPaint(
+                  painter: JuiceConfetti(_party.value, 5, count: 50),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     return Column(
       children: [
         Expanded(

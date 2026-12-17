@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../kit/keys/keys.dart';
+import '../kit/results/round_flow.dart';
+import '../kit/results/round_results.dart';
 
 import '../host/game_host.dart';
 import 'mind_ids.dart';
@@ -58,6 +60,18 @@ class CalmResults extends StatelessWidget {
     final theme = Theme.of(context);
     final stars = starsFor(score, thresholds);
     if (ZenScope.of(context).zen) return _zen(context);
+    // The web: stars, score, streak, Next game, Play again (B-20 point 5); no leaderboard or achievement buttons.
+    if (RoundFlowScope.maybeOf(context) != null) {
+      return RoundResults(
+        gameId: game,
+        headline: title,
+        stars: atLeastOneStar(stars),
+        score: score,
+        detail: detail,
+        onAgain: onAgain,
+        onDone: onDone,
+      );
+    }
     return Column(
       children: [
         Expanded(

@@ -122,7 +122,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(DoorRunnerIds.start),
-          matching: find.text('Start (Enter / Space)'),
+          matching: find.text('Start (Enter)'),
         ),
         findsOneWidget,
       );

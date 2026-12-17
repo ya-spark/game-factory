@@ -23,6 +23,8 @@ String keyedLabel(
     map.primaryOf(KeySlot(action, action.shared ? 0 : player)),
   );
   if (!alsoSpace) return withKey(label, key);
+  // B-20 point 4: a Start (or Play) button prints one key, Enter; Space still goes (it is the shared go-on key).
+  if (label == 'Start' || label == 'Play') return withKey(label, key);
   final space = keyLabel(map.primaryOf(const KeySlot(GameAction.pause, 0)));
   return withKey(label, key == space ? key : '$key / $space');
 }

@@ -32,3 +32,8 @@ The text below was collected from the apps' docs when the game moved; refine it 
 
 ## Look and feel (16 Dec 2026, owner: games too plain)
 - Navy stage; the card back is a generated star-and-gear picture (`assets/art/card_back.jpg`, prompt in `assets/art-prompts.md`, listed in `assets/LICENSES.md`); faces are cream cards. Cards flip in 3D (260 ms), a match pops with confetti and a green edge, a miss shakes red and a heart is spent. Chips: board, pairs found, combo xN (flame), hearts (the allowed misses; the round never ends early), time as a bar. Round end: confetti, stars pop in, best combo. Reduced motion: no flip, shake or confetti. Rules, content, 2-player and saved progress unchanged.
+
+## Web intro and results (B-20 points 4 and 5, 2026-12-16)
+
+- Intro: the big button reads "Start (Enter)"; Enter and Space start, Esc exits. On the web the how-to is a one-line banner over the intro, not a blocking dialog; "Rules" stays on the bar.
+- Results on the web: the results screen is the shared one of game_core (`RoundResults`): 1 to 3 stars (a finished round earns at least 1), the score, a streak line, one big "Next game: <title> (Enter)" button, "Play again (R)" and "Done (Esc)"; no store buttons (coins, Continue, Remove ads, leaderboards); the stars and score are kept for the landing cards and My stars. Without a web container (the apps) the game keeps its own results.

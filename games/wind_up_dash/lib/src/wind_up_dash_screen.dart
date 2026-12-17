@@ -449,6 +449,7 @@ class _WindUpDashScreenState extends State<WindUpDashScreen>
     prog?.recordCourse(i, stars, score);
     _rScore = score;
     _rStars = stars;
+    _recordWeb(score);
     _rCoins = coins;
     _rPicked = g.starCount;
     _rTotal = g.totalStars;
@@ -478,6 +479,7 @@ class _WindUpDashScreenState extends State<WindUpDashScreen>
     widget.onScore?.call(score);
     _rScore = score;
     _rStars = arcadeStars(score, dashStarScores);
+    _recordWeb(score);
     _rCoins = coins;
     _rPicked = g.starCount;
     _rTotal = 0;
@@ -630,6 +632,13 @@ class _WindUpDashScreenState extends State<WindUpDashScreen>
           return KeyEventResult.handled;
         }
       } else if (_view == _View.results) {
+        if (k == LogicalKeyboardKey.keyG) {
+          final flow = RoundFlowScope.maybeOf(context);
+          if (flow != null && flow.nextGameTitle != null) {
+            flow.playNext();
+            return KeyEventResult.handled;
+          }
+        }
         if (k == LogicalKeyboardKey.keyR) {
           _free ? _startFree() : _startCourse(_course);
           return KeyEventResult.handled;
@@ -1609,6 +1618,26 @@ class _WindUpDashScreenState extends State<WindUpDashScreen>
 
   // ---- results -------------------------------------------------------------------------------
 
+  /// The web keeps the stars of a finished run and offers a Next game (B-20 point 5).
+  void _recordWeb(int score) {
+    final flow = RoundFlowScope.maybeOf(context);
+    if (flow == null) return;
+    final stars = atLeastOneStar(_rStars);
+    flow.recordRound(gameId: 'wind_up_dash', stars: stars, score: score);
+  }
+
+  Widget? _nextGameButton() {
+    final flow = RoundFlowScope.maybeOf(context);
+    if (flow == null || flow.nextGameTitle == null) return null;
+    return _btn(
+      key: DashIds.nextGame,
+      label: 'Next game: ${flow.nextGameTitle}',
+      keyText: 'G',
+      primary: true,
+      onPressed: flow.playNext,
+    );
+  }
+
   Widget _resultsCard(BuildContext context) {
     final shown = min(_rStars, (_resultT / 0.35).floor());
     final last = !_free && _course >= dashCourseCount - 1;
@@ -1616,6 +1645,7 @@ class _WindUpDashScreenState extends State<WindUpDashScreen>
         ? 'Flag reached!'
         : (_rNewBest ? 'New best!' : 'Crashed');
     final buttons = <Widget>[
+      ?_nextGameButton(),
       if (_free)
         _btn(
           key: DashIds.again,

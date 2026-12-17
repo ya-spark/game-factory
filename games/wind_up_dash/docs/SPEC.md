@@ -77,3 +77,8 @@ No question contract (an arcade game: no items, no `minPool`, no Study mode). Sk
 ## From the hub spec (history)
 ### 4.6 Runner (coin-locked, 300 coins)
 Side-scrolling, fixed step 1/120 s, one tap to jump. Auto-run at `32 + distance/50` units/s, at most 60 (reached at 1400 units). One fixed jump arc (launch 70, gravity 180). Track generated from the round's seed; first hazard at 90 units; gap or block hazards; free ground at least a full jump plus 0.3 s; fair by a bot test over 40 seeds for 6000 units. Score 1 point per 10 units; Continue (rewarded ad, once per game over) restarts 20 units before the hazard. Stars 100 / 250 / 500 (now 150 / 350 / 700). Coins 1 per 25. Opens with 300 coins (apps).
+
+## Web intro and results (B-20 points 4 and 5, 2026-12-16)
+
+- Intro: the big button reads "Start (Enter)"; Enter and Space start, Esc exits. On the web the how-to is a one-line banner over the intro, not a blocking dialog; "Rules" stays on the bar.
+- Results on the web: the results card keeps its stars, score and Next course / Replay, and adds a "Next game: <title> (G)" button; the stars and score are kept for the landing cards and My stars. Without a web container (the apps) the game keeps its own results.

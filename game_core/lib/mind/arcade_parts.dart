@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../engine/minigames/fixed_step/fixed_step.dart';
 import '../engine/stats/game_stats.dart';
 import '../host/game_host.dart';
+import '../kit/results/round_flow.dart';
+import '../kit/results/round_results.dart';
 import '../kit/game_parts.dart';
 import '../kit/keys/keys.dart';
 import '../kit/layout/game_chrome.dart';
@@ -339,9 +341,15 @@ class _ArcadeFrameState extends State<ArcadeFrame> {
                 alignment: Alignment.centerLeft,
                 child: FilledButton(
                   key: MindIds.arcade(widget.id, 'play'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(220, 56),
+                    textStyle: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                   onPressed: _start,
                   child: const KeyedText(
-                    'Play',
+                    'Start',
                     GameAction.action,
                     alsoSpace: true,
                   ),
@@ -363,6 +371,19 @@ class _ArcadeFrameState extends State<ArcadeFrame> {
     final theme = Theme.of(context);
     final stars = arcadeStars(_score, widget.starScores);
     final isBest = _score > 0 && _score >= _best;
+    // The web: stars, score, streak, Next game and Play again; no coins, Continue or leaderboard (B-20 point 5).
+    if (RoundFlowScope.maybeOf(context) != null) {
+      return RoundResults(
+        key: MindIds.arcade(widget.id, 'result'),
+        gameId: widget.id,
+        headline: isBest ? 'New best!' : 'Game over',
+        stars: atLeastOneStar(stars),
+        score: _score,
+        detail: _best > 0 && !isBest ? 'Best $_best' : null,
+        onAgain: _start,
+        onDone: () => setState(() => _phase = _Phase.menu),
+      );
+    }
     return Column(
       children: [
         Expanded(

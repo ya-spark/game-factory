@@ -28,7 +28,7 @@ void main() {
       expect(keyedLabel(ctx, 'Start', GameAction.action), 'Start (J)');
       expect(
         keyedLabel(ctx, 'Start', GameAction.action, alsoSpace: true),
-        'Start (J / Space)',
+        'Start (J)',
       );
       expect(keyedLabel(ctx, 'Leave', GameAction.exit), 'Leave (Esc)');
       expect(withKey('Undo', 'Backspace'), 'Undo (Backspace)');
@@ -161,7 +161,7 @@ void main() {
         ),
       );
       await t.pump(const Duration(milliseconds: 100));
-      expect(find.text('Play (Enter / Space)'), findsOneWidget);
+      expect(find.text('Start (Enter)'), findsOneWidget);
       await t.sendKeyEvent(LogicalKeyboardKey.space);
       await t.pump();
       run!.end(5, canContinue: true);

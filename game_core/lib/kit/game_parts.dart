@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 
 import '../host/game_host.dart';
 import 'keys/keys.dart';
+import 'results/round_flow.dart';
+import 'results/round_results.dart';
 
 /// The younger interface level (the container decides; false when there is no host).
 bool isYoungerLevel(BuildContext context) =>
@@ -60,6 +62,7 @@ class MiniGameSummary extends StatelessWidget {
     required this.stars,
     required this.showStars,
     required this.onDone,
+    this.gameId,
   });
   final Key summaryKey;
   final Key starsKey;
@@ -70,9 +73,23 @@ class MiniGameSummary extends StatelessWidget {
   final bool showStars;
   final VoidCallback onDone;
 
+  /// Game id for the web results (the stars are kept under it); null keeps the plain summary.
+  final String? gameId;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // The web: stars, streak, Next game and Play again (B-20 point 5).
+    if (gameId != null && RoundFlowScope.maybeOf(context) != null) {
+      return RoundResults(
+        key: summaryKey,
+        gameId: gameId!,
+        stars: roundStars(correct: correct, total: answered),
+        detail: '$correct of $answered done',
+        framed: false,
+        onDone: onDone,
+      );
+    }
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),

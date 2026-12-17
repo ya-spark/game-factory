@@ -123,7 +123,7 @@ void main() {
       (t) async {
         await open(t, start: false);
         expect(find.text(judgeBotHowTo), findsOneWidget);
-        expect(find.text('Start (Enter / Space)'), findsOneWidget);
+        expect(find.text('Start (Enter)'), findsOneWidget);
         expect(find.byType(AppBar), findsNothing);
         expect(find.text('Judge bot'), findsNothing);
         expect(find.text('How to play (H)'), findsOneWidget);
@@ -322,7 +322,7 @@ void main() {
       'H opens how to play and Enter, Space or Esc close it; every button shows its key',
       (t) async {
         await open(t, start: false);
-        expect(find.text('Start (Enter / Space)'), findsOneWidget);
+        expect(find.text('Start (Enter)'), findsOneWidget);
         for (final k in [
           LogicalKeyboardKey.enter,
           LogicalKeyboardKey.space,

@@ -766,17 +766,11 @@ class _BridgeBuilderScreenState extends State<BridgeBuilderScreen>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'Start',
+                          'Start (${_keyName(GameAction.action)})',
+                          key: BridgeBuilderIds.mgStartKeys(_g),
                           style: theme.textTheme.headlineSmall?.copyWith(
                             color: theme.colorScheme.onPrimary,
                             fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        Text(
-                          '${_keyName(GameAction.action)} / ${_keyName(GameAction.pause)}',
-                          key: BridgeBuilderIds.mgStartKeys(_g),
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: theme.colorScheme.onPrimary,
                           ),
                         ),
                       ],
@@ -796,6 +790,19 @@ class _BridgeBuilderScreenState extends State<BridgeBuilderScreen>
     final theme = Theme.of(context);
     final short = MediaQuery.sizeOf(context).height < 480;
     final r = _s.report;
+    // The web: stars, score, streak, Next game and Play again (B-20 point 5).
+    if (RoundFlowScope.maybeOf(context) != null) {
+      return RoundResults(
+        key: GameIds.mgResults(_g),
+        gameId: _g,
+        stars: roundStars(correct: r.correct, total: r.answered),
+        score: _score,
+        headline: 'Round finished',
+        detail: '${r.correct} of ${r.answered} right',
+        roundStreak: _best,
+        onDone: widget.onExit,
+      );
+    }
     return Column(
       children: [
         Expanded(

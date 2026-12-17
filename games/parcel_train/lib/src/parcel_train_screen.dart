@@ -414,6 +414,7 @@ class _ParcelTrainScreenState extends State<ParcelTrainScreen>
     prog?.recordCourse(i, stars, score);
     _rScore = score;
     _rStars = stars;
+    _recordWeb(score);
     _rCoins = coins;
     _rArrived = true;
     _rNewBest = score > prevBest;
@@ -441,6 +442,7 @@ class _ParcelTrainScreenState extends State<ParcelTrainScreen>
     widget.onScore?.call(score);
     _rScore = score;
     _rStars = arcadeStars(score, trainStarScores);
+    _recordWeb(score);
     _rCoins = coins;
     _rArrived = false;
     _rNote = '';
@@ -579,6 +581,13 @@ class _ParcelTrainScreenState extends State<ParcelTrainScreen>
           return KeyEventResult.handled;
         }
       } else if (_view == _View.results) {
+        if (k == LogicalKeyboardKey.keyG) {
+          final flow = RoundFlowScope.maybeOf(context);
+          if (flow != null && flow.nextGameTitle != null) {
+            flow.playNext();
+            return KeyEventResult.handled;
+          }
+        }
         if (k == LogicalKeyboardKey.keyR) {
           _startCourse(_course < 0 ? 0 : _course);
           if (_free) _startFree();
@@ -1744,6 +1753,26 @@ class _ParcelTrainScreenState extends State<ParcelTrainScreen>
 
   // ---- results -------------------------------------------------------------------------------
 
+  /// The web keeps the stars of a finished run and offers a Next game (B-20 point 5).
+  void _recordWeb(int score) {
+    final flow = RoundFlowScope.maybeOf(context);
+    if (flow == null) return;
+    final stars = atLeastOneStar(_rStars);
+    flow.recordRound(gameId: 'parcel_train', stars: stars, score: score);
+  }
+
+  Widget? _nextGameButton() {
+    final flow = RoundFlowScope.maybeOf(context);
+    if (flow == null || flow.nextGameTitle == null) return null;
+    return _btn(
+      key: ParcelTrainIds.nextGame,
+      label: 'Next game: ${flow.nextGameTitle}',
+      keyText: 'G',
+      primary: true,
+      onPressed: flow.playNext,
+    );
+  }
+
   Widget _resultsCard(BuildContext context) {
     final shown = min(_rStars, (_resultT / 0.35).floor());
     final last = !_free && _course >= trainCourseCount - 1;
@@ -1751,6 +1780,7 @@ class _ParcelTrainScreenState extends State<ParcelTrainScreen>
         ? 'Station reached!'
         : (_rNewBest ? 'New best!' : 'Parcel train over');
     final buttons = <Widget>[
+      ?_nextGameButton(),
       if (_free)
         _btn(
           key: ParcelTrainIds.again,

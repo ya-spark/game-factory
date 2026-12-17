@@ -735,6 +735,30 @@ class _JudgeBotScreenState extends State<JudgeBotScreen>
     final short = MediaQuery.sizeOf(context).height < 480;
     final r = _s.report;
     final review = _missed.take(judgeMaxReview).toList();
+    // The web: stars, score, streak, Next game and Play again (B-20 point 5).
+    if (RoundFlowScope.maybeOf(context) != null) {
+      return RoundResults(
+        key: GameIds.mgResults(_g),
+        gameId: _g,
+        stars: roundStars(correct: r.correct, total: r.answered),
+        score: _score,
+        headline: 'Case closed',
+        detail: '${r.correct} of ${r.answered} judged right',
+        roundStreak: _best,
+        extra: review.isEmpty
+            ? null
+            : Column(
+                key: JudgeBotIds.reviewList(_g),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Review these', style: theme.textTheme.titleMedium),
+                  for (var i = 0; i < review.length; i++)
+                    _reviewCard(theme, i, review[i].claim),
+                ],
+              ),
+        onDone: widget.onExit,
+      );
+    }
     return Column(
       children: [
         Expanded(

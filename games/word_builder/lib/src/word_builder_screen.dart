@@ -354,6 +354,7 @@ class _WordBuilderScreenState extends State<WordBuilderScreen>
                 ? JuiceSummaryFrame(
                     party: _party,
                     child: MiniGameSummary(
+                      gameId: 'word_builder',
                       summaryKey: WordBuilderIds.wordBuilderSummary,
                       starsKey: WordBuilderIds.wordBuilderStars,
                       doneKey: WordBuilderIds.wordBuilderNext,

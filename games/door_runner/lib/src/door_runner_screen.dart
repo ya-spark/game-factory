@@ -7,6 +7,8 @@ import 'package:game_core/kit/keys/keys.dart';
 import 'package:game_core/engine/engine.dart';
 import 'package:game_core/host/game_host.dart';
 import 'package:game_core/kit/layout/game_frame.dart';
+import 'package:game_core/kit/results/round_flow.dart';
+import 'package:game_core/kit/results/round_results.dart';
 import 'package:game_core/kit/layout/window_class.dart';
 
 import 'door_runner_ids.dart';
@@ -558,6 +560,19 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
     final score = _st?.run.score ?? 0;
     final ended = _st?.over ?? false;
     const body = TextStyle(color: Colors.white, fontSize: 18);
+    // The web: stars, score, streak, Next game and Play again (B-20 point 5).
+    if (RoundFlowScope.maybeOf(context) != null) {
+      return RoundResults(
+        key: DoorRunnerIds.results,
+        gameId: 'door_runner',
+        stars: roundStars(correct: r.correct, total: r.answered),
+        score: score,
+        headline: ended ? 'Good run!' : 'Round finished',
+        detail: '${r.correct} of ${r.answered} right',
+        roundStreak: _best,
+        onDone: widget.onExit,
+      );
+    }
     return _panel(
       key: DoorRunnerIds.results,
       placement: GameBannerSlot.postGame,

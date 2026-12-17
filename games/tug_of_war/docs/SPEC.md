@@ -40,3 +40,8 @@ The text below was collected from the apps' docs when the game moved; refine it 
 - Uses the shared choice kit stage (navy, chips, combo, result card, confetti).
 
 - Tug of war field (16 Dec 2026): two toy robots at the ends (blue is the child, orange is the quiz; the one losing the pull looks worried), a braided gold rope with a flag that slides to its new place, step ticks, gold answer keycaps, a Won/Lost chip. Head to head uses the same rope picture in the two players colours. Reduced motion: the flag jumps.
+
+## Web intro and results (B-20 points 4 and 5, 2026-12-16)
+
+- Intro: the big button reads "Start (Enter)"; Enter and Space start, Esc exits. On the web the how-to is a one-line banner over the intro, not a blocking dialog; "Rules" stays on the bar.
+- Results on the web: the results screen is the shared one of game_core (`RoundResults`): 1 to 3 stars (a finished round earns at least 1), the score, a streak line, one big "Next game: <title> (Enter)" button, "Play again (R)" and "Done (Esc)"; no store buttons (coins, Continue, Remove ads, leaderboards); the stars and score are kept for the landing cards and My stars. Without a web container (the apps) the game keeps its own results.

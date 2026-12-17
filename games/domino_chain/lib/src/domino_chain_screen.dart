@@ -919,6 +919,19 @@ class _DominoChainScreenState extends State<DominoChainScreen>
     final theme = Theme.of(context);
     final short = MediaQuery.sizeOf(context).height < 480;
     final r = _s.report;
+    // The web: stars, score, streak, Next game and Play again (B-20 point 5).
+    if (RoundFlowScope.maybeOf(context) != null) {
+      return RoundResults(
+        key: GameIds.mgResults(_g),
+        gameId: _g,
+        stars: roundStars(correct: r.correct, total: r.answered),
+        score: _score,
+        headline: 'Round finished',
+        detail: '${r.correct} of ${r.answered} right first time',
+        roundStreak: _best,
+        onDone: widget.onExit,
+      );
+    }
     return Column(
       children: [
         Expanded(

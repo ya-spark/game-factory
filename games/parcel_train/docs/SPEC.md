@@ -80,3 +80,8 @@ does not grow. Walls end the game, or wrap round when the menu setting "Walls wr
 ## Related lines
 - **New personal best**: one calm line ("New personal best in Snake (the old name): 120") in a snack bar, once per run, after the game screen has closed (never during play). It needs an
 
+
+## Web intro and results (B-20 points 4 and 5, 2026-12-16)
+
+- Intro: the big button reads "Start (Enter)"; Enter and Space start, Esc exits. On the web the how-to is a one-line banner over the intro, not a blocking dialog; "Rules" stays on the bar.
+- Results on the web: the results card keeps its stars, score and Next course / Replay, and adds a "Next game: <title> (G)" button; the stars and score are kept for the landing cards and My stars. Without a web container (the apps) the game keeps its own results.
