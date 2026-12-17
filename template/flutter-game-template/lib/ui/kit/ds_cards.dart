@@ -173,6 +173,8 @@ class DsTopicCard extends StatelessWidget {
     this.toRevise = 0,
     this.accuracyPercent,
     this.showAccuracy = false,
+    this.onLesson,
+    this.lessonUpdated = false,
   });
   final String id;
   final String title;
@@ -189,6 +191,12 @@ class DsTopicCard extends StatelessWidget {
   /// Feature flag per app: false for Scout.
   final bool showAccuracy;
 
+  /// Opens the topic's lesson (a small "Lesson" button); null when the topic has none.
+  final VoidCallback? onLesson;
+
+  /// The lesson changed since the child read it (a small dot on the Lesson button).
+  final bool lessonUpdated;
+
   @override
   Widget build(BuildContext context) {
     final t = ThemeTokens.of(context);
@@ -204,6 +212,8 @@ class DsTopicCard extends StatelessWidget {
         '$passed of $total passed',
         if (accuracy != null) '$accuracy percent correct',
         if (toRevise > 0) '$toRevise to revise',
+        if (onLesson != null)
+          lessonUpdated ? 'has a lesson, updated' : 'has a lesson',
       ].join(', '),
       child: KeyedSubtree(
         key: TestIds.dsTopicCard(id),
@@ -235,6 +245,29 @@ class DsTopicCard extends StatelessWidget {
                 if (accuracy != null) DsLabelChip(label: '$accuracy% correct'),
               ],
             ),
+            if (onLesson != null) ...[
+              SizedBox(height: t.sp('xs')),
+              Semantics(
+                button: true,
+                label: lessonUpdated ? 'Lesson, updated' : 'Lesson',
+                excludeSemantics: true,
+                onTap: onLesson,
+                child: TextButton.icon(
+                  key: TestIds.topicLessonFor(id),
+                  onPressed: onLesson,
+                  icon: Badge(
+                    isLabelVisible: lessonUpdated,
+                    smallSize: 9,
+                    label: null,
+                    child: const Icon(Icons.auto_stories_outlined, size: 20),
+                  ),
+                  label: Text(
+                    lessonUpdated ? 'Lesson (updated)' : 'Lesson',
+                    style: t.styles['caption']!,
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

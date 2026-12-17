@@ -187,6 +187,18 @@ class _QuickQuizScreenState extends State<QuickQuizScreen> {
               ),
             ],
             const SizedBox(height: 24),
+            // Under 60 percent right: the lesson is offered again (the topic may need another read).
+            if (widget.onOpenLesson != null &&
+                r.answered > 0 &&
+                r.correct / r.answered < 0.6) ...[
+              OutlinedButton.icon(
+                key: TestIds.quizReadAgain,
+                onPressed: widget.onOpenLesson,
+                icon: const Icon(Icons.auto_stories_outlined),
+                label: const Text('Read the lesson again'),
+              ),
+              const SizedBox(height: 12),
+            ],
             FilledButton(
               key: TestIds.quizNext,
               onPressed: widget.onExit,

@@ -149,6 +149,14 @@ abstract final class TestIds {
   static const lessonProgress = LessonIds.progress;
   static const topicLessonButton = Key('topic.lesson');
   static const quizLessonButton = Key('quiz.lesson');
+  static const quizReadAgain = Key('quiz.readAgain');
+  static const topicPage = LessonIds.topicPage;
+  static const topicRead = LessonIds.topicRead;
+  static const topicStart = LessonIds.topicStart;
+  static const lessonUpdatedDot = LessonIds.updatedDot;
+
+  /// The Lesson button on one topic card (the key carries the card's id).
+  static Key topicLessonFor(String id) => Key('topic.lesson.$id');
 
   // Quick quiz (minigame framework)
   static const quizScreen = Key('quiz.screen');

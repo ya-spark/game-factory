@@ -311,6 +311,33 @@ void main() {
       expect(find.textContaining('74%'), findsOneWidget);
     });
 
+    testWidgets('topic card shows a Lesson button, with a dot when updated', (
+      tester,
+    ) async {
+      var opened = 0;
+      Widget card({VoidCallback? onLesson, bool updated = false}) =>
+          DsTopicCard(
+            id: 't',
+            title: 'Fractions',
+            subject: 'Maths',
+            passed: 3,
+            total: 10,
+            mastery: Mastery.learning,
+            onLesson: onLesson,
+            lessonUpdated: updated,
+            onTap: () {},
+          );
+      await pumpIn(tester, design, card());
+      expect(find.byKey(TestIds.topicLessonFor('t')), findsNothing);
+      await pumpIn(tester, design, card(onLesson: () => opened++));
+      expect(find.text('Lesson'), findsOneWidget);
+      await tester.tap(find.byKey(TestIds.topicLessonFor('t')));
+      expect(opened, 1);
+      await pumpIn(tester, design, card(onLesson: () {}, updated: true));
+      expect(find.text('Lesson (updated)'), findsOneWidget);
+      expect(find.byType(Badge), findsOneWidget);
+    });
+
     testWidgets('pack card and topic card never show a price', (tester) async {
       await pumpIn(
         tester,

@@ -218,6 +218,98 @@ void main() {
         expect(codes(j), contains('lesson_diagram_data'));
       });
     }
+    test('wave 2 and 3 kinds: bad data is refused', () {
+      Map<String, dynamic> withDiagram(String kind, Map<String, dynamic> data) {
+        final j = good();
+        sec(j, 0)['diagram'] = {
+          'kind': kind,
+          'data': data,
+          'alt': 'A diagram with a long enough alt text.',
+        };
+        return j;
+      }
+
+      final bad = <String, Map<String, dynamic>>{
+        'fraction_circle': {'parts': 13, 'shaded': 1},
+        'pie_chart': {
+          'slices': [
+            {'label': 'A', 'value': 0},
+            {'label': 'B', 'value': 1},
+          ],
+        },
+        'dot_plot': {
+          'min': 1,
+          'max': 3,
+          'values': [1, 2],
+        },
+        'balance': {
+          'left': [],
+          'right': [3],
+        },
+        'tile_pattern': {
+          'terms': [3],
+        },
+        'factor_tree': {'n': 13},
+        'coord_plane': {
+          'range': 3,
+          'points': [
+            {'x': 4, 'y': 0},
+          ],
+        },
+        'coins_notes': {
+          'items': [
+            {'value': 3, 'count': 1},
+          ],
+        },
+        'price_compare': {
+          'a': {'price': 1, 'size': 0, 'unit': 'g'},
+          'b': {'price': 1, 'size': 5, 'unit': 'g'},
+        },
+        'spinner_dice': {
+          'sectors': [
+            {'label': 'A'},
+            {'label': 'B'},
+          ],
+          'faces': [1],
+        },
+        'probability_bar': {
+          'marks': [
+            {'at': 1.5, 'label': 'x'},
+          ],
+        },
+        'clock_face': {'hour': 13, 'minute': 0},
+        'rate_table': {
+          'rows': [
+            [1, 2],
+            [3],
+          ],
+        },
+      };
+      for (final e in bad.entries) {
+        expect(
+          codes(withDiagram(e.key, e.value)),
+          contains('lesson_diagram_data'),
+          reason: e.key,
+        );
+      }
+      // too many prime factors to draw, and a living-being word on a label
+      expect(
+        codes(withDiagram('factor_tree', {'n': 128})),
+        contains('lesson_diagram_data'),
+      );
+      expect(
+        codes(
+          withDiagram('pie_chart', {
+            'slices': [
+              {'label': 'Dog', 'value': 1},
+              {'label': 'Red', 'value': 1},
+            ],
+          }),
+        ),
+        contains('lesson_living_word'),
+      );
+    });
+
     test('number line, angle and bar chart ranges', () {
       Map<String, dynamic> withDiagram(String kind, Map<String, dynamic> data) {
         final j = good();

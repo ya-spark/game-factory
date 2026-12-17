@@ -9,4 +9,12 @@ abstract final class LessonIds {
   static const tryIt = Key('lesson.try');
   static const diagram = Key('lesson.diagram');
   static const progress = Key('lesson.progress');
+
+  /// The topic page: the lesson and the questions side by side.
+  static const topicPage = Key('topic.page');
+  static const topicRead = Key('topic.read');
+  static const topicStart = Key('topic.start');
+
+  /// The small dot that says the lesson changed since it was read.
+  static const updatedDot = Key('lesson.updated');
 }

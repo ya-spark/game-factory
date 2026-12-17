@@ -65,6 +65,23 @@ void main() {
       },
       'ratio_blocks': {'rows': []},
       'shape_dims': {'shape': 'hexagon', 'sides': []},
+      'fraction_circle': {'parts': 99, 'shaded': 1},
+      'pie_chart': {'slices': []},
+      'dot_plot': {
+        'min': 1,
+        'max': 2,
+        'values': [1],
+      },
+      'balance': {'left': [], 'right': []},
+      'tile_pattern': {'terms': []},
+      'factor_tree': {'n': 7},
+      'coord_plane': {'range': 0},
+      'coins_notes': {'items': []},
+      'price_compare': {'a': {}, 'b': {}},
+      'spinner_dice': {'sectors': []},
+      'probability_bar': {'marks': 'x'},
+      'clock_face': {'hour': 40, 'minute': 99},
+      'rate_table': {'rows': []},
       'unknown_kind': {},
     };
     for (final e in bad.entries) {

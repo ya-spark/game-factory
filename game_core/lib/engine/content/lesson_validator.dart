@@ -14,7 +14,36 @@ const Set<String> lessonDiagramKinds = {
   'angle',
   'bar_chart',
   'ratio_blocks',
+  // wave 2 and 3
+  'fraction_circle',
+  'pie_chart',
+  'dot_plot',
+  'balance',
+  'tile_pattern',
+  'factor_tree',
+  'coord_plane',
+  'coins_notes',
+  'price_compare',
+  'spinner_dice',
+  'probability_bar',
+  'clock_face',
+  'rate_table',
 };
+
+/// The coin and note values (in dollars) `coins_notes` can draw.
+const List<num> lessonMoneyValues = [
+  0.05,
+  0.1,
+  0.2,
+  0.5,
+  1,
+  2,
+  5,
+  10,
+  20,
+  50,
+  100,
+];
 
 final RegExp _tagChars = RegExp(r'[<>]');
 final RegExp _url = RegExp(
@@ -747,7 +776,321 @@ void _diagramData(_Ctx c, String where, String kind, Map m) {
       if (m['perBlock'] != null) {
         _text(c, where, '$kind perBlock', m['perBlock'], 1, 12);
       }
+
+    case 'fraction_circle':
+      allowed({'parts', 'shaded', 'label'});
+      _intIn(c, where, kind, m, 'parts', 2, 12);
+      _intIn(
+        c,
+        where,
+        kind,
+        m,
+        'shaded',
+        0,
+        _isInt(m['parts']) ? (m['parts'] as num).toInt() : 12,
+      );
+      _label(c, where, kind, m['label'], 'label');
+    case 'pie_chart':
+      allowed({'slices', 'unit'});
+      final sl = m['slices'];
+      if (sl is! List || sl.length < 2 || sl.length > 6) {
+        bad('slices is 2 to 6 slices {label, value}');
+      } else {
+        for (final x in sl) {
+          if (x is! Map) {
+            bad('a slice is {label, value}');
+            continue;
+          }
+          _text(c, where, '$kind slice label', x['label'], 1, 12, living: true);
+          final v = _num(x['value']);
+          if (v == null || v <= 0 || v > 10000) {
+            bad('a slice value is above 0 and at most 10000');
+          }
+        }
+      }
+      if (m['unit'] != null) _text(c, where, '$kind unit', m['unit'], 1, 10);
+    case 'dot_plot':
+      allowed({'min', 'max', 'values', 'label'});
+      final mnO = m['min'], mxO = m['max'], vals = m['values'];
+      final mn = _num(mnO), mx = _num(mxO);
+      if (!_isInt(mnO) || !_isInt(mxO) || mn! >= mx! || mx - mn > 20) {
+        bad('min and max are whole numbers, min < max, at most 20 apart');
+      } else if (vals is! List || vals.length != (mx - mn).toInt() + 1) {
+        bad('values has one count for each number from min to max');
+      } else {
+        for (final v in vals) {
+          if (!_isInt(v) || (v as num) < 0 || v > 12) {
+            bad('each count is a whole number 0 to 12');
+          }
+        }
+      }
+      _label(c, where, kind, m['label'], 'label');
+    case 'balance':
+      allowed({'left', 'right', 'unknownLabel'});
+      for (final side in const ['left', 'right']) {
+        final l = m[side];
+        if (l is! List || l.isEmpty || l.length > 6) {
+          bad('$side is 1 to 6 blocks');
+          continue;
+        }
+        for (final b in l) {
+          if (b is String) {
+            _text(c, where, '$kind block', b, 1, 6, living: true);
+          } else if (b is! num || b < 0 || b > 999) {
+            bad('a block is a number 0 to 999 or a short label');
+          }
+        }
+      }
+      _label(c, where, kind, m['unknownLabel'], 'unknownLabel');
+    case 'tile_pattern':
+      allowed({'terms', 'showTable', 'perRow'});
+      final t = m['terms'];
+      if (t is! List || t.length < 2 || t.length > 5) {
+        bad('terms is 2 to 5 tile counts');
+      } else {
+        for (final v in t) {
+          if (!_isInt(v) || (v as num) < 1 || v > 30) {
+            bad('a tile count is a whole number 1 to 30');
+          }
+        }
+      }
+      if (m['showTable'] != null && m['showTable'] is! bool) {
+        bad('showTable is true or false');
+      }
+      _intIn(c, where, kind, m, 'perRow', 1, 10, required: false);
+    case 'factor_tree':
+      allowed({'n'});
+      final n = m['n'];
+      if (!_isInt(n) || (n as num) < 4 || n > 999) {
+        bad('n is a whole number 4 to 999');
+      } else {
+        final f = lessonPrimeFactors(n.toInt());
+        if (f.length < 2) {
+          bad('n must not be a prime number');
+        } else if (f.length > 6) {
+          bad('n has too many prime factors to draw (at most 6)');
+        }
+      }
+    case 'coord_plane':
+      allowed({'range', 'points', 'polygon', 'image', 'mirrorLine'});
+      _intIn(c, where, kind, m, 'range', 2, 10);
+      final r = _isInt(m['range']) ? (m['range'] as num).toInt() : 10;
+      bool inRange(Object? v) {
+        final n = _num(v);
+        return n != null && n >= -r && n <= r;
+      }
+
+      final pts = m['points'];
+      if (pts != null) {
+        if (pts is! List || pts.length > 8) {
+          bad('points is up to 8 points {x, y, label}');
+        } else {
+          for (final p in pts) {
+            if (p is! Map || !inRange(p['x']) || !inRange(p['y'])) {
+              bad('a point is {x, y} inside the range');
+              continue;
+            }
+            _label(c, where, kind, p['label'], 'point label');
+          }
+        }
+      }
+      for (final key in const ['polygon', 'image']) {
+        final poly = m[key];
+        if (poly == null) continue;
+        if (poly is! List || poly.length < 3 || poly.length > 6) {
+          bad('$key is 3 to 6 corners [x, y]');
+          continue;
+        }
+        for (final v in poly) {
+          if (v is! List || v.length != 2 || !inRange(v[0]) || !inRange(v[1])) {
+            bad('a $key corner is [x, y] inside the range');
+          }
+        }
+      }
+      final ml = m['mirrorLine'];
+      if (ml != null) {
+        if (ml is! Map ||
+            (ml['axis'] != 'x' && ml['axis'] != 'y') ||
+            !inRange(ml['at'])) {
+          bad('mirrorLine is {axis: x or y, at: a number in the range}');
+        }
+      }
+    case 'coins_notes':
+      allowed({'items', 'total'});
+      final it = m['items'];
+      if (it is! List || it.isEmpty || it.length > 6) {
+        bad('items is 1 to 6 entries {value, count}');
+      } else {
+        var all = 0;
+        for (final x in it) {
+          if (x is! Map) {
+            bad('an entry is {value, count}');
+            continue;
+          }
+          final v = _num(x['value']);
+          if (v == null || !lessonMoneyValues.contains(v)) {
+            bad(
+              'a value is one of 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100',
+            );
+          }
+          _intIn(c, where, kind, x, 'count', 1, 10);
+          if (_isInt(x['count'])) all += (x['count'] as num).toInt();
+        }
+        if (all > 12) bad('at most 12 coins and notes in all');
+      }
+      if (m['total'] != null && m['total'] is! bool) {
+        bad('total is true or false');
+      }
+    case 'price_compare':
+      allowed({'a', 'b', 'perSize'});
+      for (final side in const ['a', 'b']) {
+        final x = m[side];
+        if (x is! Map) {
+          bad('$side is {price, size, unit}');
+          continue;
+        }
+        for (final k in x.keys) {
+          if (!const {'price', 'size', 'unit', 'label'}.contains(k)) {
+            bad('unknown field "$k" in $side');
+          }
+        }
+        final pr = _num(x['price']), sz = _num(x['size']);
+        if (pr == null || pr < 0.01 || pr > 1000) {
+          bad('$side price is 0.01 to 1000');
+        }
+        if (sz == null || sz <= 0 || sz > 100000) {
+          bad('$side size is above 0 and at most 100000');
+        }
+        _text(c, where, '$kind unit', x['unit'], 1, 8, living: true);
+        if (x['label'] != null) {
+          _text(c, where, '$kind label', x['label'], 1, 10, living: true);
+        }
+      }
+      if (m['perSize'] != null &&
+          !const [1, 10, 100, 1000].contains(m['perSize'])) {
+        bad('perSize is 1, 10, 100 or 1000');
+      }
+    case 'spinner_dice':
+      allowed({'sectors', 'faces'});
+      final sec = m['sectors'], fc = m['faces'];
+      if ((sec == null) == (fc == null)) {
+        bad('give either sectors or faces');
+      } else if (sec != null) {
+        if (sec is! List || sec.length < 2 || sec.length > 12) {
+          bad('sectors is 2 to 12 sectors {label, size}');
+        } else {
+          for (final x in sec) {
+            if (x is! Map) {
+              bad('a sector is {label, size}');
+              continue;
+            }
+            _text(
+              c,
+              where,
+              '$kind sector label',
+              x['label'],
+              1,
+              8,
+              living: true,
+            );
+            _intIn(c, where, kind, x, 'size', 1, 12, required: false);
+          }
+        }
+      } else {
+        if (fc is! List || fc.isEmpty || fc.length > 6) {
+          bad('faces is 1 to 6 die faces');
+        } else {
+          for (final v in fc) {
+            if (!_isInt(v) || (v as num) < 1 || v > 6) {
+              bad('a die face is a whole number 1 to 6');
+            }
+          }
+        }
+      }
+    case 'probability_bar':
+      allowed({'marks', 'words'});
+      final mk = m['marks'];
+      if (mk == null) {
+        bad('marks is 1 to 5 marks {at, label}');
+      } else {
+        if (mk is! List || mk.isEmpty || mk.length > 5) {
+          bad('marks is 1 to 5 marks {at, label}');
+        } else {
+          for (final x in mk) {
+            if (x is! Map) {
+              bad('a mark is {at, label}');
+              continue;
+            }
+            final at = _num(x['at']);
+            if (at == null || at < 0 || at > 1) bad('a mark is at 0 to 1');
+            _text(
+              c,
+              where,
+              '$kind mark label',
+              x['label'],
+              1,
+              14,
+              living: true,
+            );
+          }
+        }
+      }
+      if (m['words'] != null && m['words'] is! bool) {
+        bad('words is true or false');
+      }
+    case 'clock_face':
+      allowed({'hour', 'minute', 'span', 'label'});
+      _intIn(c, where, kind, m, 'hour', 1, 12);
+      _intIn(c, where, kind, m, 'minute', 0, 59);
+      _intIn(c, where, kind, m, 'span', 1, 180, required: false);
+      _label(c, where, kind, m['label'], 'label');
+    case 'rate_table':
+      allowed({'rows', 'rowLabels', 'factor'});
+      final rw = m['rows'];
+      if (rw is! List || rw.length != 2 || rw[0] is! List || rw[1] is! List) {
+        bad('rows is two lists of cells');
+      } else {
+        final a = rw[0] as List, b = rw[1] as List;
+        if (a.length != b.length || a.length < 2 || a.length > 5) {
+          bad('each row has the same 2 to 5 cells');
+        } else {
+          for (final v in [...a, ...b]) {
+            if (v is String) {
+              _text(c, where, '$kind cell', v, 1, 8, living: true);
+            } else if (v is! num) {
+              bad('a cell is a number or a short label');
+            }
+          }
+        }
+      }
+      final rl = m['rowLabels'];
+      if (rl != null) {
+        if (rl is! List || rl.length != 2) {
+          bad('rowLabels is two short labels');
+        } else {
+          for (final v in rl) {
+            _text(c, where, '$kind row label', v, 1, 12, living: true);
+          }
+        }
+      }
+      if (m['factor'] != null) {
+        _text(c, where, '$kind factor', m['factor'], 1, 8);
+      }
   }
+}
+
+/// The prime factors of [n] in order (2 x 2 x 3 for 12). Used by the checker and the `factor_tree` painter.
+List<int> lessonPrimeFactors(int n) {
+  final out = <int>[];
+  var x = n;
+  for (var p = 2; p * p <= x; p++) {
+    while (x % p == 0) {
+      out.add(p);
+      x ~/= p;
+    }
+  }
+  if (x > 1) out.add(x);
+  return out;
 }
 
 /// One valid `data` object per kind: used by tests, the editor preview and the diagram gallery.
@@ -790,5 +1133,80 @@ const Map<String, Map<String, dynamic>> lessonDiagramSamples = {
       {'count': 2, 'label': 'red'},
       {'count': 3, 'label': 'blue'},
     ],
+  },
+  'fraction_circle': {'parts': 8, 'shaded': 3, 'label': '3 of 8 parts'},
+  'pie_chart': {
+    'slices': [
+      {'label': 'Red', 'value': 8},
+      {'label': 'Blue', 'value': 6},
+      {'label': 'Green', 'value': 4},
+      {'label': 'Gold', 'value': 2},
+    ],
+  },
+  'dot_plot': {
+    'min': 1,
+    'max': 6,
+    'values': [1, 2, 4, 3, 2, 1],
+    'label': 'Score',
+  },
+  'balance': {
+    'left': ['x', 3],
+    'right': [8],
+    'unknownLabel': 'x + 3 = 8',
+  },
+  'tile_pattern': {
+    'terms': [3, 5, 7],
+    'showTable': true,
+    'perRow': 1,
+  },
+  'factor_tree': {'n': 60},
+  'coord_plane': {
+    'range': 5,
+    'polygon': [
+      [1, 1],
+      [3, 1],
+      [3, 3],
+    ],
+    'image': [
+      [-1, 1],
+      [-3, 1],
+      [-3, 3],
+    ],
+    'mirrorLine': {'axis': 'x', 'at': 0},
+  },
+  'coins_notes': {
+    'items': [
+      {'value': 5, 'count': 1},
+      {'value': 0.5, 'count': 2},
+      {'value': 0.1, 'count': 3},
+    ],
+    'total': true,
+  },
+  'price_compare': {
+    'a': {'price': 2.4, 'size': 300, 'unit': 'g'},
+    'b': {'price': 3.6, 'size': 500, 'unit': 'g'},
+    'perSize': 100,
+  },
+  'spinner_dice': {
+    'sectors': [
+      {'label': 'Red', 'size': 3},
+      {'label': 'Blue', 'size': 2},
+      {'label': 'Green', 'size': 1},
+    ],
+  },
+  'probability_bar': {
+    'marks': [
+      {'at': 0.5, 'label': 'coin: heads'},
+      {'at': 0.17, 'label': 'roll a 6'},
+    ],
+  },
+  'clock_face': {'hour': 3, 'minute': 25, 'span': 40},
+  'rate_table': {
+    'rows': [
+      [1, 2, 3],
+      [4, 8, 12],
+    ],
+    'rowLabels': ['Packs', 'Pens'],
+    'factor': '× 2',
   },
 };

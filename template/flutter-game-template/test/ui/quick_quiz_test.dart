@@ -50,6 +50,7 @@ Widget _app(
   double scale = 1,
   VoidCallback? onExit,
   List<AnswerResult>? log,
+  VoidCallback? onOpenLesson,
 }) => MaterialApp(
   home: MediaQuery(
     data: MediaQueryData(textScaler: TextScaler.linear(scale)),
@@ -58,6 +59,7 @@ Widget _app(
       mode: mode,
       onExit: onExit ?? () {},
       onAnswered: log == null ? null : (r, _) => log.add(r),
+      onOpenLesson: onOpenLesson,
     ),
   ),
 );
@@ -94,6 +96,44 @@ void main() {
       expect(exited, isTrue);
     });
   }
+
+  // answers: right (1) or wrong (0) for the four questions, then the summary
+  Future<void> playRound(WidgetTester t, List<int> answers) async {
+    for (final a in answers) {
+      await t.tap(find.byKey(TestIds.quizOption(a == 1 ? 1 : 0)));
+      await t.pump();
+      await t.tap(find.byKey(TestIds.quizNext));
+      await t.pump();
+    }
+  }
+
+  testWidgets('Read the lesson again shows under 60 percent right', (t) async {
+    var opened = 0;
+    await t.pumpWidget(
+      _app(_session(), MiniGameMode.study, onOpenLesson: () => opened++),
+    );
+    await playRound(t, [1, 0, 0, 0]); // 1 of 4
+    expect(find.byKey(TestIds.quizSummary), findsOneWidget);
+    expect(find.byKey(TestIds.quizReadAgain), findsOneWidget);
+    await t.tap(find.byKey(TestIds.quizReadAgain));
+    expect(opened, 1);
+  });
+
+  testWidgets(
+    'no Read the lesson again at 60 percent or more, or with no lesson',
+    (t) async {
+      await t.pumpWidget(
+        _app(_session(), MiniGameMode.study, onOpenLesson: () {}),
+      );
+      await playRound(t, [1, 1, 0, 1]); // 3 of 4
+      expect(find.byKey(TestIds.quizSummary), findsOneWidget);
+      expect(find.byKey(TestIds.quizReadAgain), findsNothing);
+      await t.pumpWidget(_app(_session(), MiniGameMode.study));
+      await playRound(t, [0, 0, 0, 0]);
+      expect(find.byKey(TestIds.quizSummary), findsOneWidget);
+      expect(find.byKey(TestIds.quizReadAgain), findsNothing);
+    },
+  );
 
   testWidgets('Game mode shows earned stars, Study mode does not', (t) async {
     await t.pumpWidget(_app(_session(), MiniGameMode.game));

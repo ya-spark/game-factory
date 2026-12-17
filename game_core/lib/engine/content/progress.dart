@@ -221,6 +221,10 @@ class LessonState {
   /// A topic opens the lesson first until it was read to the end or skipped once.
   bool get opensFirst => seen == 0 && !skipped;
 
+  /// True when the child read an earlier version to the end and the lesson has changed since
+  /// (a small "Lesson updated" dot; it never forces the lesson open again).
+  bool updatedFor(int version) => seen > 0 && version > seen;
+
   LessonState copyWith({int? seen, bool? skipped, int? lastSection}) =>
       LessonState(
         seen: seen ?? this.seen,

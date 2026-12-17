@@ -3,10 +3,11 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../core/profile/child_profile.dart';
+import '../../core/content/learning_service.dart';
 import '../../core/services.dart';
 
 import 'package:game_core/engine/engine.dart';
-import 'package:game_core/kit/kit.dart' show LessonScreen;
+import 'package:game_core/kit/kit.dart' show LessonScreen, TopicLessonPage;
 
 import '../exam_practice.dart';
 import '../rules_dialog.dart';
@@ -51,9 +52,17 @@ class StudyTab extends StatefulWidget {
 }
 
 class _StudyData {
-  const _StudyData(this.open, this.packs, [this.topics]);
+  const _StudyData(
+    this.open,
+    this.packs, [
+    this.topics,
+    this.lessons = const {},
+  ]);
   final List<PoolItem> open;
   final List<LoadedPack> packs;
+
+  /// The lesson of each topic that has one, by topic key (for the Lesson button and its dot).
+  final Map<String, Lesson> lessons;
 
   /// `topics.yaml` (the teaching order) when the app bundles it; the Map falls back to id order.
   final Topics? topics;
@@ -74,11 +83,35 @@ class _StudyTabState extends State<StudyTab> {
   String? _mapSubject;
   int? _mapYear;
 
-  Future<_StudyData> _load() async => _StudyData(
-    await _loaders.openItems(widget.child.id),
-    await _loaders.packs(),
-    widget.page == 'map' ? await _loadTopics() : null,
-  );
+  Future<_StudyData> _load() async {
+    final learning = ServicesScope.of(context).learning;
+    final open = await _loaders.openItems(widget.child.id);
+    final packs = await _loaders.packs();
+    final topics = widget.page == 'map' ? await _loadTopics() : null;
+    return _StudyData(
+      open,
+      packs,
+      topics,
+      widget.page == 'learn' ? await _loadLessons(learning, open) : const {},
+    );
+  }
+
+  /// Reads the lesson of every topic that has one (a few small files; a topic with none is skipped).
+  Future<Map<String, Lesson>> _loadLessons(
+    LearningService? learning,
+    List<PoolItem> open,
+  ) async {
+    if (learning == null) return const {};
+    final out = <String, Lesson>{};
+    final seen = <String>{};
+    for (final p in open) {
+      final k = topicKey(p.subject, p.year, p.topic);
+      if (!seen.add(k)) continue;
+      final l = await learning.lessonForTopic(p.subject, p.year, p.topic);
+      if (l != null) out[k] = l;
+    }
+    return out;
+  }
 
   Future<Topics?> _loadTopics() async {
     try {
@@ -107,6 +140,7 @@ class _StudyTabState extends State<StudyTab> {
     String? topic,
     List<PoolItem>? pool,
     bool others = false,
+    bool topicPage = true,
   }) async {
     final s = ServicesScope.of(context);
     final nav = Navigator.of(context);
@@ -121,6 +155,14 @@ class _StudyTabState extends State<StudyTab> {
           lesson,
           topicKey(subject, year, topic),
           first: true,
+        );
+        if (go != true || !mounted) return;
+      } else if (lesson != null && topicPage) {
+        // Later visits: the topic page offers the lesson again or the questions.
+        final go = await _topicPageFor(
+          lesson,
+          topicKey(subject, year, topic),
+          _name(d, subject, year, topic),
         );
         if (go != true || !mounted) return;
       }
@@ -188,17 +230,27 @@ class _StudyTabState extends State<StudyTab> {
     );
   }
 
-  /// Shows the lesson. First visit: Skip and finishing are remembered. Opened again from the quiz:
-  /// nothing is changed and the back button returns to the quiz where it was. True: go on to the questions.
-  Future<bool?> _readLesson(Lesson lesson, String key, {bool first = false}) {
+  /// Shows the lesson. First visit: Skip and finishing are remembered. [fromTopic] (opened from the topic page or
+  /// a card): finishing is remembered too (it clears the "Lesson updated" dot) and the back arrow returns to where
+  /// it came from. Opened again from the quiz: nothing is changed and the back button returns to the quiz where it
+  /// was. True: go on to the questions.
+  Future<bool?> _readLesson(
+    Lesson lesson,
+    String key, {
+    bool first = false,
+    bool fromTopic = false,
+  }) {
     final s = ServicesScope.of(context);
     final nav = Navigator.of(context);
     return nav.push<bool>(
       MaterialPageRoute<bool>(
         builder: (ctx) => LessonScreen(
           lesson: lesson,
-          skipLabel: first ? 'Skip to questions' : 'Back to questions',
-          onBack: () => Navigator.of(ctx).pop(first ? false : true),
+          skipLabel: first || fromTopic
+              ? 'Skip to questions'
+              : 'Back to questions',
+          onBack: () =>
+              Navigator.of(ctx).pop(first || fromTopic ? false : true),
           onSkip: () async {
             if (first) {
               await _saveLesson(s, key, (st) => st.copyWith(skipped: true));
@@ -206,7 +258,7 @@ class _StudyTabState extends State<StudyTab> {
             if (ctx.mounted) Navigator.of(ctx).pop(true);
           },
           onTry: (n) async {
-            if (first) {
+            if (first || fromTopic) {
               await _saveLesson(
                 s,
                 key,
@@ -218,6 +270,49 @@ class _StudyTabState extends State<StudyTab> {
         ),
       ),
     );
+  }
+
+  /// The topic page of a topic with a lesson: "Read the lesson" and "Start the questions". True: start the questions.
+  Future<bool?> _topicPageFor(Lesson lesson, String key, String title) {
+    final s = ServicesScope.of(context);
+    final nav = Navigator.of(context);
+    final st = _lessonState(s, key);
+    return nav.push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (ctx) => TopicLessonPage(
+          title: title,
+          lesson: lesson,
+          seen: !st.opensFirst,
+          updated: st.updatedFor(lesson.version),
+          onBack: () => Navigator.of(ctx).pop(false),
+          onStart: () => Navigator.of(ctx).pop(true),
+          onRead: () async {
+            final go = await _readLesson(lesson, key, fromTopic: true);
+            if (go == true && ctx.mounted) Navigator.of(ctx).pop(true);
+          },
+        ),
+      ),
+    );
+  }
+
+  /// The Lesson button on a topic card: read it, and "Try questions" at the end starts them.
+  Future<void> _lessonFromCard(_StudyData d, _Topic tp, Lesson lesson) async {
+    final go = await _readLesson(
+      lesson,
+      topicKey(tp.subject, tp.year, tp.topic),
+      fromTopic: true,
+    );
+    if (go == true && mounted) {
+      await _practice(
+        d,
+        subject: tp.subject,
+        year: tp.year,
+        topic: tp.topic,
+        topicPage: false,
+      );
+    } else if (mounted) {
+      _reload();
+    }
   }
 
   /// Items in "Today's review" (the same set the round draws from), capped for the screen.
@@ -578,6 +673,15 @@ class _StudyTabState extends State<StudyTab> {
       toRevise: progress.mistakeIds.where(ids.contains).length,
       accuracyPercent: r.accuracy == null ? null : (r.accuracy! * 100).round(),
       showAccuracy: _showAccuracy,
+      onLesson: d.lessons[key] == null
+          ? null
+          : () => _lessonFromCard(d, tp, d.lessons[key]!),
+      lessonUpdated:
+          d.lessons[key] != null &&
+          _lessonState(
+            ServicesScope.of(context),
+            key,
+          ).updatedFor(d.lessons[key]!.version),
       onTap: () =>
           _practice(d, subject: tp.subject, year: tp.year, topic: tp.topic),
     );
