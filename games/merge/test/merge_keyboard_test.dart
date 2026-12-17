@@ -77,7 +77,7 @@ void main() {
         ),
       );
       await t.pump(const Duration(milliseconds: 200));
-      expect(find.textContaining('(Enter / Space / 1)'), findsOneWidget);
+      expect(find.textContaining('(Enter)'), findsOneWidget);
       expect(find.textContaining('(2)'), findsOneWidget);
       await t.sendKeyEvent(LogicalKeyboardKey.enter);
       await t.pump();

@@ -266,11 +266,14 @@ class _MergeScreenState extends State<MergeScreen> {
                   children: [
                     FilledButton(
                       key: MindIds.calmControl(_g, 'classic'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(220, 56),
+                      ),
                       onPressed: () => _start(false),
                       child: Text(
                         withKey(
-                          'Classic (best $_bestClassic)',
-                          'Enter / Space / 1',
+                          'Start Classic (best $_bestClassic)',
+                          'Enter',
                         ),
                       ),
                     ),
