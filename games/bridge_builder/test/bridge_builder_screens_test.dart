@@ -444,7 +444,7 @@ void main() {
       expect(start.width, greaterThanOrEqualTo(220));
       expect(
         (t.widget<Text>(find.byKey(BridgeBuilderIds.mgStartKeys(_g)))).data,
-        'Enter / Space',
+        'Start (Enter)',
       );
       // The first round tells how to place a tile, by touch and by key.
       await t.tap(find.byKey(GameIds.mgStart(_g)));
