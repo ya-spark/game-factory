@@ -69,12 +69,17 @@ class _RoundResultsState extends State<RoundResults> {
   bool _armed = false;
   Timer? _arm;
   RoundFlow? _flow;
+  final FocusNode _primary = FocusNode(debugLabel: 'results.primary');
 
   @override
   void initState() {
     super.initState();
     _arm = Timer(const Duration(milliseconds: 500), () {
       if (mounted) setState(() => _armed = true);
+    });
+    // The game's key listener holds the focus: take it, so Enter and Space press the big button and R reaches us.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _primary.requestFocus();
     });
   }
 
@@ -100,6 +105,7 @@ class _RoundResultsState extends State<RoundResults> {
   @override
   void dispose() {
     _arm?.cancel();
+    _primary.dispose();
     super.dispose();
   }
 
@@ -136,7 +142,7 @@ class _RoundResultsState extends State<RoundResults> {
             ? null
             : FilledButton(
                 key: RoundResultIds.next,
-                autofocus: true,
+                focusNode: _primary,
                 style: FilledButton.styleFrom(
                   minimumSize: Size(short ? 220 : 260, short ? 48 : 60),
                   textStyle: theme.textTheme.titleMedium?.copyWith(
@@ -177,8 +183,6 @@ class _RoundResultsState extends State<RoundResults> {
         );
         final buttons = <Widget>[?nextButton, ?againButton, doneButton];
         return Focus(
-          canRequestFocus: false,
-          skipTraversal: true,
           onKeyEvent: (node, event) {
             if (event is! KeyDownEvent) return KeyEventResult.ignored;
             if (event.logicalKey == LogicalKeyboardKey.keyR &&
