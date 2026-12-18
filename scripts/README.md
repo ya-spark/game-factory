@@ -105,3 +105,7 @@ A stage can only move to `in_progress`, `awaiting_approval` or `done` when all e
 status changes without a new one. `next` skips a game whose next stage is `blocked` or
 `awaiting_approval`.
 
+
+## qualification.py
+
+Game qualification state for the question constraint sets (`registry/qualification.yaml`, one row per game and type: set, state, date, evidence). Change it only with the script: `python3 scripts/qualification.py set <game> <type|all> <testing|qualified|not_yet> [--set CS1] [--evidence TEXT]`; `show [game]`, `table [--update-doc FILE]`, `check`. Test: `python3 -m unittest scripts.tests.test_qualification`.

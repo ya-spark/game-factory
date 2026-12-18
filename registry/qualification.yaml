@@ -1,0 +1,123 @@
+# Game qualification: the single source of which games are qualified for the question constraint sets
+# (docs/FORMAT-CONSTRAINTS.md section 7 to 8). One entry per game and per question type it plays.
+# Change it only with `python3 scripts/qualification.py set ...` (validates names, writes the date); do not hand-edit.
+# state: not_yet (old rules) < testing (sets declared, being checked) < qualified (all checks passed, owner said yes).
+# A game's overall state is the weakest state over its types. Type `none` = the game has no question link.
+# Read by games-web/scripts/make_catalog.py (catalog.json `state`) and by the generated table in game-studio.
+games:
+  door_runner:
+    title: "Door runner"
+    types:
+      multiple_choice: {set: CS1, state: testing, since: 2026-12-18, evidence: "measuring with Balloon pop (agent, 18 Dec)"}
+      series: {set: CS1, state: testing, since: 2026-12-18, evidence: "measuring with Balloon pop (agent, 18 Dec)"}
+  balloon_pop:
+    title: "Balloon pop"
+    types:
+      multiple_choice: {set: CS1, state: not_yet, since: 2026-12-18, evidence: "measured with Door runner"}
+      number: {set: CS1, state: not_yet, since: 2026-12-18, evidence: "measured with Door runner"}
+  bridge_builder:
+    title: "Bridge builder"
+    types:
+      number: {set: CS1, state: not_yet, since: 2026-12-18, evidence: "not declared or not measured"}
+  memory_match:
+    title: "Memory match"
+    types:
+      pairs: {set: CS1, state: not_yet, since: 2026-12-18, evidence: "not declared or not measured"}
+  judge_bot:
+    title: "Judge bot"
+    types:
+      multiple_choice: {set: CS2, state: not_yet, since: 2026-12-18, evidence: "not declared or not measured"}
+  tug_of_war:
+    title: "Tug of war"
+    types:
+      multiple_choice: {set: CS2, state: not_yet, since: 2026-12-18, evidence: "not declared or not measured"}
+  shooter:
+    title: "Shooter"
+    types:
+      multiple_choice: {set: CS2, state: not_yet, since: 2026-12-18, evidence: "not declared or not measured"}
+      category: {set: CS2, state: not_yet, since: 2026-12-18, evidence: "not declared or not measured"}
+  domino_chain:
+    title: "Domino chain"
+    types:
+      series: {set: CS2, state: not_yet, since: 2026-12-18, evidence: "on hold, owner re-envisioning"}
+  sort_bins:
+    title: "Sort into bins"
+    types:
+      category: {set: CS2, state: not_yet, since: 2026-12-18, evidence: "not declared or not measured"}
+  word_builder:
+    title: "Word builder"
+    types:
+      word: {set: CS2, state: not_yet, since: 2026-12-18, evidence: "not declared or not measured"}
+      fill_gaps: {set: CS2, state: not_yet, since: 2026-12-18, evidence: "not declared or not measured"}
+  word_grid:
+    title: "Word grid"
+    types:
+      word: {set: CS1, state: not_yet, since: 2026-12-18, evidence: "not declared or not measured"}
+  cloze_fix:
+    title: "Cloze fix (Fill the gap)"
+    types:
+      fill_gaps: {set: CS3, state: not_yet, since: 2026-12-18, evidence: "not declared or not measured"}
+      multiple_choice: {set: CS3, state: not_yet, since: 2026-12-18, evidence: "not declared or not measured"}
+  flash_review:
+    title: "Flash review"
+    types:
+      multiple_choice: {set: CS3, state: not_yet, since: 2026-12-18, evidence: "every type"}
+      series: {set: CS3, state: not_yet, since: 2026-12-18, evidence: "every type"}
+      pairs: {set: CS3, state: not_yet, since: 2026-12-18, evidence: "every type"}
+      match: {set: CS3, state: not_yet, since: 2026-12-18, evidence: "every type"}
+      category: {set: CS3, state: not_yet, since: 2026-12-18, evidence: "every type"}
+      number: {set: CS3, state: not_yet, since: 2026-12-18, evidence: "every type"}
+      word: {set: CS3, state: not_yet, since: 2026-12-18, evidence: "every type"}
+      fill_gaps: {set: CS3, state: not_yet, since: 2026-12-18, evidence: "every type"}
+  ball_sort:
+    title: "Ball sort"
+    types:
+      none: {set: none, state: not_yet, since: 2026-12-18, evidence: "no question type; qualification applies if a question link is added"}
+  block_puzzle:
+    title: "Block puzzle"
+    types:
+      none: {set: none, state: not_yet, since: 2026-12-18, evidence: "no question type; qualification applies if a question link is added"}
+  blockfall:
+    title: "Blockfall"
+    types:
+      none: {set: none, state: not_yet, since: 2026-12-18, evidence: "no question type; qualification applies if a question link is added"}
+  brick_breaker:
+    title: "Brick breaker"
+    types:
+      none: {set: none, state: not_yet, since: 2026-12-18, evidence: "no question type; qualification applies if a question link is added"}
+  mahjong:
+    title: "Mahjong"
+    types:
+      none: {set: none, state: not_yet, since: 2026-12-18, evidence: "no question type; qualification applies if a question link is added"}
+  merge:
+    title: "Merge"
+    types:
+      none: {set: none, state: not_yet, since: 2026-12-18, evidence: "no question type; qualification applies if a question link is added"}
+  parcel_train:
+    title: "Parcel train"
+    types:
+      none: {set: none, state: not_yet, since: 2026-12-18, evidence: "no question type; qualification applies if a question link is added"}
+  solitaire:
+    title: "Solitaire"
+    types:
+      none: {set: none, state: not_yet, since: 2026-12-18, evidence: "no question type; qualification applies if a question link is added"}
+  stack_tower:
+    title: "Crane tower"
+    types:
+      none: {set: none, state: not_yet, since: 2026-12-18, evidence: "no question type; qualification applies if a question link is added"}
+  sudoku:
+    title: "Sudoku"
+    types:
+      none: {set: none, state: not_yet, since: 2026-12-18, evidence: "no question type; qualification applies if a question link is added"}
+  wind_up_dash:
+    title: "Wind-up dash"
+    types:
+      none: {set: none, state: not_yet, since: 2026-12-18, evidence: "no question type; qualification applies if a question link is added"}
+  wingy:
+    title: "Wingy"
+    types:
+      none: {set: none, state: not_yet, since: 2026-12-18, evidence: "no question type; qualification applies if a question link is added"}
+  match_the_following:
+    title: "Match the following"
+    types:
+      match: {set: CS2, state: not_yet, since: 2026-12-18, evidence: "game still to build"}
