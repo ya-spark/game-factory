@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img">
+<defs><radialGradient id="a6_bg" cx="50%" cy="36%" r="78%"><stop offset="0" stop-color="#E0405E"/><stop offset="1" stop-color="#4A0719"/></radialGradient>
+<radialGradient id="a6_gl" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FB7185" stop-opacity=".55"/><stop offset="1" stop-color="#FB7185" stop-opacity="0"/></radialGradient>
+<linearGradient id="a6_b" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#CBD5E1"/></linearGradient><linearGradient id="a6_f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDE047"/><stop offset="1" stop-color="#F97316"/></linearGradient></defs>
+<circle cx="64" cy="64" r="64" fill="url(#a6_bg)"/>
+<circle cx="64" cy="64" r="60" fill="none" stroke="#FB7185" stroke-opacity=".55" stroke-width="2"/>
+<circle cx="64" cy="64" r="46" fill="url(#a6_gl)"/>
+
+<circle cx="26" cy="32" r="2" fill="#fff"/><circle cx="104" cy="98" r="2" fill="#fff"/><circle cx="100" cy="30" r="1.5" fill="#FFC24D"/>
+<g transform="rotate(38 64 64)">
+<path d="M56 84 Q64 116 72 84Z" fill="url(#a6_f)"/>
+<path d="M51 70 L35 92 L51 86Z M77 70 L93 92 L77 86Z" fill="#FFC24D"/>
+<path d="M64 20 C82 36 84 62 78 86 L50 86 C44 62 46 36 64 20Z" fill="url(#a6_b)"/>
+<path d="M64 20 C72 28 76 38 77 48 L51 48 C52 38 56 28 64 20Z" fill="#FFC24D"/>
+<circle cx="64" cy="64" r="9" fill="#38BDF8" stroke="#1E293B" stroke-width="3"/><circle cx="61" cy="61" r="3" fill="#fff"/></g>
+</svg>

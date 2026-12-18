@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img">
+<defs><radialGradient id="a11_bg" cx="50%" cy="36%" r="78%"><stop offset="0" stop-color="#A728C4"/><stop offset="1" stop-color="#310544"/></radialGradient>
+<radialGradient id="a11_gl" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#D946EF" stop-opacity=".55"/><stop offset="1" stop-color="#D946EF" stop-opacity="0"/></radialGradient>
+<linearGradient id="a11_h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F5D0FE"/><stop offset="1" stop-color="#A21CAF"/></linearGradient></defs>
+<circle cx="64" cy="64" r="64" fill="url(#a11_bg)"/>
+<circle cx="64" cy="64" r="60" fill="none" stroke="#D946EF" stroke-opacity=".55" stroke-width="2"/>
+<circle cx="64" cy="64" r="46" fill="url(#a11_gl)"/>
+
+<polygon points="64,22 99,43 99,85 64,106 29,85 29,43" fill="url(#a11_h)"/>
+<polygon points="64,32 90,47 90,81 64,96 38,81 38,47" fill="#4A044E" opacity=".55"/>
+<path d="M72 36 L50 68 L63 68 L56 94 L80 59 L66 59 Z" fill="#FDE047"/><path d="M72 36 L50 68 L58 68 L66 50Z" fill="#fff" opacity=".6"/>
+</svg>

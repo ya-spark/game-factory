@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img">
+<defs><radialGradient id="a4_bg" cx="50%" cy="36%" r="78%"><stop offset="0" stop-color="#5C8A12"/><stop offset="1" stop-color="#1A2E04"/></radialGradient>
+<radialGradient id="a4_gl" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#A3E635" stop-opacity=".55"/><stop offset="1" stop-color="#A3E635" stop-opacity="0"/></radialGradient>
+<linearGradient id="a4_h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ECFCCB"/><stop offset="1" stop-color="#65A30D"/></linearGradient></defs>
+<circle cx="64" cy="64" r="64" fill="url(#a4_bg)"/>
+<circle cx="64" cy="64" r="60" fill="none" stroke="#A3E635" stroke-opacity=".55" stroke-width="2"/>
+<circle cx="64" cy="64" r="46" fill="url(#a4_gl)"/>
+
+<polygon points="64,24 98,44 98,84 64,104 30,84 30,44" fill="url(#a4_h)"/>
+<polygon points="64,24 98,44 64,50 30,44" fill="#fff" opacity=".45"/>
+<rect x="36" y="54" width="56" height="20" rx="10" fill="#0B1020"/>
+<circle cx="50" cy="64" r="4" fill="#A3E635"/><circle cx="64" cy="64" r="4" fill="#A3E635"/><circle cx="78" cy="64" r="4" fill="#A3E635"/>
+<path d="M50 84 H78 M54 91 H74" stroke="#3F6212" stroke-width="4" stroke-linecap="round"/>
+<rect x="60" y="14" width="8" height="12" rx="3" fill="#FDE047"/>
+</svg>

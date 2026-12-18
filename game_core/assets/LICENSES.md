@@ -33,3 +33,9 @@ Narrator voice clips and ambience tracks used by Wingy, Block Puzzle and Blockfa
 | assets/audio/ambience/waves.mp3 | Synthesised noise by `game-factory/scripts/make_ambience.py` (no samples; fixed seed); mono 64 kbps MP3, 24 s, seamless loop | original (studio) | shop sound pack "Waves"; not yet reviewed by ear by the owner |
 | assets/audio/ambience/forest_wind.mp3 | Synthesised noise by `game-factory/scripts/make_ambience.py` (no samples; fixed seed); mono 64 kbps MP3, 24 s, seamless loop | original (studio) | shop sound pack "Forest wind"; not yet reviewed by ear by the owner |
 | assets/audio/ambience/fireplace.mp3 | Synthesised noise by `game-factory/scripts/make_ambience.py` (no samples; fixed seed); mono 64 kbps MP3, 24 s, seamless loop | original (studio) | shop sound pack "Fireplace"; not yet reviewed by ear by the owner |
+
+## Player avatars (assets/avatars/)
+
+| File | Source | License | Notes |
+|------|--------|---------|-------|
+| assets/avatars/avatar_01.svg to avatar_12.svg, avatars.json | Self-made vector art: hand-written SVG code for the studio (robots, planet, rocket, gems, gadgets, emblems; no people or animals, no text). No AI image generation, no stock, no traced or third-party source. | original (studio) | 128x128 viewBox, circular; contact sheet in assets/avatars/preview/ (not an app asset) |
