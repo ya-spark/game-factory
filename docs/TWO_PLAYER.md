@@ -2,6 +2,9 @@
 
 Games: Tug of war, Memory match, Door runner, Blockfall (chosen by fit, owner 2026-11-21). The rules of each mode are in the game's own `docs/SPEC.md` ("Two players"); this page holds what they share. Status: all four modes built (2026-11-21 and 22), not yet on a device. Decisions marked **(default)** are my recommendation and stand until the owner changes them.
 
+## Door runner: race superseded (owner, 19 Dec 2026)
+Door runner's simultaneous race is replaced by a one-after-another mode (same questions, one player at a time, "Who's playing?", Guest, the lower of the two difficulties, "Pass the device"); it is specified only in `games/door_runner/docs/SPEC.md` ("Two players: one after another"). The owner finishes Door runner before the other games are discussed, so Tug of war, Memory match and Blockfall stay as written here. For Door runner the Shared rules below apply except: rule 1 (offered on phones and touch, only with an activity selected, never in Auto select; no 600 dp minimum), rule 2 (names come from the device's players or "Guest"; the shape and colour markers stay), rule 3 (one keyboard, the one-player keys; no second key set), rule 4 (the difficulty is the lower of the two players' current difficulties, a guest counting as the other player's), rule 5 (CONFLICT: a named player is tracked in their own progress, a guest is not tracked and nothing about a guest is saved; stars and coins for a round, and whether answers count toward 8 of 10, are open; suggestion yes for own progress), rule 8 (Play again swaps who goes first). Order of building line 3 is historical.
+
 ## Shared rules
 1. **Choosing.** Each game's start screen has two buttons, "1 player" and "2 players" (the first is the default and has focus). The simultaneous modes (Tug of war head to head, Door runner race, Blockfall versus) need a keyboard each side, so they are offered only on windows 600 dp and wider; Memory match (turns) is offered everywhere, touch included. **(default)**
 2. **Who is who.** Player 1 is amber, player 2 is green (`ColorScheme.primary` and `secondary` of the container, so the app's own theme decides the exact colours; never colour alone: each player also has a name tag "Player 1" / "Player 2" and a shape marker, a circle and a square). Names are not asked.
@@ -18,7 +21,7 @@ Games: Tug of war, Memory match, Door runner, Blockfall (chosen by fit, owner 20
 ## Order of building (one game at a time, each green before the next)
 1. Memory match (turns): BUILT 2026-11-21 (game-factory, local). Smallest, no new input model.
 2. Tug of war (head to head): BUILT 2026-11-21 (game-factory, local). Same question for both, first right answer pulls.
-3. Door runner (race): BUILT 2026-11-21 (game-factory, local). Two runners in one field.
+3. Door runner (race): BUILT 2026-11-21, SUPERSEDED 19 Dec 2026 by one-after-another (see above); to be rebuilt and the race code removed.
 4. Blockfall (versus): BUILT 2026-11-22 (game-factory, local). Two wells, garbage rows, the largest.
 
 ## Open questions (my default stands until answered)
