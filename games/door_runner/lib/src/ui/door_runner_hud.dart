@@ -5,7 +5,7 @@ import 'door_runner_style.dart';
 import 'door_runner_view.dart';
 
 /// The small top strip over the play area: exit and pause on the left (the same place as in
-/// Wingy), the score in a glowing pill with the streak chip beside it, hearts on the right.
+/// Wingy), the score in a glowing pill with the streak chip beside it, the "N of last 10" cue on the right (no hearts).
 /// No game title (rule of 2026-11-21).
 class DoorRunnerHud extends StatelessWidget {
   const DoorRunnerHud({
@@ -52,43 +52,61 @@ class DoorRunnerHud extends StatelessWidget {
               ),
             ),
           ),
-          if (view.hearts != null) _Hearts(view: view),
+          if (view.recent != null) _LastTen(recent: view.recent!),
         ],
       ),
     );
   }
 }
 
-class _Hearts extends StatelessWidget {
-  const _Hearts({required this.view});
-  final DoorRunnerView view;
+/// "N of last 10": ten dots (green = right, pink = wrong, outline = not asked yet) and the count under them. The run
+/// ends when 8 of the last 10 are right, so the cue shows how close the player is.
+class _LastTen extends StatelessWidget {
+  const _LastTen({required this.recent});
+  final List<bool> recent;
 
   @override
   Widget build(BuildContext context) {
+    final right = recent.where((r) => r).length;
     return Semantics(
-      label: '${view.hearts} of ${view.maxHearts} lives',
+      label: '$right of last 10 right. 8 of 10 finishes the run',
       excludeSemantics: true,
-      child: Row(
-        key: DoorRunnerIds.hearts,
+      child: Column(
+        key: DoorRunnerIds.progress,
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (var i = 0; i < view.maxHearts; i++)
-            Padding(
-              padding: const EdgeInsets.only(left: 2),
-              child: Icon(
-                i < view.hearts! ? Icons.favorite : Icons.favorite_border,
-                size: 26,
-                color: DrColors.pink,
-                shadows: i < view.hearts!
-                    ? [
-                        Shadow(
-                          color: DrColors.pink.withValues(alpha: 0.6),
-                          blurRadius: 10,
-                        ),
-                      ]
-                    : null,
-              ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < 10; i++)
+                Container(
+                  width: 9,
+                  height: 9,
+                  margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: i < recent.length
+                        ? (recent[i] ? DrColors.mint : DrColors.pink)
+                        : Colors.transparent,
+                    border: Border.all(
+                      color: i < recent.length
+                          ? Colors.transparent
+                          : Colors.white54,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Text(
+            '$right of last 10',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              shadows: drTextShadow,
             ),
+          ),
         ],
       ),
     );

@@ -14,14 +14,14 @@ Status: BUILT (owner, 2026-11-21); being completed (owner, 19 Dec 2026): orienta
 2. The child moves the runner (one lane per press or swipe) and the door in the runner's lane is the one that counts
    when it reaches the line, or sooner with a zap.
 3. A pick is right or wrong. Right: the door turns green, score and streak update, next question after 0.9 s.
-   Wrong: see the levels below. After the last question of the round (10 items, as the other games) the results screen.
+   Wrong: see the levels below. The run goes on until 8 of the LAST 10 answers are right (see "The run, no hearts and the struggle ladder" below), then the results screen; with no container that can supply more questions (the apps, tests) the round ends after its own questions (10 items).
 
 | | Younger level (Foundation to Year 2) | Older level (Years 3 to 6) |
 |---|---|---|
 | Doors | 2 | 3 (4 in Champion) |
 | Approach time | none: doors come down and wait just above the runner line | 12 s (Champion 8 s), faster with a streak: x(1 + 0.05 per right answer in a row, capped at x1.3) |
-| Wrong door | door greys out (`Icons.block`), runner stays, doors keep waiting, try another; no penalty | door shows wrong, the right door is shown, streak resets, one heart is lost, next question |
-| Hearts | none shown | 3; at 0 the round ends on the results screen (kind wording, no scolding) |
+| Wrong door | door greys out (`Icons.block`), runner stays, doors keep waiting, try another; no penalty | door shows wrong, the right door is shown, streak resets, it counts as a wrong answer, next question |
+| Hearts | none (removed, owner 19 Dec 2026) | none (removed, owner 19 Dec 2026); the "N of last 10" cue shows instead, at both levels |
 | Doors reach the runner | cannot happen (they wait) | the door in the runner's lane is picked, same as a zap (no separate timeout) |
 | Read aloud | automatic on each question | on request (speaker button in the question dialog) |
 | Streak | not shown | shown (flame chip) |
@@ -65,8 +65,8 @@ Status: BUILT (owner, 2026-11-21); being completed (owner, 19 Dec 2026): orienta
 ```
 Expanded window (1024 px and wider)            Compact / medium window
 +------------------------------+-----------+   +--------------------------------+
-| x  ||   hearts  score  streak |           |   | AD STRIP (50 px, placeholder)  |
-| [?] question ........ (chip) |  AD RAIL  |   | x  ||   hearts  score  streak   |
+| x  ||   score  streak  N of last 10 |      |   | AD STRIP (50 px, placeholder)  |
+| [?] question ........ (chip) |  AD RAIL  |   | x  ||  score streak  N of last 10   |
 |  +------------------------+  |  300 px   |   | [?] question ........ (chip)   |
 |  |  lanes, doors fall     |  | placehold |   |  +--------------------------+  |
 |  |        runner          |  |  (no ad   |   |  | lanes, doors fall        |  |
@@ -76,7 +76,7 @@ Expanded window (1024 px and wider)            Compact / medium window
                                                +--------------------------------+
 ```
 - Play column is at most 760 px wide and centred; the rail is fixed at 300 px at the right.
-- The top strip: exit (left), pause button next to it (same place as Wingy), then hearts, score and streak on the right.
+- The top strip: exit (left), pause button next to it (same place as Wingy), then the score and streak, and the "N of last 10" cue (ten dots and "N of last 10") on the right.
 - The ad slot is a placeholder only: no ad request, no `AdService` call, nothing overlaps play, it never takes input.
   Banners on a play screen still need the owner's Families and child-directed decision before anything real goes in.
 - Responsive: expanded (>= 1024 px) uses the rail; below that the slot is the slim strip at the top. The app keeps its
@@ -90,7 +90,7 @@ Expanded window (1024 px and wider)            Compact / medium window
 - Doors come out of the horizon and grow as they approach: stone arch, glowing panel (lilac idle, grey with a block icon wrong,
   green with a check right), label plaque and a key number; knob and highlight. Glow shadow on every door except a wrong one.
 - The runner is a round glowing critter (no person): halo, eyes, cheeks, smile, feet that bob; a fading trail behind it.
-- Controls: round glowing exit and pause buttons, the score in a glowing pill with a streak chip, glowing hearts, a glass
+- Controls: round glowing exit and pause buttons, the score in a glowing pill with a streak chip, the ten-dot "N of last 10" cue, a glass
   question chip, chunky gradient buttons in the dialog, glass slow zone, key caps for the hints, a letter-spaced PAUSED and TAP TO
   RUN, and a big glowing 3-2-1.
 - Effects: floating "+N" on a right answer, a sparkle burst on the door, a screen shake on a wrong one (not in reduced motion).
@@ -99,16 +99,16 @@ Expanded window (1024 px and wider)            Compact / medium window
   `test/ui/minigames/previews/` (not committed).
 
 ### Test IDs (`DoorRunnerIds`, `lib/src/door_runner_ids.dart`; the key strings are the contract)
-`door_runner.screen` (the screen), `.frame` (the play frame), `.exit`, `.pause`, `.resume`, `.quit`, `.hearts`, `.score`, `.streak`, `.question` (chip),
+`door_runner.screen` (the screen), `.frame` (the play frame), `.exit`, `.pause`, `.resume`, `.quit`, `.progress` (the N of last 10 cue), `.score`, `.streak`, `.question` (chip),
 `.question.dialog`, `.question.speak`, `.question.back`, `.answer.<i>` (dialog buttons), `.door.<i>`, `.runner`,
 `.lane.<i>`, `.slow` (touch zone), `.keys` (hint line), `.ad_slot`, plus the shared intro and results IDs (`mgIntro`,
 `mgStart`, `mgResults`, `mgStars`, `mgDone`).
 
 ### Rules (pure Dart, `lib/src/rules/`)
-- `DoorRunnerState`: lane, approach (0 to 1), speed factor, hearts, phase (approaching, waiting, answered, paused),
+- `DoorRunnerState`: lane, approach (0 to 1), speed factor, wrong answers of the run, phase (approaching, waiting, answered, paused),
   all driven by `tick(dt)` and commands (`moveLeft`, `moveRight`, `zap`, `slow(bool)`, `pause`, `resume`); no Flutter,
   no timers, seeded `Random`. The screen only maps keys, touches and a ticker to these commands.
-- Per level numbers come from `DoorRunnerSettings.forLevel` (extended with approach seconds, hearts, ramp cap).
+- Per level numbers come from `DoorRunnerSettings.forLevel` (extended with approach seconds, ramp cap; no hearts).
 
 ### Acceptance criteria and tests (one named test each)
 1. Left and right move one lane and stop at the edges (rules test, key test).
@@ -117,8 +117,9 @@ Expanded window (1024 px and wider)            Compact / medium window
 4. Space and the pause button pause and resume; the doors do not move while paused (widget test).
 5. The question dialog opens from the chip, Enter and Q, pauses, shows the question and the answers; choosing acts as a
    zap; Back closes without a pick (widget test).
-6. Younger: no hearts, doors wait, wrong door greys out and can be retried. Older: 3 hearts, miss on timeout, round ends
-   at 0 hearts (rules and widget tests).
+6. Younger: doors wait, wrong door greys out and can be retried. Older: miss on timeout, a wrong door only counts as wrong
+   and the run goes on; no hearts at either level (rules and widget tests: three wrong answers do not end the run; the run
+   ends at 8 of the last 10, past 10 questions).
 7. Layout: the rail shows at 1024 px and wider, the top strip below; the ad slot is never tappable and calls no ad
    service (widget test).
 8. Reduce motion: doors sit at the line (widget test).
@@ -136,7 +137,7 @@ Expanded window (1024 px and wider)            Compact / medium window
 ## Orientation: upright phones only (owner, 19 Dec 2026; plan in `docs/queue/dart-plan-limits.md` section 4)
 - Door runner is not played on a short wide screen. When the window is landscape (width greater than height) AND under 500 high, the game pauses and shows the message "Turn your phone upright" with the line "Door runner needs the phone standing up. Turn it and the game goes on." No other wording (no "or make the window taller"). Pure function `mustTurnUpright(Size s) => s.width > s.height && s.height < 500` (the 500 lives in one place).
 - Laptops, desktop windows and tablets are never blocked: 1280x720 and 1024x768 play as normal. 844x390 (phone landscape) is blocked because the lane field is only about 35 px tall there (measured, `docs/queue/game-limits-door-balloon.md`).
-- Applies in every phase (intro, play, results). Score, hearts and streak are kept (the state object is not rebuilt); a round that was running pauses when the phone turns and resumes with the 3-2-1 count-in when it is upright again; a round the player paused by hand stays paused. An exit button is always on the message (never stuck). The question dialog, if open, stays; the message shows when it closes.
+- Applies in every phase (intro, play, results). Score and streak are kept (the state object is not rebuilt); a round that was running pauses when the phone turns and resumes with the 3-2-1 count-in when it is upright again; a round the player paused by hand stays paused. An exit button is always on the message (never stuck). The question dialog, if open, stays; the message shows when it closes.
 - Test IDs: `door_runner.turn_upright` (the message), plus the existing `door_runner.exit`. Screen reader reads the same text.
 - Tests: the pure function at the edges (844x390 true, 390x844 false, 1280x720 false, 1024x768 false, 900x499 true, 900x500 false, 390x390 false); start screen and mid-round turn and turn back; manual pause stays; exit works.
 
@@ -149,7 +150,7 @@ Expanded window (1024 px and wider)            Compact / medium window
 ## Progression (owner, 19 Dec 2026; full design in `docs/queue/progression-design.md`)
 - Three difficulties per activity: easy, medium, hard (never "level" or "rung" in new wording). Every question carries one difficulty tag. Questions inside the current difficulty come in random order, no repeat within 10, reshuffle when all have been seen.
 - A difficulty is complete at at least 8 correct in any 10 consecutive answers (sliding window, over that difficulty's answers only), after at least 10 answered. Medium opens when easy is complete, hard when medium is. True/false is an ordinary question: same 8 of 10.
-- One round is 10 questions as today; the window runs across rounds (saved per activity and difficulty), so a round is a slice of the run, not a pass or fail by itself. Hearts and the older-level pace stay a feel setting of the round, never the progress rule. The game score never moves a difficulty; only answers do.
+- One round is 10 questions as today; the window runs across rounds (saved per activity and difficulty), so a round is a slice of the run, not a pass or fail by itself. The older-level pace stays a feel setting of the round, never the progress rule. There are no hearts any more (owner, 19 Dec 2026): a round is no longer cut short by wrong answers. The game score never moves a difficulty; only answers do.
 - Auto select (first entry of the activity list): the game takes the first activity not done at easy, then moves on through all activities of the year at easy, then circles through medium, then hard. A selected activity: every question comes from it, easy then medium then hard, then it offers "Keep going" to the next activity. The player can switch between the two at any time; progress is shared.
 - Needs teaching: an activity attempted (at least 10 answered in a difficulty) but not cleared, or left without clearing, is marked "needs teaching" in the saved progress; the lesson is offered (never forced) and also after 3 misses in a row; the mark clears only when that difficulty is passed. No lesson yet means the mark is kept and "Learn this" is hidden.
 - Next up: "It starts by itself after a short 'Next up' screen with a few seconds to stop." In Auto select, when an activity's difficulty is completed the game shows a short "Next up" screen (the next activity's name and difficulty, achievements earned) and starts the next one by itself after a few seconds, with a visible countdown and a Stop button (and Esc and the keyboard) to pause or leave. Confirm with owner: 5 seconds; the countdown is also announced to screen readers; reduce-motion safe; no extra tap needed; the countdown pauses if the window loses focus. In a chosen-activity mode there is no auto-advance: the player stays in that activity (a "Keep going" button is offered, never automatic).
@@ -169,8 +170,8 @@ Expanded window (1024 px and wider)            Compact / medium window
 - **Player switch (web shell, new, needs Flutter).** The web keeps several players on one device, each with their own progress, kept in the browser only (no accounts, nothing sent). Game code never sees the storage: it asks the container through `GameHost` for the list of players, and reports each answer with the player it belongs to (a guest is reported as no player). Its place and look are decided: see "Avatars and the switch chip" above.
 - **Tracking.** A named player's answers are tracked in their own progress; a guest is not tracked and nothing about a guest is saved (no name, answers, score or best). ANSWERED (owner, 19 Dec 2026): in a two-player round a named player's answers count toward their own pass rule (at least 8 correct in any 10 consecutive) and their own progress; a guest's answers count for nothing and nothing about a guest is saved. Both play the same questions at the lower of the two difficulties, so a named player on a higher difficulty is credited for the lower difficulty's questions only (proposal, confirm with owner: their answers count only toward the difficulty actually played; they do not complete a higher difficulty).
 - **Same questions, same doors.** Both players get the same 10 questions with the same doors in the same positions (one seed per round), so a win is about play, not luck. The difficulty is the LOWER of the two players' current difficulties for that activity (easy below medium below hard); a guest counts as the other player's difficulty; two guests play easy. Questions come only from that difficulty of the selected activity.
-- **Turns.** Player A plays their round (the one-player rules at that difficulty: hearts and pace by the difficulty's feel as in the table above), then a "Pass the device" screen (names and markers, one big "I'm ready" button, Enter or Space) hides the field until the next player is ready, then player B plays the same questions. Pause, exit and the orientation message work as in one player; leaving a two-player round midway (owner, 19 Dec 2026, "Answers already given count, no winner"): the answers already given count for named players (their own pass rule, stars and progress as in a normal round) and for nothing for a guest; there is no winner and no results comparison.
-- **Score and winner.** ANSWERED (owner, 19 Dec 2026): in a two-player round the winner is the player with more doors passed (right answers); hearts, streak bonus and time do not decide it; equal doors passed is "A draw!". The on-screen game score and streak still show during a run but do not decide the winner; the results screen shows each player's doors passed. Open for later (default draw): should a tie be broken by fewer hearts lost? Kind words for both ("Well played, both!"), never "loser".
+- **Turns.** Player A plays their round (the one-player rules at that difficulty: pace by the difficulty's feel as in the table above), then a "Pass the device" screen (names and markers, one big "I'm ready" button, Enter or Space) hides the field until the next player is ready, then player B plays the same questions. Pause, exit and the orientation message work as in one player; leaving a two-player round midway (owner, 19 Dec 2026, "Answers already given count, no winner"): the answers already given count for named players (their own pass rule, stars and progress as in a normal round) and for nothing for a guest; there is no winner and no results comparison.
+- **Score and winner.** ANSWERED (owner, 19 Dec 2026): in a two-player round the winner is the player with more doors passed (right answers); streak bonus and time do not decide it; equal doors passed is broken by FEWER WRONG ANSWERS (owner, 19 Dec 2026, no hearts any more: `DoorRaceState.wrongOf`, `decideWhenOut`), and still equal is "A draw!". The on-screen game score and streak still show during a run but do not decide the winner; the results screen shows each player's doors passed. Kind words for both ("Well played, both!"), never "loser".
 - **Markers.** Both players' avatars and tags (a colour ring or shape badge too, to confirm) are shown on the field's top strip while they play and on the Pass screen and results: player 1 a circle in amber, player 2 a square in green (shape and colour, never colour alone; the container's `ColorScheme.primary` and `secondary`).
 - **Results.** Both players' doors passed, the winner or "A draw!", "Play again" (swaps who goes first; the same pair, a new seed and the same lower difficulty re-read) and "Done". Stars: in a two-player round each named player earns stars exactly as in a normal round, by their own answers; a guest earns nothing and nothing about a guest is saved; the winner gets no extra reward.
 - **Ads.** None during play; the results screen may carry the frame's ad as in one player.
@@ -209,3 +210,14 @@ Expanded window (1024 px and wider)            Compact / medium window
 - After a difficulty is passed the results show ONE shared next-topic card (`NextTopicCard`, game_core `kit/results`): "Easy passed in <activity>!", "Next: <activity>, <difficulty>" (in <Game> when it is another game), a 5 second countdown, "Go now (Enter)" and "Stop (S)". It replaces the old "Next topic" line and the Auto select "Next up" bar. When nothing is left in Door runner it says "You have done all the excitement in this game" and proposes the next topic in another game, or Learn. Keys and the card are hidden on phones as the other tips are.
 - The first screen of a hand-picked activity (before the first answer) shows the activity's three marks (easy, medium, hard; a completed difficulty is green) and an "Also plays this topic" row of the other games that support it; a tap switches game on the same activity.
 - The game gives the shared results screen `correct` and `total` as before; the decision to propose comes from the container (`RoundFlow.proposal`), which sees every answer.
+
+## The run, no hearts and the struggle ladder (owner, 19 Dec 2026; shared rule in game_core `engine/content/struggle.dart`)
+Owner: "Remove the three hearts concept. Let the game keep going. Only when 8/10 last questions success, else keep rolling the same topic same level." and "Offer lesser difficulty.. And even still does not complete easiest then switch to different outcome topic. Mark the struggling topic as struggling. Show these as some toast messages."
+- **No hearts.** `DoorRunSettings` has no hearts; `DoorRunnerState` counts `wrongAnswers`. A wrong door (older) or a not clean right (younger, after a grey-out) is a wrong answer; nothing ends the run. The old "Good run!" headline is gone.
+- **The run ends only on the pass.** The screen keeps its own `DifficultyRecord` (the shared pass rule of game_core, not a copy of the rule): it ends the run when 8 of the last 10 answers of the run are right (never before 10 answers), or when the container's shared progress passes the difficulty first (`RoundFlow.proposal` set). The results then say "Well done!" with "8 of the last 10 right" and the shared next-topic card (5 s countdown) shows. Pause and Exit stay available all the time.
+- **Endless questions.** A container that wants the run to go on sets `QuizSession.refill`; the screen tops up (`QuizSession.extend`) when fewer than 3 questions are left. The refill never repeats one of the last 10 questions (`kNoRepeatWindow`) and the pool holds at least 20 per difficulty, so a repeat only happens when the pool is smaller. Without a refill (the apps, tests) the round ends after its own questions as before.
+- **Cue.** The top strip shows ten dots (green right, pink wrong, outline not asked yet) and "N of last 10" (`door_runner.progress`); the count is also the screen reader label.
+- **Struggle ladder** (toasts, pure rule `StruggleLadder`, container wiring in the web shell; `kStruggleAfter` = 20 answers at one difficulty in a run, "close" = 6 or more right in the last 10 gives 10 more answers before judging): after 20 answers with fewer than 6 of the last 10 right, the container (1) offers or moves to the next LOWER difficulty (hard to medium to easy) with the toast "Let's try a bit easier"; (2) if even easy is not passed after the same effort, marks that activity and difficulty STRUGGLING in the shared progress store and, in Auto select, moves to a different activity of this game (activity order) with the toast "Let's come back to this later and try a new topic"; the struggling step is passed over until nothing else is left in the circle, then it is retried. A pass clears the mark. The game does not decide: it only keeps asking the session for questions, so the container can change the difficulty or activity under the run without restarting it (`QuizSession.replaceQueue`).
+- **Hard-set difficulty or a hand-picked topic.** A student-fixed difficulty is never changed by the game: the toast OFFERS the lower difficulty with a button ("Go to easy"); ignored, it hides by itself and is offered again after 20 more answers. A hand-picked topic is never swapped for another without Auto select: at easy the activity is marked struggling and the toast says it was saved to come back to, and the run goes on.
+- **Race tie-break.** Level points in the two-player mode are broken by fewer wrong answers (`DoorRaceState.wrongOf`).
+- Tests: `test/door_runner_state_test.dart` (no hearts, wrong answers), `door_runner_screen_test.dart` (three wrong answers do not end the run; ends at 8 of the last 10 after 11 questions), `door_runner_ui_test.dart` (cue), `door_runner_race_test.dart` (tie-break); game_core `test/engine/struggle_test.dart`, `test/kit/game_toast_test.dart`.

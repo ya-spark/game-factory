@@ -11,7 +11,7 @@ abstract final class DoorRunnerIds {
   static const pause = Key('door_runner.pause');
   static const resume = Key('door_runner.resume');
   static const quit = Key('door_runner.quit');
-  static const hearts = Key('door_runner.hearts');
+  static const progress = Key('door_runner.progress');
   static const score = Key('door_runner.score');
   static const streak = Key('door_runner.streak');
   static const question = Key('door_runner.question');

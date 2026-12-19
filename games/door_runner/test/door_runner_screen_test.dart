@@ -122,7 +122,7 @@ void main() {
     await t.pump();
     expect(find.byKey(DoorRunnerIds.door(1)), findsOneWidget);
     expect(find.byKey(DoorRunnerIds.door(2)), findsNothing);
-    expect(find.byKey(DoorRunnerIds.hearts), findsNothing);
+    expect(find.byIcon(Icons.favorite), findsNothing);
     expect(find.byKey(DoorRunnerIds.streak), findsNothing);
     expect(find.text('Question number 1'), findsWidgets);
     await t.pumpWidget(const SizedBox());
@@ -175,7 +175,7 @@ void main() {
   );
 
   testWidgets(
-    'older: 3 hearts and 3 doors; a wrong zap costs a heart and shows the answer',
+    'older: 3 doors and no hearts; a wrong zap counts as wrong and shows the answer',
     (t) async {
       await _size(t);
       final log = <AnswerResult>[];
@@ -184,7 +184,8 @@ void main() {
         _screen(_session(), const MiniGameLevel.older(), log: log),
       );
       expect(find.byKey(DoorRunnerIds.door(2)), findsOneWidget);
-      expect(find.byKey(DoorRunnerIds.hearts), findsOneWidget);
+      expect(find.byIcon(Icons.favorite), findsNothing);
+      expect(find.text('0 of last 10'), findsOneWidget);
       final wrong = _doorWith(t, 'Beta', 3) == 0 ? 1 : 0;
       await t.tap(find.byKey(DoorRunnerIds.door(wrong)));
       await _run(t, 0.6); // the runner rushes to the door first
@@ -192,7 +193,6 @@ void main() {
       expect(log.single.correct, isFalse);
       expect(find.text('Not quite. The answer was Beta.'), findsOneWidget);
       expect(find.text('Explained 1'), findsOneWidget);
-      expect(find.byIcon(Icons.favorite), findsNWidgets(2));
       await t.tap(find.byKey(DoorRunnerIds.next));
       await t.pump();
       expect(find.text('Question number 2'), findsWidgets);
@@ -215,30 +215,103 @@ void main() {
     },
   );
 
-  testWidgets('older: three wrong zaps end the round kindly', (t) async {
-    await _size(t);
-    int? score;
-    await _start(
-      t,
-      _screen(
-        _session(),
-        const MiniGameLevel.older(),
-        onScore: (v) => score = v,
+  /// An endless session: the refill hands out questions from a pool of 25 (the shell does this from the real pool).
+  QuizSession endlessSession() {
+    final packs = [
+      LoadedPack(
+        ContentPack({
+          'id': 'q',
+          'version': 1,
+          'lang': 'en-AU',
+          'subject': 'maths',
+          'year': 3,
+          'topic': 't',
+          'title': 'q',
+          'items': [for (var i = 1; i <= 25; i++) _item(i)],
+        }),
       ),
+    ];
+    final all = ReleaseEngine.ordered(packs, 'maths', 3);
+    var at = 10;
+    return QuizSession(
+      items: all.take(10).toList(),
+      progress: const ChildProgress(),
+      packs: packs,
+      rewardsConfig: const RewardsConfig(),
+      today: 100,
+      refill: (count, avoid) {
+        final out = <PoolItem>[];
+        while (out.length < count) {
+          final p = all[at++ % all.length];
+          if (!avoid.contains(p.id)) out.add(p);
+        }
+        return out;
+      },
     );
-    for (var q = 0; q < 3; q++) {
-      final wrong = _doorWith(t, 'Beta', 3) == 0 ? 1 : 0;
-      await t.tap(find.byKey(DoorRunnerIds.door(wrong)));
-      await _run(t, 0.6); // the runner rushes to the door first
-      await t.pump();
+  }
+
+  Future<void> zapAnswer(WidgetTester t, {required bool right}) async {
+    final good = _doorWith(t, 'Beta', 3);
+    final door = right ? good : (good == 0 ? 1 : 0);
+    await t.tap(find.byKey(DoorRunnerIds.door(door)));
+    await _run(t, 0.6); // the runner rushes to the door first
+    await t.pump();
+    if (!right && find.byKey(DoorRunnerIds.next).evaluate().isNotEmpty) {
       await t.tap(find.byKey(DoorRunnerIds.next));
       await t.pump();
+    } else {
+      await _run(t, 1.1); // the next question follows a right answer by itself
     }
-    expect(find.byKey(DoorRunnerIds.results), findsOneWidget);
-    expect(find.text('Good run!'), findsOneWidget);
-    expect(score, 0);
+  }
+
+  testWidgets('older: three wrong answers do not end the run (no hearts)', (
+    t,
+  ) async {
+    await _size(t);
+    await _start(t, _screen(endlessSession(), const MiniGameLevel.older()));
+    for (var q = 0; q < 3; q++) {
+      await zapAnswer(t, right: false);
+    }
+    expect(find.byKey(DoorRunnerIds.results), findsNothing);
+    expect(find.byKey(DoorRunnerIds.door(0)), findsOneWidget);
+    expect(find.text('0 of last 10'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });
+
+  testWidgets(
+    'older: the run ends only at 8 of the last 10 right, after more than 10 questions',
+    (t) async {
+      await _size(t);
+      int? score;
+      await _start(
+        t,
+        _screen(
+          endlessSession(),
+          const MiniGameLevel.older(),
+          onScore: (v) => score = v,
+        ),
+      );
+      // 3 wrong, then right answers: the run goes past one round of 10 questions and ends on the 8th right of the last 10
+      for (var q = 0; q < 3; q++) {
+        await zapAnswer(t, right: false);
+      }
+      var asked = 3;
+      while (find.byKey(DoorRunnerIds.results).evaluate().isEmpty &&
+          asked < 40) {
+        await zapAnswer(t, right: true);
+        asked++;
+      }
+      expect(find.byKey(DoorRunnerIds.results), findsOneWidget);
+      expect(find.text('Well done!'), findsOneWidget);
+      expect(
+        asked,
+        11,
+        reason: 'W W W then 8 right: the last ten (2 wrong, 8 right) pass on question 11, past a 10-question round',
+      );
+      expect(score, isNotNull);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets(
     'keys: Up zaps the lane door, digits zap a door, Left and Right steer',

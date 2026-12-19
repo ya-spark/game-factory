@@ -22,9 +22,9 @@ DoorRunnerState _younger() => DoorRunnerState(
 void main() {
   test('settings by level', () {
     final y = DoorRunSettings.forLevel(const MiniGameLevel.younger());
-    expect((y.doors, y.hearts, y.retry), (2, null, true));
+    expect((y.doors, y.retry), (2, true));
     final o = DoorRunSettings.forLevel(const MiniGameLevel.older());
-    expect((o.doors, o.hearts, o.approachSeconds), (3, 3, 12.0));
+    expect((o.doors, o.approachSeconds, o.retry), (3, 12.0, false));
     final h = DoorRunSettings.forLevel(const MiniGameLevel.older(harder: true));
     expect((h.doors, h.approachSeconds), (4, 8.0));
   });
@@ -59,19 +59,22 @@ void main() {
     expect(s.run.streak, 1);
   });
 
-  test('2. older wrong zap: heart lost, streak reset, the answer is known', () {
-    final s = _older();
-    s.zap(1);
-    s.startQuestion(_doors(3));
-    expect(s.run.streak, 1);
-    final p = s.zap(2)!;
-    expect(p.outcome, DoorOutcome.wrong);
-    expect(p.correctIndex, 1);
-    expect(s.hearts, 2);
-    expect(s.run.streak, 0);
-    expect(s.run.score, 10, reason: 'score is never taken away');
-    expect(s.missedIndex, 2);
-  });
+  test(
+    '2. older wrong zap: counted wrong, streak reset, the answer is known',
+    () {
+      final s = _older();
+      s.zap(1);
+      s.startQuestion(_doors(3));
+      expect(s.run.streak, 1);
+      final p = s.zap(2)!;
+      expect(p.outcome, DoorOutcome.wrong);
+      expect(p.correctIndex, 1);
+      expect(s.wrongAnswers, 1);
+      expect(s.run.streak, 0);
+      expect(s.run.score, 10, reason: 'score is never taken away');
+      expect(s.missedIndex, 2);
+    },
+  );
 
   test('3. Down held slows to 40 percent and releasing restores it', () {
     final s = _older();
@@ -126,40 +129,36 @@ void main() {
     expect(s.zap(1)!.outcome, DoorOutcome.right);
   });
 
-  test(
-    '6. younger: no hearts, doors wait, a wrong door greys out and can retry',
-    () {
-      final s = _younger();
-      expect(s.hearts, isNull);
-      for (var i = 0; i < 400; i++) {
-        expect(s.tick(0.1), isNull);
-      }
-      expect(s.approach, 1);
-      final w = s.zap(0)!;
-      expect(w.outcome, DoorOutcome.retry);
-      expect(s.disabled, {0});
-      expect(s.phase, DoorPhase.approaching);
-      expect(s.zap(0), isNull, reason: 'a greyed-out door cannot be picked');
-      final r = s.zap(1)!;
-      expect(r.outcome, DoorOutcome.right);
-      expect(
-        r.clean,
-        isFalse,
-        reason: 'a wrong try came first: no first-pass credit',
-      );
-      expect(s.over, isFalse);
-    },
-  );
-
-  test('6. older: the round is over at 0 hearts', () {
-    final s = _older();
-    for (var i = 0; i < 3; i++) {
-      s.startQuestion(_doors(3));
-      expect(s.over, isFalse);
-      s.zap(0);
+  test('6. younger: doors wait, a wrong door greys out and can retry', () {
+    final s = _younger();
+    for (var i = 0; i < 400; i++) {
+      expect(s.tick(0.1), isNull);
     }
-    expect(s.hearts, 0);
-    expect(s.over, isTrue);
+    expect(s.approach, 1);
+    final w = s.zap(0)!;
+    expect(w.outcome, DoorOutcome.retry);
+    expect(s.disabled, {0});
+    expect(s.phase, DoorPhase.approaching);
+    expect(s.zap(0), isNull, reason: 'a greyed-out door cannot be picked');
+    final r = s.zap(1)!;
+    expect(r.outcome, DoorOutcome.right);
+    expect(
+      r.clean,
+      isFalse,
+      reason: 'a wrong try came first: no first-pass credit',
+    );
+    expect(s.wrongAnswers, 1, reason: 'not clean counts as wrong');
+  });
+
+  test('6. older: wrong doors never end the run (no hearts)', () {
+    final s = _older();
+    for (var i = 0; i < 6; i++) {
+      s.startQuestion(_doors(3));
+      expect(s.zap(0)!.outcome, DoorOutcome.wrong);
+    }
+    expect(s.wrongAnswers, 6);
+    s.startQuestion(_doors(3));
+    expect(s.phase, DoorPhase.approaching, reason: 'the run goes on');
   });
 
   test('a clean right pick is flagged', () {

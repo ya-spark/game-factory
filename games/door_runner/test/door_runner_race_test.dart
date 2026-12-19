@@ -194,6 +194,21 @@ void main() {
     expect(r.decideWhenOut(), 2);
   });
 
+  test('level points: fewer wrong answers wins, level again is a draw', () {
+    final r = race();
+    r.zap(1, 0); // player 1 picks a wrong door
+    r.startQuestion(_doors3);
+    r.zap(1, 1); // player 1 scores
+    r.startQuestion(_doors3);
+    r.zap(2, 1); // player 2 scores, no wrong answer
+    expect(r.pointsOf(1), r.pointsOf(2));
+    expect((r.wrongOf(1), r.wrongOf(2)), (1, 0));
+    expect(r.decideWhenOut(), 2);
+    r.startQuestion(_doors3);
+    r.zap(2, 0); // player 2 picks a wrong door: level again
+    expect(r.decideWhenOut(), 0);
+  });
+
   test('a new question lifts the lock-outs and the grey doors', () {
     final r = race();
     r.zap(1, 0);

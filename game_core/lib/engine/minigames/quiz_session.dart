@@ -135,6 +135,13 @@ class QuizSession {
   /// True when the container can supply more questions.
   bool get endless => refill != null;
 
+  /// Drops the questions not asked yet and asks the refill for new ones: the container moved the run to another
+  /// difficulty or activity (the struggle ladder). Returns how many questions are queued now.
+  int replaceQueue({int count = kNoRepeatWindow}) {
+    if (_index < items.length) items.removeRange(_index, items.length);
+    return extend(count: count);
+  }
+
   /// Adds up to [count] more questions when the round is endless. Returns how many were added (0: none to add, or
   /// the round is not endless).
   int extend({int count = kNoRepeatWindow}) {

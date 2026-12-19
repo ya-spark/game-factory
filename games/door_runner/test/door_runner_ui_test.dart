@@ -29,7 +29,7 @@ class _DemoState extends State<_Demo> {
     doors: const [DoorView('36'), DoorView('42'), DoorView('48')],
     lane: 1,
     approach: 0.45,
-    hearts: widget.older ? 2 : null,
+    recent: const [true, true, false, true],
     score: 120,
     streak: widget.older ? 3 : null,
   );
@@ -121,13 +121,18 @@ void main() {
     expect(t.getRect(find.byKey(FrameIds.stage)).width, 390);
   });
 
-  testWidgets('younger level shows no hearts and no streak', (t) async {
-    await _size(t, 390, 780);
-    await t.pumpWidget(_app(const _Demo(older: false)));
-    expect(find.byKey(DoorRunnerIds.hearts), findsNothing);
-    expect(find.byKey(DoorRunnerIds.streak), findsNothing);
-    expect(find.byKey(DoorRunnerIds.score), findsOneWidget);
-  });
+  testWidgets(
+    'no hearts anywhere; the "N of last 10" cue shows; younger has no streak',
+    (t) async {
+      await _size(t, 390, 780);
+      await t.pumpWidget(_app(const _Demo(older: false)));
+      expect(find.byIcon(Icons.favorite), findsNothing);
+      expect(find.byKey(DoorRunnerIds.progress), findsOneWidget);
+      expect(find.text('3 of last 10'), findsOneWidget);
+      expect(find.byKey(DoorRunnerIds.streak), findsNothing);
+      expect(find.byKey(DoorRunnerIds.score), findsOneWidget);
+    },
+  );
 
   testWidgets('no ad is shown or kept free while a run is played', (t) async {
     await _size(t, 1280, 800);

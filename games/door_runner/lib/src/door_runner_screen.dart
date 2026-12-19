@@ -108,6 +108,13 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
   bool _autoRead = false;
   int? _autoReadIndex;
 
+  /// The last answers of this run (the shared pass rule, [DifficultyRecord]): the run ends when 8 of the last 10 are
+  /// right. No hearts: a wrong answer only counts as wrong and the run goes on (owner, 19 Dec 2026).
+  DifficultyRecord _window = const DifficultyRecord();
+
+  /// The run reached the pass (here, or in the container's shared progress): the next step is the results.
+  bool _passed = false;
+
   QuizSession get _s => widget.session;
   bool get _older => widget.level.older;
 
@@ -144,6 +151,8 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
   // ---- flow ------------------------------------------------------------------
 
   void _start() {
+    _window = const DifficultyRecord();
+    _passed = false;
     _st = DoorRunnerState(
       settings: _cfg,
       level: widget.level,
@@ -213,6 +222,7 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
         _reader?.stop();
         final r = _s.answer(correct: p.clean, timedOut: false);
         widget.onAnswered?.call(r, _s);
+        _noteAnswer(p.clean);
         _result = r;
         if (!_reduce) {
           _fx.floatText('+${p.gained}', p.index, DrColors.gold);
@@ -223,6 +233,7 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
         _reader?.stop();
         final r = _s.answer(correct: false, timedOut: false);
         widget.onAnswered?.call(r, _s);
+        _noteAnswer(false);
         _result = r;
         if (!_reduce) {
           _fx.shakeScreen();
@@ -233,12 +244,21 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
     if (mounted) setState(() {});
   }
 
+  /// One answer into the run window; tops up the questions of an endless run and sees whether the pass was reached
+  /// (here or in the container's progress, which shows as a next-topic proposal).
+  void _noteAnswer(bool correct) {
+    _window = _window.answer(correct);
+    if (_s.endless && _s.total - _s.index < 3) _s.extend();
+    final flow = RoundFlowScope.maybeOf(context);
+    if (_window.complete || (flow?.proposal != null)) _passed = true;
+  }
+
   bool get _nextShowing => _result != null && !_result!.correct;
 
   void _next() {
     _result = null;
     _advanceIn = null;
-    if (_s.finished || (_st?.over ?? false)) return _toResults();
+    if (_passed || _s.finished) return _toResults();
     _beginQuestion();
     if (mounted) setState(() {});
   }
@@ -374,8 +394,7 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
       ],
       lane: st.lane,
       approach: _reduce ? 1 : st.approach,
-      hearts: st.hearts,
-      maxHearts: _cfg.hearts ?? 3,
+      recent: _window.recent,
       score: st.run.score,
       streak: _older ? st.run.streak : null,
       paused: st.paused,
@@ -590,7 +609,7 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
   Widget _results(BuildContext context) {
     final r = _s.report;
     final score = _st?.run.score ?? 0;
-    final ended = _st?.over ?? false;
+    final ended = _passed;
     const body = TextStyle(color: Colors.white, fontSize: 18);
     // The web: stars, score, streak, Next game and Play again (B-20 point 5).
     if (RoundFlowScope.maybeOf(context) != null) {
@@ -601,8 +620,10 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
         correct: r.correct,
         total: r.answered,
         score: score,
-        headline: ended ? 'Good run!' : 'Round finished',
-        detail: '${r.correct} of ${r.answered} right',
+        headline: ended ? 'Well done!' : 'Round finished',
+        detail: ended
+            ? '${_window.rightInWindow} of the last ${_window.recent.length} right'
+            : '${r.correct} of ${r.answered} right',
         roundStreak: _best,
         onDone: widget.onExit,
       );
@@ -616,7 +637,7 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
           label:
               'Round finished. ${r.correct} of ${r.answered} right. Score $score.',
           child: Text(
-            ended ? 'Good run!' : 'Round finished',
+            ended ? 'Well done!' : 'Round finished',
             style: _title,
             textAlign: TextAlign.center,
           ),
@@ -746,7 +767,7 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
   Widget _feedback(DoorRunnerState st) {
     final r = _result!;
     final right = st.doors[st.correctIndex].label;
-    final last = _s.finished || st.over;
+    final last = _passed || _s.finished;
     return Semantics(
       liveRegion: true,
       container: true,

@@ -193,6 +193,21 @@ void main() {
       expect(s.extend(), 0);
     });
 
+    test('replaceQueue drops the unasked questions and asks again', () {
+      var fresh = 100;
+      final s = _session(
+        10,
+        refill: (count, avoid) => [
+          for (var i = 0; i < count; i++) _pi(fresh++),
+        ],
+      );
+      s.answer(correct: true);
+      s.answer(correct: true);
+      expect(s.replaceQueue(count: 4), 4);
+      expect(s.items.length, 6);
+      expect(s.current!.id, 'q.100');
+    });
+
     test('extend adds questions and never repeats one of the last ten', () {
       var next = 100;
       final s = _session(

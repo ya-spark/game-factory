@@ -1,4 +1,5 @@
-/// Door runner rules for one round: lanes, doors coming down, steering, zap, slow, pause, hearts.
+/// Door runner rules for one round: lanes, doors coming down, steering, zap, slow, pause. There are no hearts: a wrong
+/// door counts as wrong and the run goes on (the run ends on the shared pass rule, 8 of the last 10).
 /// Pure Dart (no Flutter, no timers): the screen feeds it time with [DoorRunnerState.tick] and
 /// maps keys and touches to the commands. Door choice and scoring are in `door_runner_rules.dart`
 /// ([layoutDoors], [DoorRunnerRun]); the engine (`game_core`) supplies the level and the session.
@@ -14,7 +15,6 @@ import 'door_runner_rules.dart';
 class DoorRunSettings {
   const DoorRunSettings({
     required this.doors,
-    required this.hearts,
     required this.approachSeconds,
     required this.retry,
     required this.rampPerStreak,
@@ -23,9 +23,6 @@ class DoorRunSettings {
 
   /// Doors, and lanes, per question.
   final int doors;
-
-  /// Hearts at the start; null at the younger level (no failing).
-  final int? hearts;
 
   /// Seconds the doors take to come from the horizon to the runner at normal speed.
   final double approachSeconds;
@@ -44,7 +41,6 @@ class DoorRunSettings {
     if (!l.older) {
       return const DoorRunSettings(
         doors: 2,
-        hearts: null,
         approachSeconds: 6,
         retry: true,
         rampPerStreak: 0,
@@ -53,7 +49,6 @@ class DoorRunSettings {
     }
     return DoorRunSettings(
       doors: l.harder ? 4 : 3,
-      hearts: 3,
       approachSeconds: l.harder ? 8 : 12,
       retry: false,
       rampPerStreak: 0.05,
@@ -100,8 +95,7 @@ class DoorRunnerState {
     required this.settings,
     required this.level,
     this.doorsWait = false,
-  }) : hearts = settings.hearts,
-       run = DoorRunnerRun(level);
+  }) : run = DoorRunnerRun(level);
 
   final DoorRunSettings settings;
   final MiniGameLevel level;
@@ -120,8 +114,11 @@ class DoorRunnerState {
   bool slow = false;
   bool paused = false;
   DoorPhase phase = DoorPhase.idle;
-  int? hearts;
   int wrongTries = 0;
+
+  /// Questions of this run answered wrong (older level: a wrong door; younger: not clean). The race tie-break and
+  /// the results use it.
+  int wrongAnswers = 0;
 
   /// Wrong doors already tried (younger level).
   final Set<int> disabled = {};
@@ -141,7 +138,6 @@ class DoorRunnerState {
   double _rushFor = rushSeconds;
 
   bool get waits => doorsWait || settings.retry;
-  bool get over => hearts != null && hearts! <= 0;
   int get correctIndex => doors.indexWhere((d) => d.correct);
   bool get _live => phase == DoorPhase.approaching && !paused;
 
@@ -242,6 +238,7 @@ class DoorRunnerState {
     if (doors[i].correct) {
       final before = run.score;
       final clean = wrongTries == 0;
+      if (!clean) wrongAnswers++;
       run.right();
       phase = DoorPhase.answered;
       return DoorPick(
@@ -264,7 +261,7 @@ class DoorRunnerState {
       );
     }
     run.miss();
-    if (hearts != null) hearts = hearts! - 1;
+    wrongAnswers++;
     missedIndex = i;
     phase = DoorPhase.answered;
     return DoorPick(

@@ -50,6 +50,7 @@ class DoorRaceState {
   List<Door> doors = const [];
   final Map<int, int> _lane = {1: 0, 2: 0};
   final Map<int, int> _points = {1: 0, 2: 0};
+  final Map<int, int> _wrongs = {1: 0, 2: 0};
   final Set<int> _locked = {};
   final Set<int> _scored = {};
   final Set<int> _wrongDoors = {};
@@ -65,6 +66,9 @@ class DoorRaceState {
 
   int laneOf(int player) => _lane[player]!;
   int pointsOf(int player) => _points[player]!;
+
+  /// Wrong doors this player picked in the race (the tie-break: fewer wrong answers wins when points are level).
+  int wrongOf(int player) => _wrongs[player]!;
   bool isLocked(int player) => _locked.contains(player);
 
   /// The players who scored on the question that just ended (both on a photo finish).
@@ -84,10 +88,13 @@ class DoorRaceState {
 
   bool get isOver => winner != null;
 
-  /// When the questions run out: more points wins, level is a draw (0).
+  /// When the questions run out: more points wins; level points are broken by fewer wrong answers (owner, 19 Dec
+  /// 2026, no hearts any more); still level is a draw (0).
   int decideWhenOut() {
     final a = _points[1]!, b = _points[2]!;
-    return a == b ? 0 : (a > b ? 1 : 2);
+    if (a != b) return a > b ? 1 : 2;
+    final wa = _wrongs[1]!, wb = _wrongs[2]!;
+    return wa == wb ? 0 : (wa < wb ? 1 : 2);
   }
 
   /// Starts a question with [newDoors] (one right door). Player 2 starts in the first lane and
@@ -134,12 +141,14 @@ class DoorRaceState {
       final i = _lane[p]!;
       if (_wrongDoors.contains(i)) {
         _locked.add(p);
+        _wrongs[p] = _wrongs[p]! + 1;
         picks.add(RacePick(p, i, RaceOutcome.wrong));
       } else if (doors[i].correct) {
         right.add(p);
         picks.add(RacePick(p, i, RaceOutcome.right));
       } else {
         _locked.add(p);
+        _wrongs[p] = _wrongs[p]! + 1;
         _wrongDoors.add(i);
         picks.add(RacePick(p, i, RaceOutcome.wrong));
       }
@@ -163,6 +172,7 @@ class DoorRaceState {
       return RacePick(player, i, RaceOutcome.right);
     }
     _locked.add(player);
+    _wrongs[player] = _wrongs[player]! + 1;
     _wrongDoors.add(i);
     if (_locked.length == 2) phase = DoorPhase.answered;
     return RacePick(player, i, RaceOutcome.wrong);

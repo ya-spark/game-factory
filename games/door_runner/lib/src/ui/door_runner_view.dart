@@ -16,8 +16,7 @@ class DoorRunnerView {
     required this.doors,
     required this.lane,
     this.approach = 0,
-    this.hearts,
-    this.maxHearts = 3,
+    this.recent,
     this.score = 0,
     this.streak,
     this.paused = false,
@@ -39,9 +38,8 @@ class DoorRunnerView {
   /// How far the doors have come, 0 (top) to 1 (at the runner line).
   final double approach;
 
-  /// Hearts left; null at the younger level (no hearts shown).
-  final int? hearts;
-  final int maxHearts;
+  /// The last answers of the run, oldest first, at most 10 (true = right): the "N of last 10" cue. Null: no cue (race).
+  final List<bool>? recent;
   final int score;
 
   /// Streak shown in the top strip; null at the younger level.
@@ -78,8 +76,7 @@ class DoorRunnerView {
     doors: doors ?? this.doors,
     lane: lane ?? this.lane,
     approach: approach ?? this.approach,
-    hearts: hearts,
-    maxHearts: maxHearts,
+    recent: recent,
     score: score,
     streak: streak,
     paused: paused ?? this.paused,
