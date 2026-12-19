@@ -45,9 +45,16 @@ class SessionReport {
   final int coins;
 }
 
+/// More questions for an endless run: [count] items, none whose id is in [avoid] (the last questions asked).
+/// Returns fewer (or none) when the pool has no more.
+typedef SessionRefill = List<PoolItem> Function(int count, Set<String> avoid);
+
+/// How many of the last questions a refill never repeats (the window of the pass rule).
+const int kNoRepeatWindow = 10;
+
 class QuizSession {
   QuizSession({
-    required this.items,
+    required List<PoolItem> items,
     required this.progress,
     required Iterable<LoadedPack> packs,
     required this.rewardsConfig,
@@ -55,7 +62,9 @@ class QuizSession {
     this.streakDays = 0,
     this.gameId,
     this.rules = SkillRules.ranger,
-  }) : _topicSizes = _sizes(packs);
+    this.refill,
+  }) : items = List<PoolItem>.of(items),
+       _topicSizes = _sizes(packs);
 
   /// Starts a round, or returns null when fewer than [minPool] matching items are open.
   static QuizSession? start({
@@ -114,7 +123,36 @@ class QuizSession {
 
   /// The minigame being played, for its per-game stats.
   final String? gameId;
+
+  /// The questions of the round; grows when the run is endless (see [extend]).
   final List<PoolItem> items;
+
+  /// Set by a container that wants the run to go on until the student passes (owner, 19 Dec 2026): [extend] asks it
+  /// for more questions, never repeating one of the last [kNoRepeatWindow]. Null: the round is exactly [items].
+  /// Settable so the container can point it at a new difficulty or activity mid-run.
+  SessionRefill? refill;
+
+  /// True when the container can supply more questions.
+  bool get endless => refill != null;
+
+  /// Adds up to [count] more questions when the round is endless. Returns how many were added (0: none to add, or
+  /// the round is not endless).
+  int extend({int count = kNoRepeatWindow}) {
+    final r = refill;
+    if (r == null) return 0;
+    final from = _index - kNoRepeatWindow < 0 ? 0 : _index - kNoRepeatWindow;
+    final avoid = {
+      for (final p in items.sublist(from, _index.clamp(0, items.length))) p.id,
+    };
+    // Questions already queued but not asked yet are not repeated either.
+    for (var i = _index; i < items.length; i++) {
+      avoid.add(items[i].id);
+    }
+    final more = r(count, avoid);
+    items.addAll(more);
+    return more.length;
+  }
+
   final RewardsConfig rewardsConfig;
 
   /// Local day number, for the daily and weekly goals.

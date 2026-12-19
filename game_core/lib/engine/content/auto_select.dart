@@ -73,6 +73,7 @@ class DifficultyRecord {
     this.recent = const [],
     this.complete = false,
     this.answered = 0,
+    this.struggling = false,
   });
 
   /// Oldest first, at most [kPassWindow] entries; true = right.
@@ -81,6 +82,18 @@ class DifficultyRecord {
 
   /// Every answer given in this difficulty (a complete one stops counting).
   final int answered;
+
+  /// The student could not pass this difficulty after real effort (the struggle rule in `struggle.dart`), so the game
+  /// moved on and will come back to it later. Shown apart from the green completed marks; cleared by a pass.
+  final bool struggling;
+
+  /// The same record marked (or unmarked) as struggling. A complete record is never struggling.
+  DifficultyRecord withStruggling(bool value) => DifficultyRecord(
+    recent: recent,
+    complete: complete,
+    answered: answered,
+    struggling: value && !complete,
+  );
 
   int get rightInWindow => recent.where((r) => r).length;
 
@@ -101,6 +114,7 @@ class DifficultyRecord {
       recent: next,
       complete: passed,
       answered: answered + 1,
+      struggling: struggling && !passed,
     );
   }
 
@@ -108,6 +122,7 @@ class DifficultyRecord {
   Map<String, Object> toJson() => {
     'r': recent.map((r) => r ? '1' : '0').join(),
     if (complete) 'c': true,
+    if (struggling && !complete) 's': true,
     'n': answered,
   };
 
@@ -125,6 +140,7 @@ class DifficultyRecord {
       recent: recent,
       complete: done,
       answered: n is int && n >= 0 ? n : recent.length,
+      struggling: j['s'] == true && !done,
     );
   }
 }
@@ -156,14 +172,21 @@ class ActivityProgress {
   bool get started =>
       !complete && Difficulty.values.any((d) => of(d).answered > 0);
 
-  ActivityProgress answer(Difficulty d, bool correct) {
-    final r = of(d).answer(correct);
-    return ActivityProgress(
-      easy: d == Difficulty.easy ? r : easy,
-      medium: d == Difficulty.medium ? r : medium,
-      hard: d == Difficulty.hard ? r : hard,
-    );
-  }
+  ActivityProgress answer(Difficulty d, bool correct) =>
+      _with(d, of(d).answer(correct));
+
+  /// Marks (or unmarks) one difficulty as struggling.
+  ActivityProgress markStruggling(Difficulty d, bool value) =>
+      _with(d, of(d).withStruggling(value));
+
+  /// Any difficulty is marked struggling.
+  bool get struggling => Difficulty.values.any((d) => of(d).struggling);
+
+  ActivityProgress _with(Difficulty d, DifficultyRecord r) => ActivityProgress(
+    easy: d == Difficulty.easy ? r : easy,
+    medium: d == Difficulty.medium ? r : medium,
+    hard: d == Difficulty.hard ? r : hard,
+  );
 }
 
 /// The progress of one player, by activity key (any stable string, for example `maths/7/act_0001`).
@@ -176,6 +199,13 @@ class AutoProgress {
 
   AutoProgress answer(String key, Difficulty d, bool correct) =>
       AutoProgress({...byActivity, key: of(key).answer(d, correct)});
+
+  /// Marks [d] of activity [key] as struggling (the game moved on after real effort and will retry it later).
+  AutoProgress markStruggling(String key, Difficulty d) =>
+      AutoProgress({...byActivity, key: of(key).markStruggling(d, true)});
+
+  /// True when [d] of [key] is marked struggling.
+  bool isStruggling(String key, Difficulty d) => of(key).of(d).struggling;
 
   static const int version = 1;
 
@@ -280,16 +310,26 @@ abstract final class AutoSelect {
   ///
   /// [only] fixes the difficulty (the player hard-set it): only that difficulty is walked, in activity order, and a
   /// harder one is open without passing the one below (the player asked for it). Null: the circle above.
+  ///
+  /// A step marked struggling is passed over until nothing else is left, then it is offered again (the retry).
+  /// [exclude] leaves out whole activities (the one the student just gave up on).
   static AutoStep? next(
     List<ActivityOffer> activities,
     AutoProgress progress, {
     Difficulty? only,
+    Set<String> exclude = const {},
   }) {
-    for (final d in only == null ? Difficulty.values : [only]) {
-      for (final a in activities) {
-        final p = progress.of(a.key);
-        final open = only == null ? isOpen(a, p, d) : a.offers(d);
-        if (open && !p.of(d).complete) return AutoStep(a.key, d);
+    // Struggling steps wait: the circle first plays everything else, then comes back to them (owner, 19 Dec 2026).
+    for (final retry in const [false, true]) {
+      for (final d in only == null ? Difficulty.values : [only]) {
+        for (final a in activities) {
+          if (exclude.contains(a.key)) continue;
+          final p = progress.of(a.key);
+          final open = only == null ? isOpen(a, p, d) : a.offers(d);
+          if (!open || p.of(d).complete) continue;
+          if (!retry && p.of(d).struggling) continue;
+          return AutoStep(a.key, d);
+        }
       }
     }
     return null;

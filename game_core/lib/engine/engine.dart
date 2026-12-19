@@ -7,6 +7,7 @@ library;
 
 export 'content/auto_select.dart';
 export 'content/next_topic.dart';
+export 'content/struggle.dart';
 export 'content/catalogue.dart';
 export 'content/content_source.dart';
 export 'content/csv.dart';
