@@ -38,7 +38,13 @@ class GameScoreBoard extends ChangeNotifier {
   bool get isEmpty => _score == null && _best == null && _stars == null;
 
   /// Sets the numbers that are given; an argument left out keeps the value it had.
-  void report({int? score, int? best, int? stars, int? starsMax, String? progress}) {
+  void report({
+    int? score,
+    int? best,
+    int? stars,
+    int? starsMax,
+    String? progress,
+  }) {
     var changed = false;
     if (score != null && score != _score) {
       _score = score;
@@ -81,8 +87,8 @@ class GameScoreBoard extends ChangeNotifier {
 
   // The report may come from inside a setState: tell the listeners after the current frame work.
   void _notify() => scheduleMicrotask(() {
-        if (!_disposed) notifyListeners();
-      });
+    if (!_disposed) notifyListeners();
+  });
 
   @override
   void dispose() {
@@ -93,10 +99,22 @@ class GameScoreBoard extends ChangeNotifier {
 
 /// A game reports its numbers to the container's board (nothing happens when the container has none).
 extension GameScoreReport on BuildContext {
-  void reportGameScore({int? score, int? best, int? stars, int? starsMax, String? progress}) {
+  void reportGameScore({
+    int? score,
+    int? best,
+    int? stars,
+    int? starsMax,
+    String? progress,
+  }) {
     GameHostScope.of(this)
         .scoreBoard(this)
-        ?.report(score: score, best: best, stars: stars, starsMax: starsMax, progress: progress);
+        ?.report(
+          score: score,
+          best: best,
+          stars: stars,
+          starsMax: starsMax,
+          progress: progress,
+        );
   }
 }
 
@@ -119,37 +137,37 @@ class GameScoreChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: board,
-        builder: (context, _) {
-          final text = gameScoreText(board);
-          if (text == null) return const SizedBox.shrink();
-          final theme = Theme.of(context);
-          return Semantics(
-            container: true,
-            label: text.replaceAll('★', 'star ').replaceAll('☆', 'empty star '),
-            excludeSemantics: true,
-            child: Center(
-              child: Container(
-                key: ScoreChipIds.chip,
-                margin: const EdgeInsets.symmetric(vertical: 4),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                decoration: ShapeDecoration(
-                  color: theme.colorScheme.primaryContainer,
-                  shape: const StadiumBorder(),
-                ),
-                child: Text(
-                  text,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: theme.colorScheme.onPrimaryContainer,
-                  ),
-                ),
+    listenable: board,
+    builder: (context, _) {
+      final text = gameScoreText(board);
+      if (text == null) return const SizedBox.shrink();
+      final theme = Theme.of(context);
+      return Semantics(
+        container: true,
+        label: text.replaceAll('★', 'star ').replaceAll('☆', 'empty star '),
+        excludeSemantics: true,
+        child: Center(
+          child: Container(
+            key: ScoreChipIds.chip,
+            margin: const EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            decoration: ShapeDecoration(
+              color: theme.colorScheme.primaryContainer,
+              shape: const StadiumBorder(),
+            ),
+            child: Text(
+              text,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: theme.colorScheme.onPrimaryContainer,
               ),
             ),
-          );
-        },
+          ),
+        ),
       );
+    },
+  );
 }

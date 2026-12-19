@@ -18,6 +18,6 @@ export 'lesson/lesson_ids.dart';
 export 'lesson/lesson_screen.dart';
 export 'lesson/topic_page.dart';
 export 'results/result_ids.dart';
-export 'results/next_up.dart';
+export 'results/next_topic_card.dart';
 export 'results/round_flow.dart';
 export 'results/round_results.dart';

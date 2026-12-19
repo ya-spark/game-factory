@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'result_ids.dart';
 import '../keys/key_labels.dart';
-import 'next_up.dart';
+import 'next_topic_card.dart';
 import 'round_flow.dart';
 
 /// The shared results screen of the web (B-20 point 5): 1 to 3 stars, the score, a streak line, one big "Next game"
@@ -49,9 +49,8 @@ class RoundResults extends StatefulWidget {
   /// A line under the score ("7 of 10 right").
   final String? detail;
 
-  /// Right answers and answers given in the round. When both are given and the round passed (8 of 10, see
-  /// [roundPassed]), the results propose the next activity ([RoundFlow.nextUp]) instead of the next game. Games
-  /// with no right or wrong answer leave them null.
+  /// Right answers and answers given in the round (shown by the game itself). The next-topic proposal does not
+  /// depend on them: the container decides from the pass rule over all answers ([RoundFlow.proposal]).
   final int? correct;
   final int? total;
 
@@ -136,18 +135,15 @@ class _RoundResultsState extends State<RoundResults> {
   Widget _body(BuildContext context, RoundFlow flow) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final passed =
-        widget.correct != null &&
-        widget.total != null &&
-        roundPassed(correct: widget.correct!, total: widget.total!);
-    final up = passed ? flow.nextUp : null;
-    final next = up == null ? flow.nextGameTitle : up.activity.title;
+    // A difficulty passed in this round: ONE next-topic card with a countdown replaces the "Next game" button.
+    final up = flow.proposal;
+    final next = up == null ? flow.nextGameTitle : null;
     final again = widget.onAgain ?? (flow.canPlayAgain ? flow.playAgain : null);
     final stars = widget.stars.clamp(1, widget.starsMax);
     final streak = (widget.roundStreak ?? 0) >= 2
         ? 'Best streak: ${widget.roundStreak} right in a row'
         : _dayStreak;
-    final againIsPrimary = next == null && again != null;
+    final againIsPrimary = next == null && up == null && again != null;
     return LayoutBuilder(
       builder: (context, box) {
         final short = box.maxHeight < 380;
@@ -156,7 +152,7 @@ class _RoundResultsState extends State<RoundResults> {
         final nextButton = next == null
             ? null
             : FilledButton(
-                key: up == null ? RoundResultIds.next : RoundResultIds.nextUp,
+                key: RoundResultIds.next,
                 focusNode: _primary,
                 style: FilledButton.styleFrom(
                   minimumSize: Size(short ? 220 : 260, short ? 48 : 60),
@@ -164,18 +160,9 @@ class _RoundResultsState extends State<RoundResults> {
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                onPressed: () =>
-                    _guard(up == null ? flow.playNext : flow.playNextUp),
+                onPressed: () => _guard(flow.playNext),
                 child: Text(
-                  hintedLabel(
-                    context,
-                    up == null
-                        ? 'Next game: $next'
-                        : (up.sameGame
-                              ? 'Next topic: $next'
-                              : 'Next topic: $next, in ${up.game.title}'),
-                    'Enter',
-                  ),
+                  hintedLabel(context, 'Next game: $next', 'Enter'),
                   textAlign: TextAlign.center,
                 ),
               );
@@ -206,11 +193,20 @@ class _RoundResultsState extends State<RoundResults> {
           child: Text(hintedLabel(context, 'Done', 'Esc')),
         );
         final buttons = <Widget>[?nextButton, ?againButton, doneButton];
+        final card = up == null
+            ? null
+            : NextTopicCard(
+                proposal: up,
+                framed: false,
+                onGo: flow.proposalGo,
+                onStop: flow.proposalStop,
+                closeLabel: 'Stay here',
+              );
         return Focus(
           onKeyEvent: (node, event) {
             if (event is! KeyDownEvent) return KeyEventResult.ignored;
             if (event.logicalKey == LogicalKeyboardKey.keyR &&
-                next != null &&
+                (next != null || up != null) &&
                 again != null) {
               _guard(again);
               return KeyEventResult.handled;
@@ -313,6 +309,7 @@ class _RoundResultsState extends State<RoundResults> {
                           ),
                         ),
                         SizedBox(height: gap * 1.5),
+                        if (card != null) ...[card, SizedBox(height: gap)],
                         if (short)
                           Wrap(
                             alignment: WrapAlignment.center,

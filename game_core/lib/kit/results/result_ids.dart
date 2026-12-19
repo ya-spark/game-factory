@@ -7,7 +7,19 @@ abstract final class RoundResultIds {
   static const score = Key('results.score');
   static const streak = Key('results.streak');
   static const next = Key('results.next');
-  static const nextUp = Key('results.nextUp');
   static const again = Key('results.again');
   static const done = Key('results.done');
+}
+
+/// Stable test ids of the shared next-topic screen (hard rule 4).
+abstract final class NextTopicIds {
+  static const card = Key('nextTopic.card');
+  static const headline = Key('nextTopic.headline');
+  static const allDone = Key('nextTopic.allDone');
+  static const next = Key('nextTopic.next');
+  static const countdown = Key('nextTopic.countdown');
+  static const ring = Key('nextTopic.ring');
+  static const go = Key('nextTopic.go');
+  static const stop = Key('nextTopic.stop');
+  static const close = Key('nextTopic.close');
 }

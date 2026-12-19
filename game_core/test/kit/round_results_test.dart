@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:game_core/engine/engine.dart'
+    show AutoStep, Difficulty, NextTopicProposal;
 import 'package:game_core/kit/kit.dart';
 
 class _Flow extends RoundFlow {
@@ -12,26 +14,41 @@ class _Flow extends RoundFlow {
   bool get canPlayAgain => true;
   @override
   void playNext() => nexts++;
-  NextUp? up;
-  int ups = 0;
+  NextTopicProposal? up;
+  int ups = 0, stops = 0;
   @override
-  NextUp? get nextUp => up;
+  NextTopicProposal? get proposal => up;
   @override
-  void playNextUp() => ups++;
+  void proposalGo() => ups++;
+  @override
+  void proposalStop() => stops++;
   @override
   void playAgain() => agains++;
   @override
-  String? recordRound({required String gameId, required int stars, int? score}) {
+  String? recordRound({
+    required String gameId,
+    required int stars,
+    int? score,
+  }) {
     recorded.add('$gameId:$stars:$score');
     return 'Streak: 2 days in a row';
   }
 }
 
-Widget _host(_Flow f, {VoidCallback? onDone, int? correct, int? total}) => MaterialApp(
+Widget _host(_Flow f, {VoidCallback? onDone, int? correct, int? total}) =>
+    MaterialApp(
       home: Scaffold(
         body: RoundFlowScope(
           flow: f,
-          child: RoundResults(gameId: 'g', stars: 2, score: 40, detail: '6 of 10 right', correct: correct, total: total, onDone: onDone ?? () {}),
+          child: RoundResults(
+            gameId: 'g',
+            stars: 2,
+            score: 40,
+            detail: '6 of 10 right',
+            correct: correct,
+            total: total,
+            onDone: onDone ?? () {},
+          ),
         ),
       ),
     );
@@ -45,21 +62,24 @@ void main() {
     expect(atLeastOneStar(0), 1);
   });
 
-  testWidgets('shows stars, score, streak and the next step; keeps the result once', (t) async {
-    final f = _Flow();
-    await t.pumpWidget(_host(f));
-    await t.pump(const Duration(milliseconds: 600));
-    expect(find.byKey(RoundResultIds.stars), findsOneWidget);
-    expect(find.text('Score 40'), findsOneWidget);
-    expect(find.text('Streak: 2 days in a row'), findsOneWidget);
-    expect(find.text('Next game: Memory match (Enter)'), findsOneWidget);
-    expect(find.text('Play again (R)'), findsOneWidget);
-    expect(f.recorded, ['g:2:40']);
-    await t.tap(find.byKey(RoundResultIds.next));
-    await t.tap(find.byKey(RoundResultIds.again));
-    expect(f.nexts, 1);
-    expect(f.agains, 1);
-  });
+  testWidgets(
+    'shows stars, score, streak and the next step; keeps the result once',
+    (t) async {
+      final f = _Flow();
+      await t.pumpWidget(_host(f));
+      await t.pump(const Duration(milliseconds: 600));
+      expect(find.byKey(RoundResultIds.stars), findsOneWidget);
+      expect(find.text('Score 40'), findsOneWidget);
+      expect(find.text('Streak: 2 days in a row'), findsOneWidget);
+      expect(find.text('Next game: Memory match (Enter)'), findsOneWidget);
+      expect(find.text('Play again (R)'), findsOneWidget);
+      expect(f.recorded, ['g:2:40']);
+      await t.tap(find.byKey(RoundResultIds.next));
+      await t.tap(find.byKey(RoundResultIds.again));
+      expect(f.nexts, 1);
+      expect(f.agains, 1);
+    },
+  );
 
   testWidgets('presses before half a second are ignored', (t) async {
     final f = _Flow();
@@ -77,49 +97,85 @@ void main() {
     expect(find.text('Play again (Enter)'), findsOneWidget);
   });
 
-  const same = NextUp(
-    activity: NextUpActivity('k', 'Rounding'),
-    game: NextUpGame('door_runner', 'Door runner'),
-    sameGame: true,
+  const same = NextTopicProposal(
+    step: AutoStep('k', Difficulty.easy),
+    activityTitle: 'Rounding',
+    gameId: 'door_runner',
+    gameTitle: 'Door runner',
+    passed: Difficulty.easy,
+    passedTitle: 'Place value',
   );
-  const other = NextUp(
-    activity: NextUpActivity('k', 'Rounding'),
-    game: NextUpGame('balloon_pop', 'Balloon pop'),
+  const other = NextTopicProposal(
+    step: AutoStep('k', Difficulty.medium),
+    activityTitle: 'Rounding',
+    gameId: 'balloon_pop',
+    gameTitle: 'Balloon pop',
     sameGame: false,
+    gameDone: true,
   );
 
-  testWidgets('passed (8 of 10): proposes the next topic in the same game', (t) async {
+  testWidgets(
+    'a passed difficulty: ONE next-topic card with a countdown replaces Next game',
+    (t) async {
+      final f = _Flow()..up = same;
+      await t.pumpWidget(_host(f));
+      await t.pump(const Duration(milliseconds: 600));
+      expect(find.byKey(NextTopicIds.card), findsOneWidget);
+      expect(find.text('Next: Rounding, easy'), findsOneWidget);
+      expect(find.text('Easy passed in Place value!'), findsOneWidget);
+      expect(find.text('Starting in 5'), findsOneWidget);
+      expect(find.byKey(RoundResultIds.next), findsNothing);
+      expect(find.textContaining('Next game'), findsNothing);
+      await t.tap(find.byKey(NextTopicIds.go));
+      expect((f.ups, f.nexts), (1, 0));
+      await t.pump(const Duration(seconds: 6));
+    },
+  );
+
+  testWidgets('the countdown goes on by itself after 5 seconds, once', (
+    t,
+  ) async {
     final f = _Flow()..up = same;
-    await t.pumpWidget(_host(f, correct: 8, total: 10));
-    await t.pump(const Duration(milliseconds: 600));
-    expect(find.text('Next topic: Rounding (Enter)'), findsOneWidget);
-    expect(find.byKey(RoundResultIds.next), findsNothing);
-    await t.tap(find.byKey(RoundResultIds.nextUp));
-    expect((f.ups, f.nexts), (1, 0));
+    await t.pumpWidget(_host(f));
+    await t.pump(const Duration(seconds: 3));
+    expect(f.ups, 0);
+    await t.pump(const Duration(seconds: 3));
+    expect(f.ups, 1);
+    await t.pump(const Duration(seconds: 6));
+    expect(f.ups, 1);
   });
 
-  testWidgets('passed with no activity in this game: the topic comes with the other game named', (t) async {
+  testWidgets('Stop stops the clock and keeps the player here', (t) async {
+    final f = _Flow()..up = same;
+    await t.pumpWidget(_host(f));
+    await t.pump(const Duration(seconds: 2));
+    await t.tap(find.byKey(NextTopicIds.stop));
+    await t.pump(const Duration(seconds: 10));
+    expect(f.stops, 1);
+    expect(f.ups, 0);
+    expect(find.text('Stopped'), findsOneWidget);
+    expect(find.byKey(NextTopicIds.go), findsOneWidget);
+  });
+
+  testWidgets('game finished: says so and names the other game', (t) async {
     final f = _Flow()..up = other;
-    await t.pumpWidget(_host(f, correct: 9, total: 10));
-    await t.pump(const Duration(milliseconds: 600));
-    expect(find.text('Next topic: Rounding, in Balloon pop (Enter)'), findsOneWidget);
-  });
-
-  testWidgets('not passed (7 of 10) or no score: the old Next game button stays', (t) async {
-    final f = _Flow()..up = same;
-    await t.pumpWidget(_host(f, correct: 7, total: 10));
-    await t.pump(const Duration(milliseconds: 600));
-    expect(find.text('Next game: Memory match (Enter)'), findsOneWidget);
-    expect(find.byKey(RoundResultIds.nextUp), findsNothing);
     await t.pumpWidget(_host(f));
     await t.pump(const Duration(milliseconds: 600));
-    expect(find.text('Next game: Memory match (Enter)'), findsOneWidget);
+    expect(
+      find.text('You have done all the excitement in this game'),
+      findsOneWidget,
+    );
+    expect(find.text('Next: Rounding, medium in Balloon pop'), findsOneWidget);
+    await t.pump(const Duration(seconds: 6));
   });
 
-  testWidgets('passed but the container has no proposal: Next game', (t) async {
+  testWidgets('no proposal (nothing passed): the old Next game button stays', (
+    t,
+  ) async {
     final f = _Flow();
     await t.pumpWidget(_host(f, correct: 10, total: 10));
     await t.pump(const Duration(milliseconds: 600));
     expect(find.text('Next game: Memory match (Enter)'), findsOneWidget);
+    expect(find.byKey(NextTopicIds.card), findsNothing);
   });
 }

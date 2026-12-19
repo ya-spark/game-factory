@@ -32,6 +32,34 @@ enum Difficulty {
       value >= 1 && value <= 3 ? Difficulty.values[value - 1] : null;
 }
 
+/// What the player chose in the difficulty selector (owner, 19 Dec 2026): Auto select lets the game pick the difficulty
+/// (easy first, then medium, then hard); easy, medium or hard fixes it for every activity until it is changed.
+enum DifficultyMode {
+  auto,
+  easy,
+  medium,
+  hard;
+
+  /// The fixed difficulty, or null for [auto].
+  Difficulty? get fixed => switch (this) {
+    DifficultyMode.auto => null,
+    DifficultyMode.easy => Difficulty.easy,
+    DifficultyMode.medium => Difficulty.medium,
+    DifficultyMode.hard => Difficulty.hard,
+  };
+
+  /// The word the selector shows.
+  String get label => this == DifficultyMode.auto ? 'Auto select' : name;
+
+  /// The mode saved as [name]; anything else is [auto].
+  static DifficultyMode parse(String? raw) {
+    for (final m in values) {
+      if (m.name == raw) return m;
+    }
+    return DifficultyMode.auto;
+  }
+}
+
 /// Fewest questions a difficulty needs before a game offers it.
 const int kDifficultyMinQuestions = 20;
 
@@ -249,15 +277,50 @@ abstract final class AutoSelect {
   /// The next activity and difficulty, or null when nothing is left (every offered difficulty is complete, or
   /// nothing is offered). [activities] are in activity order. The circle: the first activity whose easy is not
   /// complete; when all easy are complete, the first whose medium is not; then hard.
-  static AutoStep? next(List<ActivityOffer> activities, AutoProgress progress) {
-    for (final d in Difficulty.values) {
+  ///
+  /// [only] fixes the difficulty (the player hard-set it): only that difficulty is walked, in activity order, and a
+  /// harder one is open without passing the one below (the player asked for it). Null: the circle above.
+  static AutoStep? next(
+    List<ActivityOffer> activities,
+    AutoProgress progress, {
+    Difficulty? only,
+  }) {
+    for (final d in only == null ? Difficulty.values : [only]) {
       for (final a in activities) {
         final p = progress.of(a.key);
-        if (isOpen(a, p, d) && !p.of(d).complete) return AutoStep(a.key, d);
+        final open = only == null ? isOpen(a, p, d) : a.offers(d);
+        if (open && !p.of(d).complete) return AutoStep(a.key, d);
       }
     }
     return null;
   }
+
+  /// The difficulty to play for a hand-picked activity: [fixed] when the player hard-set one (null when the offer
+  /// does not have it), else the lowest offered difficulty not yet complete (easy first); when all offered ones are
+  /// complete, the highest offered (practice). Null when [offer] offers nothing.
+  static Difficulty? currentDifficulty(
+    ActivityOffer offer,
+    ActivityProgress p, {
+    Difficulty? fixed,
+  }) {
+    if (fixed != null) return offer.offers(fixed) ? fixed : null;
+    Difficulty? last;
+    for (final d in Difficulty.values) {
+      if (!offer.offers(d)) continue;
+      last = d;
+      if (!p.of(d).complete) return d;
+    }
+    return last;
+  }
+
+  /// True when [only] (or any difficulty, when null) has nothing left to play in [activities].
+  static bool finished(
+    List<ActivityOffer> activities,
+    AutoProgress progress, {
+    Difficulty? only,
+  }) =>
+      !nothingOffered(activities) &&
+      next(activities, progress, only: only) == null;
 
   /// True when no activity is offered at all (Auto select has nothing to run in this year or game).
   static bool nothingOffered(List<ActivityOffer> activities) =>

@@ -5,7 +5,7 @@ library;
 
 import 'package:flutter/widgets.dart';
 
-import 'next_up.dart';
+import '../../engine/content/next_topic.dart';
 
 /// The container side of the results screen. The web shell implements it (it knows the games list, the child's year
 /// and where the browser keeps the stars); a game only asks.
@@ -20,13 +20,16 @@ abstract class RoundFlow extends ChangeNotifier {
   /// Opens the next game, for the child's year.
   void playNext();
 
-  /// What to propose after a PASSED round (8 of 10): the next activity in the same game, or only when this game has
-  /// none, an activity in another game (see [proposeNextUp]). Null when the container has no activities (the puzzle
-  /// games, the apps) or nothing is left: the results then offer [nextGameTitle] as before.
-  NextUp? get nextUp => null;
+  /// The next-topic proposal of a round in which a difficulty was just passed (owner, 19 Dec 2026): the next
+  /// topic of this game, or when the game is done, the next topic in another game or Learn. Null when nothing was
+  /// passed or the container has no topics (the puzzle games, the apps): the results then offer [nextGameTitle].
+  NextTopicProposal? get proposal => null;
 
-  /// Opens [nextUp] (the shell starts that activity, in this game or the other one).
-  void playNextUp() {}
+  /// The countdown of the proposal ran out, or "Go now": the container starts the proposed topic.
+  void proposalGo() {}
+
+  /// "Stop" on the proposal: the container keeps the player here (it does not go on by itself).
+  void proposalStop() {}
 
   /// Starts another round of this game.
   void playAgain();
