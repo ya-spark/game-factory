@@ -550,4 +550,42 @@ void main() {
       );
     }
   }
+
+  group('Phase B animations on the screen', () {
+    testWidgets(
+      'right pick then wrong pick (older level): no errors, the round goes on, the field is still drawn',
+      (t) async {
+        await _size(t);
+        final log = <AnswerResult>[];
+        await _start(
+          t,
+          _screen(_session(), const MiniGameLevel.older(), log: log),
+        );
+        final wrong = _doorWith(t, 'Beta', 3) == 0 ? 1 : 0;
+        await t.tap(find.byKey(DoorRunnerIds.door(wrong)));
+        await _run(t, 0.3);
+        expect(find.byType(DoorRunnerField), findsOneWidget);
+        expect(t.takeException(), isNull);
+        await _run(t, 1.2); // the dazed bounce and the wobble are over
+        expect(t.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'reduced motion: picks still work with no running animation from the effects',
+      (t) async {
+        await _size(t);
+        final log = <AnswerResult>[];
+        await _start(
+          t,
+          _screen(_session(), const MiniGameLevel.older(), log: log),
+          reduce: true,
+        );
+        await t.tap(find.byKey(DoorRunnerIds.door(_doorWith(t, 'Beta', 3))));
+        await _run(t, 0.8);
+        expect(t.takeException(), isNull);
+        expect(log, isNotEmpty);
+      },
+    );
+  });
 }

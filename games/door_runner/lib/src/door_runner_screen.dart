@@ -106,6 +106,9 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
   String _question = '';
   AnswerResult? _result;
 
+  /// The best score the container had before this round (0: none).
+  int _bestBefore = 0;
+
   /// The wrong answer came from the doors reaching the runner (time ran out), not from a pick.
   bool _timedOut = false;
   double? _advanceIn;
@@ -169,6 +172,8 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
   // ---- flow ------------------------------------------------------------------
 
   void _start() {
+    // The best score before this round, for "New best!" on the results (the container's score board).
+    _bestBefore = GameHostScope.of(context).scoreBoard(context)?.best ?? 0;
     _window = const DifficultyRecord();
     _passed = false;
     _st = DoorRunnerState(
@@ -189,6 +194,7 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
     if (doors == null) return _toResults();
     _question = p.item.json['prompt'] as String;
     _st!.startQuestion(doors);
+    _fx.newQuestion();
     _maybeAutoRead();
   }
 
@@ -244,8 +250,17 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
         _noteAnswer(p.clean, moved);
         _result = r;
         if (!_reduce) {
+          // The runner slams the door open: it swings open with sparkles and a coin pops out.
           _fx.floatText('+${p.gained}', p.index, DrColors.gold);
-          _fx.burst(p.index, DrColors.mint);
+          _fx.doorOpens(p.index, DrColors.mint);
+          final streak = _st?.run.streak ?? 0;
+          if (_older &&
+              p.clean &&
+              streakTier(streak) > streakTier(streak - 1)) {
+            // The streak multiplier went up: flames round the runner and a short shake.
+            _fx.streakUp(p.index);
+            _fx.floatText('Streak $streak!', p.index, DrColors.cyan, extra: 30);
+          }
         }
         _advanceIn = 0.9;
       case DoorOutcome.wrong:
@@ -256,10 +271,8 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
         widget.onAnswered?.call(r, _s);
         _noteAnswer(false, moved);
         _result = r;
-        if (!_reduce) {
-          _fx.shakeScreen();
-          _fx.burst(p.index, DrColors.pink);
-        }
+        // Dazed: the runner bounces off with stars circling its head and the door wobbles (no shake: that is for streaks).
+        if (!_reduce) _fx.dazed(p.index);
         _advanceIn = null;
     }
     if (mounted) setState(() {});
@@ -419,6 +432,7 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
       lane: st.lane,
       approach: _reduce ? 1 : st.approach,
       travel: _reduce ? 0 : st.travel,
+      dazed: st.phase == DoorPhase.answered && st.missedIndex != null,
       recent: _window.recent,
       score: st.run.score,
       streak: _older ? st.run.streak : null,
@@ -650,6 +664,10 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
             ? '${_window.rightInWindow} of the last ${_window.recent.length} right'
             : '${r.correct} of ${r.answered} right',
         roundStreak: _best,
+        // The game-like results: reveal, count-up, N of last 10, best so far, a line that pulls the player back.
+        arcade: true,
+        lastAnswers: _window.recent,
+        bestBefore: _bestBefore,
         onDone: widget.onExit,
       );
     }

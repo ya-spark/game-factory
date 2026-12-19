@@ -9,6 +9,11 @@ abstract final class RoundResultIds {
   static const next = Key('results.next');
   static const again = Key('results.again');
   static const done = Key('results.done');
+
+  /// Arcade results: the ten dots and "N of last 10", the best-so-far chip, and the one short line that pulls the player back.
+  static const lastTen = Key('results.last_ten');
+  static const best = Key('results.best');
+  static const line = Key('results.line');
 }
 
 /// Stable test ids of the shared next-topic screen (hard rule 4).
@@ -22,4 +27,5 @@ abstract final class NextTopicIds {
   static const go = Key('nextTopic.go');
   static const stop = Key('nextTopic.stop');
   static const close = Key('nextTopic.close');
+  static const burst = Key('nextTopic.burst');
 }

@@ -46,6 +46,15 @@ class DoorRunnerGeometry {
   /// Depth of the doors for an approach of 0 (far) to 1 (at the runner).
   static double depth(double approach) => 0.2 + 0.8 * approach.clamp(0.0, 1.0);
 
+  /// The rectangle of the door in [lane] when the doors have come [approach] of the way (the foot is the bottom edge).
+  Rect doorRect(int lane, double approach) {
+    final s = depth(approach);
+    final laneW = 2 * halfWidth(s) / lanes;
+    final w = min(laneW * 0.86, 160.0);
+    final h = w * 260 / 160;
+    return Rect.fromLTWH(laneCenter(lane, s) - w / 2, yAt(s) - h + 2, w, h);
+  }
+
   /// How much depth a door covers for one unit of approach: the floor lines use the same rate.
   static const double depthPerApproach = 0.8;
 
@@ -88,6 +97,10 @@ class _DoorRunnerFieldState extends State<DoorRunnerField>
   Duration _last = Duration.zero;
   double _time = 0;
 
+  /// Seconds of running at the nominal pace: it grows with the runner's speed and sprint (animation only), so the stride
+  /// never jumps when the pace changes, and it stands still when paused.
+  double _runPhase = 0;
+
   @override
   void initState() {
     super.initState();
@@ -110,10 +123,19 @@ class _DoorRunnerFieldState extends State<DoorRunnerField>
   void _tick(Duration d) {
     final dt = _last == Duration.zero ? 0.0 : (d - _last).inMicroseconds / 1e6;
     _last = d;
-    _time += dt;
-    widget.fx?.age(dt);
+    final v = widget.view;
+    // Paused: every animation stands still (twinkle, stride, effects).
+    if (!v.paused) {
+      _time += dt;
+      _runPhase += dt * v.speed * _sprint(v);
+      widget.fx?.age(dt);
+    }
     setState(() {});
   }
+
+  /// The runner's legs go a little faster as the streak grows: up to 1.7 times at a streak of 10. Animation only; the
+  /// doors, the score and the time to answer are the rules' and do not change.
+  static double _sprint(DoorRunnerView v) => 1 + 0.07 * min(10, v.streak ?? 0);
 
   @override
   void dispose() {
@@ -133,7 +155,7 @@ class _DoorRunnerFieldState extends State<DoorRunnerField>
         final shake = widget.fx == null || widget.fx!.shake <= 0
             ? Offset.zero
             : Offset(sin(_time * 90) * 5, cos(_time * 70) * 4) *
-                  (widget.fx!.shake / 0.25);
+                  (widget.fx!.shake / DoorRunnerFx.shakeTime);
         final rs = size.width < 500 ? 72.0 : 84.0;
         return Transform.translate(
           offset: shake,
@@ -229,8 +251,21 @@ class _DoorRunnerFieldState extends State<DoorRunnerField>
         ? 0.0
         : (g.runnerLine - g.yAt(DoorRunnerGeometry.depth(v.approach))) *
               v.rush.clamp(0.0, 1.0);
-    Widget lift(Widget c) =>
-        up == 0 ? c : Transform.translate(offset: Offset(0, -up), child: c);
+    final fx = widget.fx;
+    final animate = fx != null && !widget.reduceMotion;
+    // A wrong door bounces the runner back down and around (dazed); a still, dazed runner with reduced motion.
+    final dazed = v.dazed && r.player == null;
+    final bounce = dazed && animate ? fx.runnerBounce() * sz * 0.5 : 0.0;
+    // The door is further up the lane, so narrower: the rush also slides the runner sideways to the foot of its door.
+    final dx = widget.reduceMotion
+        ? 0.0
+        : (g.laneCenter(r.lane, DoorRunnerGeometry.depth(v.approach)) -
+                  g.laneCenter(r.lane, 1.0)) *
+              v.rush.clamp(0.0, 1.0);
+    final dy = bounce - up;
+    Widget lift(Widget c) => dy == 0 && dx == 0
+        ? c
+        : Transform.translate(offset: Offset(dx, dy), child: c);
     return [
       for (final (dy, a, t) in [
         (sz * 0.62, 0.28, sz * 0.5),
@@ -272,8 +307,10 @@ class _DoorRunnerFieldState extends State<DoorRunnerField>
                           ? DoorRunnerIds.runner1
                           : DoorRunnerIds.runner2),
                 painter: RunnerPainter(
-                  time: _time,
-                  speed: v.paused || r.locked ? 0 : v.speed,
+                  time: _runPhase,
+                  dazed: dazed,
+                  dazeTime: animate ? (fx.dazeAge ?? 0) : 0,
+                  speed: v.paused || r.locked ? 0 : 1,
                   tint: r.tint,
                   marker: r.player,
                   art: runnerArt,
@@ -292,25 +329,29 @@ class _DoorRunnerFieldState extends State<DoorRunnerField>
     int i,
     DoorRunnerView v,
   ) {
-    final s = DoorRunnerGeometry.depth(approach);
-    final laneW = 2 * g.halfWidth(s) / g.lanes;
-    final w = min(laneW * 0.86, 160.0);
-    final h = w * 260 / 160;
-    final x = g.laneCenter(i, s);
+    final rect = g.doorRect(i, approach);
     final door = v.doors[i];
+    final fx = widget.fx;
+    final animate = fx != null && !widget.reduceMotion;
+    // The right door has been slammed open (swinging in [DoorRunnerFx.openTime]); a wrong one wobbles.
+    final open = door.mark == DoorMark.right
+        ? (fx?.doorOpen(i, animate: animate) ?? 1.0)
+        : 0.0;
+    final wobble = animate && door.mark == DoorMark.wrong
+        ? fx.doorWobble(i)
+        : 0.0;
     final can =
         widget.interactive &&
         !v.answered &&
         !v.paused &&
         door.mark != DoorMark.wrong;
-    return Positioned(
-      left: x - w / 2,
-      top: g.yAt(s) - h + 2,
-      width: w,
-      height: h,
+    return Positioned.fromRect(
+      rect: rect,
       child: DoorWidget(
         key: DoorRunnerIds.door(i),
         door: door,
+        open: open,
+        wobble: wobble,
         index: i,
         enabled: can,
         onZap: () => widget.onZap(i),
@@ -328,8 +369,14 @@ class DoorWidget extends StatelessWidget {
     required this.index,
     required this.enabled,
     required this.onZap,
+    this.open = 0,
+    this.wobble = 0,
   });
   final DoorView door;
+
+  /// 0 shut to 1 swung open (the right door after the runner slammed it); [wobble] is a small tilt in radians.
+  final double open;
+  final double wobble;
   final int index;
   final bool enabled;
   final VoidCallback onZap;
@@ -362,106 +409,112 @@ class DoorWidget extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: enabled ? onZap : null,
-          child: FittedBox(
-            child: SizedBox(
-              width: 160,
-              height: 260,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(80),
-                  ),
-                  boxShadow: off
-                      ? null
-                      : drGlow(
-                          right ? DrColors.mint : DrColors.lilac,
-                          alpha: right ? 0.8 : 0.5,
-                          blur: right ? 36 : 28,
-                        ),
-                ),
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: CustomPaint(painter: DoorPainter(door.mark)),
+          child: _wobbled(
+            FittedBox(
+              child: SizedBox(
+                width: 160,
+                height: 260,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(80),
                     ),
-                    Positioned(
-                      left: 22,
-                      top: 100,
-                      width: 116,
-                      height: 46,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(
-                            alpha: off ? 0.18 : 0.3,
+                    boxShadow: off
+                        ? null
+                        : drGlow(
+                            right ? DrColors.mint : DrColors.lilac,
+                            alpha: right ? 0.6 + 0.3 * open : 0.5,
+                            blur: right ? 28 + 16 * open : 28,
                           ),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.35),
-                          ),
+                  ),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: DoorPainter(door.mark, open),
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              door.label,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 28,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white.withValues(
-                                  alpha: off ? 0.6 : 1,
+                      ),
+                      Positioned(
+                        left: 22,
+                        top: 100,
+                        width: 116,
+                        height: 46,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(
+                              alpha: (off ? 0.18 : 0.3) * (1 - 0.85 * open),
+                            ),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: Colors.white.withValues(
+                                alpha: 0.35 * (1 - open),
+                              ),
+                            ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                door.label,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white.withValues(
+                                    alpha: (off ? 0.6 : 1) * (1 - 0.7 * open),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    if (keyHintsVisible(context))
-                      Positioned(
-                        left: 16,
-                        top: 212,
-                        width: 28,
-                        height: 28,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.22),
-                          ),
-                          child: Center(
-                            child: Text(
-                              '${index + 1}',
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
+                      if (keyHintsVisible(context))
+                        Positioned(
+                          left: 16,
+                          top: 212,
+                          width: 28,
+                          height: 28,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: 0.22),
+                            ),
+                            child: Center(
+                              child: Text(
+                                '${index + 1}',
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    if (off)
-                      const Positioned(
-                        right: 14,
-                        top: 212,
-                        child: Icon(
-                          Icons.block,
-                          color: Colors.white70,
-                          size: 30,
+                      if (off)
+                        const Positioned(
+                          right: 14,
+                          top: 212,
+                          child: Icon(
+                            Icons.block,
+                            color: Colors.white70,
+                            size: 30,
+                          ),
                         ),
-                      ),
-                    if (right)
-                      const Positioned(
-                        right: 14,
-                        top: 212,
-                        child: Icon(
-                          Icons.check_circle,
-                          color: Colors.white,
-                          size: 30,
+                      if (right)
+                        const Positioned(
+                          right: 14,
+                          top: 212,
+                          child: Icon(
+                            Icons.check_circle,
+                            color: Colors.white,
+                            size: 30,
+                          ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -470,12 +523,24 @@ class DoorWidget extends StatelessWidget {
       ),
     );
   }
+
+  /// The door tilts a little about its foot (the wobble after a wrong pick).
+  Widget _wobbled(Widget child) => wobble == 0
+      ? child
+      : Transform.rotate(
+          angle: wobble,
+          alignment: Alignment.bottomCenter,
+          child: child,
+        );
 }
 
 /// The door art: stone arch, glowing panel, grooves, knob. 160 by 260.
 class DoorPainter extends CustomPainter {
-  DoorPainter(this.mark);
+  DoorPainter(this.mark, [this.open = 0]);
   final DoorMark mark;
+
+  /// 0 shut to 1 swung open: the leaf squeezes to the hinge and warm light shows behind it.
+  final double open;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -520,7 +585,29 @@ class DoorPainter extends CustomPainter {
         ..strokeWidth = 4
         ..color = const Color(0xFF231760),
     );
-    canvas.drawPath(arch(12), Paint()..shader = grad(panel));
+    if (open > 0) {
+      // Warm light behind the opened door, then the leaf swung to the hinge (a squeeze about x = 16).
+      canvas.drawPath(
+        arch(12),
+        Paint()
+          ..shader = const RadialGradient(
+            center: Alignment(0, 0.2),
+            radius: 0.9,
+            colors: [Color(0xFFFFF6C2), Color(0xFFFFC740), Color(0xFF7A4A10)],
+            stops: [0, 0.5, 1],
+          ).createShader(Offset.zero & size),
+      );
+      final sx = 1 - 0.84 * open;
+      canvas.save();
+      canvas.clipPath(arch(12));
+      canvas.translate(16, 160);
+      canvas.scale(sx, 1 - (1 - sx) * 0.1);
+      canvas.translate(-16, -160);
+      canvas.drawPath(arch(12), Paint()..shader = grad(panel));
+      canvas.restore();
+    } else {
+      canvas.drawPath(arch(12), Paint()..shader = grad(panel));
+    }
     canvas.drawPath(
       arch(12),
       Paint()
@@ -528,6 +615,7 @@ class DoorPainter extends CustomPainter {
         ..strokeWidth = 3
         ..color = Colors.white.withValues(alpha: 0.35),
     );
+    if (open > 0) return;
     final groove = Paint()
       ..color = Colors.black.withValues(alpha: 0.10)
       ..strokeWidth = 3;
@@ -557,7 +645,7 @@ class DoorPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(DoorPainter old) => old.mark != mark;
+  bool shouldRepaint(DoorPainter old) => old.mark != mark || old.open != open;
 }
 
 /// Stars, moon, hills, towers, the perspective floor, lanes, the moving cross lines and the
@@ -782,8 +870,46 @@ class RunnerPainter extends CustomPainter {
     this.tint = DrColors.cyan,
     this.marker,
     this.art,
+    this.dazed = false,
+    this.dazeTime = 0,
   });
   final double time;
+
+  /// Dazed after a wrong door: three stars circle over its head ([dazeTime] seconds since the pick turns them; 0 and
+  /// reduced motion hold them still).
+  final bool dazed;
+  final double dazeTime;
+
+  static final Path _star = () {
+    final p = Path();
+    for (var i = 0; i < 10; i++) {
+      final r = i.isEven ? 1.0 : 0.45;
+      final a = -pi / 2 + i * pi / 5;
+      final pt = Offset(cos(a) * r, sin(a) * r);
+      i == 0 ? p.moveTo(pt.dx, pt.dy) : p.lineTo(pt.dx, pt.dy);
+    }
+    return p..close();
+  }();
+  static final Paint _starFill = Paint()..color = DrColors.gold;
+  static final Paint _starLine = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 0.35
+    ..color = const Color(0xFFB8860B);
+
+  void _daze(Canvas canvas) {
+    if (!dazed) return;
+    for (var k = 0; k < 3; k++) {
+      final a = dazeTime * 9 + k * 2 * pi / 3;
+      // An ellipse over the head; the star behind the head is smaller and fainter.
+      final back = sin(a) < 0;
+      canvas.save();
+      canvas.translate(48 + cos(a) * 27, 11 + sin(a) * 6);
+      canvas.scale(back ? 5.0 : 7.5);
+      canvas.drawPath(_star, _starFill);
+      canvas.drawPath(_star, _starLine);
+      canvas.restore();
+    }
+  }
 
   /// The artwork to draw instead of the vector runner (null: vector fallback).
   final ui.Image? art;
@@ -821,6 +947,7 @@ class RunnerPainter extends CustomPainter {
         Paint()..filterQuality = FilterQuality.medium,
       );
       canvas.restore();
+      _daze(canvas);
       _marker(canvas);
       return;
     }
@@ -896,6 +1023,7 @@ class RunnerPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round
         ..color = const Color(0xFF1B3E9C),
     );
+    _daze(canvas);
     _marker(canvas);
   }
 
@@ -924,43 +1052,121 @@ class RunnerPainter extends CustomPainter {
       old.speed != speed ||
       old.tint != tint ||
       old.marker != marker ||
+      old.dazed != dazed ||
+      old.dazeTime != dazeTime ||
       old.art != art;
 }
 
-/// Floating "+N" and sparkle bursts over the doors.
+/// Floating "+N", sparkles and a coin pop where a door bursts open, and flames round the runner when the streak
+/// multiplier goes up. Cheap on purpose: shared unit paths and two reused paints, no list or path built while painting.
 class FxPainter extends CustomPainter {
   FxPainter(this.fx, this.g, this.approach) : super(repaint: fx);
   final DoorRunnerFx fx;
   final DoorRunnerGeometry g;
   final double approach;
 
+  static final Path _spark = Path()
+    ..moveTo(0, -1)
+    ..quadraticBezierTo(0.12, -0.12, 1, 0)
+    ..quadraticBezierTo(0.12, 0.12, 0, 1)
+    ..quadraticBezierTo(-0.12, 0.12, -1, 0)
+    ..quadraticBezierTo(-0.12, -0.12, 0, -1)
+    ..close();
+  static final Path _flame = Path()
+    ..moveTo(0, -1)
+    ..cubicTo(0.9, -0.2, 0.8, 0.8, 0, 1)
+    ..cubicTo(-0.8, 0.8, -0.9, -0.2, 0, -1)
+    ..close();
+  static final Paint _p = Paint();
+  static final Paint _rim = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2;
+
   @override
   void paint(Canvas canvas, Size size) {
     for (final b in fx.bursts) {
       final t = b.age / FxBurst.life;
-      final c = Offset(g.laneCenter(b.lane, 1.0), g.runnerLine - 40);
-      final p = Paint()..color = b.color.withValues(alpha: (1 - t).clamp(0, 1));
-      for (var i = 0; i < 8; i++) {
-        final a = i * pi / 4 + 0.3;
-        canvas.drawCircle(
-          c + Offset(cos(a), sin(a)) * (14 + 60 * t),
-          4 * (1 - t) + 1,
-          p,
+      final door = g.doorRect(b.lane, approach);
+      final c = door.center;
+      final reach = door.width * 1.1;
+      final out = Curves.easeOutCubic.transform(t.clamp(0.0, 1.0));
+      final alpha = (1 - t).clamp(0.0, 1.0);
+      // Two rings of four-point sparkles flying out of the door, one gold, one in the door's colour.
+      for (var i = 0; i < 12; i++) {
+        final ring = i.isEven ? 1.0 : 0.62;
+        final a = i * pi / 6 + 0.2 + t * 0.6 * ring;
+        final r = (0.25 + 0.75 * out) * reach * ring;
+        _p.color = (i % 3 == 0 ? DrColors.gold : b.color).withValues(
+          alpha: alpha,
         );
+        canvas.save();
+        canvas.translate(c.dx + cos(a) * r, c.dy + sin(a) * r);
+        canvas.rotate(a + t * 2);
+        canvas.scale(4 + 11 * (1 - t) * ring);
+        canvas.drawPath(_spark, _p);
+        canvas.restore();
+      }
+    }
+    for (final k in fx.coins) {
+      final t = k.age / FxCoin.life;
+      final door = g.doorRect(k.lane, approach);
+      // Pops up out of the door, turns over and falls back.
+      final y = door.top - 6 - (door.height * 0.5) * (4 * t * (1 - t)) * 1.5;
+      final x = door.center.dx + door.width * 0.18 * t;
+      final spin = cos(t * 16).abs().clamp(0.18, 1.0);
+      final r = max(11.0, door.width * 0.2);
+      final alpha = t > 0.8 ? (1 - t) / 0.2 : 1.0;
+      final rect = Rect.fromCenter(
+        center: Offset(x, y),
+        width: 2 * r * spin,
+        height: 2 * r,
+      );
+      _p.color = DrColors.gold.withValues(alpha: alpha);
+      canvas.drawOval(rect, _p);
+      _rim.color = const Color(0xFFB8860B).withValues(alpha: alpha);
+      canvas.drawOval(rect, _rim);
+      _p.color = Colors.white.withValues(alpha: 0.55 * alpha);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(x - r * 0.25 * spin, y - r * 0.3),
+          width: r * 0.5 * spin,
+          height: r * 0.7,
+        ),
+        _p,
+      );
+    }
+    for (final f in fx.flames) {
+      final t = f.age / FxFlame.life;
+      // Round the runner, which stands at the foot of its door.
+      final door = g.doorRect(f.lane, approach);
+      final c = Offset(door.center.dx, door.bottom + 40);
+      final alpha = (1 - t).clamp(0.0, 1.0);
+      for (var i = 0; i < 9; i++) {
+        final spread = (i - 4) / 4; // -1 .. 1
+        final rise =
+            (6 + 60 * Curves.easeOut.transform(t.clamp(0.0, 1.0))) *
+            (1 - 0.25 * spread.abs());
+        final x = c.dx + spread * 40;
+        final y = c.dy - rise;
+        _p.color = Color.lerp(
+          const Color(0xFFFFD84D),
+          const Color(0xFFFF6A2A),
+          t,
+        )!.withValues(alpha: alpha * 0.9);
+        canvas.save();
+        canvas.translate(x, y);
+        canvas.rotate(spread * 0.35);
+        canvas.scale(9 * (1 - 0.5 * t), 20 * (1 - 0.4 * t));
+        canvas.drawPath(_flame, _p);
+        canvas.restore();
       }
     }
     for (final t in fx.texts) {
-      final c = Offset(
-        g.laneCenter(t.lane, 1.0),
-        g.runnerLine - 30 - 50 * t.age,
-      );
-      final tp = TextPainter(
+      final tp = t.painter ??= TextPainter(
         text: TextSpan(
           text: t.text,
           style: TextStyle(
-            color: t.color.withValues(
-              alpha: (1 - t.age / FxText.life).clamp(0, 1),
-            ),
+            color: t.color,
             fontSize: 30,
             fontWeight: FontWeight.w800,
             shadows: drTextShadow,
@@ -968,7 +1174,21 @@ class FxPainter extends CustomPainter {
         ),
         textDirection: TextDirection.ltr,
       )..layout();
+      final door = g.doorRect(t.lane, approach);
+      final c = Offset(door.center.dx, door.top - 14 - t.extra - 46 * t.age);
+      final a = (1 - t.age / FxText.life).clamp(0.0, 1.0);
+      // Fade by layer opacity of the shared painter (no new text layout per frame).
+      _p.color = Color.fromRGBO(0, 0, 0, a);
+      canvas.saveLayer(
+        Rect.fromCenter(
+          center: c,
+          width: tp.width + 24,
+          height: tp.height + 24,
+        ),
+        _p,
+      );
       tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
+      canvas.restore();
     }
   }
 

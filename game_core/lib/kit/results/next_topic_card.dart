@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../engine/content/next_topic.dart';
 import '../keys/key_labels.dart';
+import 'celebrate.dart';
 import 'result_ids.dart';
 
 /// Seconds the next-topic screen counts down before it goes on by itself (owner, 19 Dec 2026: one countdown of 5
@@ -48,7 +50,16 @@ class NextTopicCard extends StatefulWidget {
   State<NextTopicCard> createState() => _NextTopicCardState();
 }
 
-class _NextTopicCardState extends State<NextTopicCard> {
+class _NextTopicCardState extends State<NextTopicCard>
+    with SingleTickerProviderStateMixin {
+  /// The pop-up feel (owner, 19 Dec 2026): the card bounces in, the badge bursts with sparkles and a coin pops. One
+  /// run of 0.9 s, never repeating; reduced motion shows it settled.
+  late final AnimationController _pop = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+  bool _popStarted = false;
+
   late int _left = widget.seconds;
   bool _stopped = false;
   bool _armed = false;
@@ -115,7 +126,21 @@ class _NextTopicCardState extends State<NextTopicCard> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_popStarted) {
+      _popStarted = true;
+      if (celebrateReduced(context)) {
+        _pop.value = 1;
+      } else {
+        _pop.forward();
+      }
+    }
+  }
+
+  @override
   void dispose() {
+    _pop.dispose();
     _stopClock();
     _arm?.cancel();
     _focus.dispose();
@@ -210,14 +235,56 @@ class _NextTopicCardState extends State<NextTopicCard> {
                     const SizedBox(height: 4),
                   ],
                   if (!short) ...[
-                    Icon(
-                      p.gameDone || p.everythingDone
-                          ? Icons.emoji_events_rounded
-                          : Icons.arrow_circle_right_rounded,
-                      size: 48,
-                      color: scheme.primary,
+                    // The burst paints beyond the icon's own box (no extra height in the layout).
+                    SizedBox(
+                      height: 54,
+                      child: OverflowBox(
+                        maxHeight: 130,
+                        maxWidth: 160,
+                        child: CelebrationBurst(
+                          key: NextTopicIds.burst,
+                          size: 124,
+                          color: const Color(0xFFFFC740),
+                          delay: 0.15,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              BounceIn(
+                                parent: _pop,
+                                begin: 0.1,
+                                end: 0.7,
+                                child: Icon(
+                                  p.gameDone || p.everythingDone
+                                      ? Icons.emoji_events_rounded
+                                      : (p.passed != null
+                                            ? Icons.military_tech_rounded
+                                            : Icons.arrow_circle_right_rounded),
+                                  size: 52,
+                                  color: scheme.primary,
+                                ),
+                              ),
+                              if (p.passed != null) ...[
+                                const SizedBox(width: 6),
+                                SizedBox(
+                                  height: 40,
+                                  child: Align(
+                                    alignment: Alignment.bottomCenter,
+                                    child: CoinPop(
+                                      t: CurvedAnimation(
+                                        parent: _pop,
+                                        curve: const Interval(0.4, 1.0),
+                                      ),
+                                      size: 22,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 6),
                   ],
                   Text(
                     headline,
@@ -287,16 +354,43 @@ class _NextTopicCardState extends State<NextTopicCard> {
         ],
       ),
     );
+    final pops = CurvedAnimation(
+      parent: _pop,
+      curve: const Interval(0, 0.55, curve: Curves.elasticOut),
+    );
     return Focus(
       focusNode: _focus,
       autofocus: true,
       onKeyEvent: _onKey,
-      child: Material(
-        key: NextTopicIds.card,
-        color: widget.framed ? scheme.surface : Colors.transparent,
-        elevation: widget.framed ? 2 : 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        child: body,
+      // A short bounce-in of the whole pop-up, with a glow while it settles.
+      child: ScaleTransition(
+        scale: Tween<double>(begin: 0.9, end: 1).animate(pops),
+        child: AnimatedBuilder(
+          animation: _pop,
+          builder: (context, child) => DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: scheme.primary.withValues(
+                    alpha: 0.22 + 0.3 * sin(_pop.value * pi),
+                  ),
+                  blurRadius: 24,
+                ),
+              ],
+            ),
+            child: child,
+          ),
+          child: Material(
+            key: NextTopicIds.card,
+            color: widget.framed ? scheme.surface : Colors.transparent,
+            elevation: widget.framed ? 2 : 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: body,
+          ),
+        ),
       ),
     );
   }

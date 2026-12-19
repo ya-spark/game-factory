@@ -17,6 +17,7 @@ class DoorRunnerView {
     required this.lane,
     this.approach = 0,
     this.travel = 0,
+    this.dazed = false,
     this.recent,
     this.score = 0,
     this.streak,
@@ -42,6 +43,10 @@ class DoorRunnerView {
   /// Total door travel since the run began (the state's `travel`): the floor lines move with it, so they keep the doors'
   /// speed. 0 with reduced motion.
   final double travel;
+
+  /// A wrong door ended the question (older level): the runner is dazed, with stars over its head. Static state, so
+  /// it also shows with reduced motion; the bounce and the circling are the fx's.
+  final bool dazed;
 
   /// The last answers of the run, oldest first, at most 10 (true = right): the "N of last 10" cue. Null: no cue (race).
   final List<bool>? recent;
@@ -83,6 +88,7 @@ class DoorRunnerView {
     lane: lane ?? this.lane,
     approach: approach ?? this.approach,
     travel: travel ?? this.travel,
+    dazed: dazed,
     recent: recent,
     score: score,
     streak: streak,

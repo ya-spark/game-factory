@@ -32,6 +32,19 @@ List<Door>? layoutDoors(ContentItem item, int doors, Random random) {
   return picked.length < 2 ? null : picked;
 }
 
+/// The streak tier: 0 below a streak of 3, then 1 (3 in a row), 2 (5), 3 (8) and 4 (12 or more). When a right answer takes
+/// the streak to a higher tier the screen celebrates it (a flame burst and a short shake); the score and the speed of
+/// the doors do not depend on it.
+int streakTier(int streak) => streak >= 12
+    ? 4
+    : streak >= 8
+    ? 3
+    : streak >= 5
+    ? 2
+    : streak >= 3
+    ? 1
+    : 0;
+
 /// Score and streak of one run.
 class DoorRunnerRun {
   DoorRunnerRun(this.level);
