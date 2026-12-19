@@ -1,7 +1,9 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 
 import 'package:game_core/kit/keys/key_labels.dart';
 
@@ -78,6 +80,9 @@ class _DoorRunnerFieldState extends State<DoorRunnerField>
   @override
   void initState() {
     super.initState();
+    loadRunnerArt(() {
+      if (mounted) setState(() {});
+    });
     if (!widget.reduceMotion) _ticker.start();
   }
 
@@ -262,6 +267,7 @@ class _DoorRunnerFieldState extends State<DoorRunnerField>
                   speed: v.paused || r.locked ? 0 : v.speed,
                   tint: r.tint,
                   marker: r.player,
+                  art: runnerArt,
                 ),
               ),
             ),
@@ -731,14 +737,47 @@ class ScenePainter extends CustomPainter {
 }
 
 /// A round friendly critter (no person): halo, feet that bob, body, eyes, cheeks, smile.
+/// The runner's artwork (`assets/runner/runner_256.png`), loaded once. Stays null when it cannot be
+/// loaded, and [RunnerPainter] then draws the original vector runner.
+ui.Image? runnerArt;
+Future<void>? _runnerArtLoading;
+
+/// Loads [runnerArt]; safe to call often. Calls [onLoaded] when the image arrives.
+Future<void> loadRunnerArt([VoidCallback? onLoaded]) {
+  if (runnerArt != null) {
+    onLoaded?.call();
+    return Future.value();
+  }
+  return _runnerArtLoading ??=
+      () async {
+        try {
+          final data = await rootBundle.load(
+            'packages/game_door_runner/assets/runner/runner_256.png',
+          );
+          final codec = await ui.instantiateImageCodec(
+            data.buffer.asUint8List(),
+          );
+          runnerArt = (await codec.getNextFrame()).image;
+        } catch (_) {
+          runnerArt = null;
+        }
+      }().then((_) {
+        if (runnerArt != null) onLoaded?.call();
+      });
+}
+
 class RunnerPainter extends CustomPainter {
   RunnerPainter({
     required this.time,
     required this.speed,
     this.tint = DrColors.cyan,
     this.marker,
+    this.art,
   });
   final double time;
+
+  /// The artwork to draw instead of the vector runner (null: vector fallback).
+  final ui.Image? art;
   final double speed;
 
   /// The glow colour (a race gives each player their own).
@@ -760,6 +799,22 @@ class RunnerPainter extends CustomPainter {
           colors: [tint.withValues(alpha: 0.55), tint.withValues(alpha: 0)],
         ).createShader(Rect.fromCircle(center: c, radius: 46)),
     );
+    if (art != null) {
+      final wave = sin(time * 14 * speed) * (speed > 0 ? 1 : 0);
+      canvas.save();
+      canvas.translate(48, 90);
+      canvas.rotate(wave * 0.07);
+      canvas.translate(-48, -90);
+      canvas.drawImageRect(
+        art!,
+        Rect.fromLTWH(0, 0, art!.width.toDouble(), art!.height.toDouble()),
+        Rect.fromLTWH(7, 7 + (speed > 0 ? wave.abs() * -2 : 0), 82, 82),
+        Paint()..filterQuality = FilterQuality.medium,
+      );
+      canvas.restore();
+      _marker(canvas);
+      return;
+    }
     final stride = sin(time * 14 * speed) * 3 * (speed > 0 ? 1 : 0);
     final foot = Paint()..color = DrColors.gold;
     final footLine = Paint()
@@ -832,6 +887,10 @@ class RunnerPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round
         ..color = const Color(0xFF1B3E9C),
     );
+    _marker(canvas);
+  }
+
+  void _marker(Canvas canvas) {
     if (marker != null) {
       final badge = Paint()..color = tint;
       final ring = Paint()
@@ -855,7 +914,8 @@ class RunnerPainter extends CustomPainter {
       old.time != time ||
       old.speed != speed ||
       old.tint != tint ||
-      old.marker != marker;
+      old.marker != marker ||
+      old.art != art;
 }
 
 /// Floating "+N" and sparkle bursts over the doors.
