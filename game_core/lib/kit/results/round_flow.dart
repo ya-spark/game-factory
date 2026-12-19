@@ -35,6 +35,11 @@ abstract class RoundFlow extends ChangeNotifier {
   /// show its own next-topic screen when they leave the results.
   void proposalShown() {}
 
+  /// True when this round was started by the next-topic countdown (or "Go now"): the game then skips its own intro
+  /// ("Start") and begins at once, so that with no action the countdown really leads to the next round (owner,
+  /// 19 Dec 2026). A game calls [startAtOnceIfAsked] once when it appears.
+  bool get startAtOnce => false;
+
   /// Starts another round of this game.
   void playAgain();
 
@@ -67,3 +72,18 @@ int roundStars({required int correct, required int total}) {
 
 /// Turns a game's own star count (0 to 3, from its thresholds) into the 1 to 3 the web shows: a finished round never shows none.
 int atLeastOneStar(int stars) => stars < 1 ? 1 : (stars > 3 ? 3 : stars);
+
+/// A game with an intro ("Start") calls this once, from `didChangeDependencies`: when the container started the round
+/// from the next-topic countdown ([RoundFlow.startAtOnce]) and [canStart] still says the intro is on screen, [start]
+/// runs after the first frame, as if the player had pressed Start. Nothing happens in the apps or in tests (no flow).
+void startAtOnceIfAsked(
+  BuildContext context,
+  bool Function() canStart,
+  VoidCallback start,
+) {
+  final flow = RoundFlowScope.maybeOf(context);
+  if (flow == null || !flow.startAtOnce) return;
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (context.mounted && canStart()) start();
+  });
+}

@@ -149,9 +149,15 @@ class _DominoChainScreenState extends State<DominoChainScreen>
       !_paused &&
       _board != null;
 
+  bool _askedStartAtOnce = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (!_askedStartAtOnce) {
+      _askedStartAtOnce = true;
+      startAtOnceIfAsked(context, () => _phase == _Phase.intro, _start);
+    }
     final host = GameHostScope.of(context);
     _reader = resolveReader(context, widget.reader);
     _autoRead = host.autoRead(context);

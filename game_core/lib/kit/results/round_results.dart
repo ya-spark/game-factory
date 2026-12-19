@@ -119,6 +119,8 @@ class _RoundResultsState extends State<RoundResults> {
     super.dispose();
   }
 
+  final GlobalKey _cardKey = GlobalKey(debugLabel: 'nextTopicCard');
+
   void _guard(VoidCallback f) {
     if (_armed) f();
   }
@@ -197,6 +199,9 @@ class _RoundResultsState extends State<RoundResults> {
         final card = up == null
             ? null
             : NextTopicCard(
+                // The same State when the window turns (the card moves between the two layouts): the countdown is
+                // neither restarted nor lost.
+                key: _cardKey,
                 proposal: up,
                 framed: false,
                 onGo: flow.proposalGo,

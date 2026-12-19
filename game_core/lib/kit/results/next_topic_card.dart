@@ -53,7 +53,9 @@ class _NextTopicCardState extends State<NextTopicCard> {
   bool _stopped = false;
   bool _armed = false;
   Timer? _tick;
+  Timer? _end;
   Timer? _arm;
+  bool _fired = false;
   final FocusNode _focus = FocusNode(debugLabel: 'nextTopic');
 
   bool get _canGo => widget.proposal.step != null;
@@ -64,42 +66,75 @@ class _NextTopicCardState extends State<NextTopicCard> {
     _arm = Timer(const Duration(milliseconds: 500), () {
       if (mounted) _armed = true;
     });
-    if (_canGo) {
-      _tick = Timer.periodic(const Duration(seconds: 1), (t) {
-        if (!mounted) return t.cancel();
-        if (_left <= 1) {
-          t.cancel();
-          _tick = null;
-          setState(() => _left = 0);
-          widget.onGo();
-        } else {
-          setState(() => _left--);
-        }
-      });
-    }
+    _startClock();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focus.requestFocus();
     });
   }
 
+  /// A new proposal on the same card (the step or the game changed) is a new countdown; the same proposal with new
+  /// callbacks, or a rebuilt parent, never restarts or stops it.
+  @override
+  void didUpdateWidget(NextTopicCard old) {
+    super.didUpdateWidget(old);
+    final a = old.proposal, b = widget.proposal;
+    if (a.step != b.step ||
+        a.gameId != b.gameId ||
+        old.seconds != widget.seconds) {
+      _stopClock();
+      _fired = false;
+      _stopped = false;
+      _left = widget.seconds;
+      _startClock();
+    }
+  }
+
+  /// The end of the countdown is ONE timer of [NextTopicCard.seconds] seconds (so a browser that runs the timers of a
+  /// hidden tab late, or in a burst, still ends it once); the one-second ticks only move the number and the ring.
+  void _startClock() {
+    if (!_canGo) return;
+    _end = Timer(Duration(seconds: widget.seconds), () {
+      _end = null;
+      if (!mounted) return;
+      _tick?.cancel();
+      _tick = null;
+      setState(() => _left = 0);
+      _fire();
+    });
+    _tick = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return t.cancel();
+      if (_left > 1) setState(() => _left--);
+    });
+  }
+
+  void _stopClock() {
+    _tick?.cancel();
+    _tick = null;
+    _end?.cancel();
+    _end = null;
+  }
+
   @override
   void dispose() {
-    _tick?.cancel();
+    _stopClock();
     _arm?.cancel();
     _focus.dispose();
     super.dispose();
   }
 
-  void _go() {
-    _tick?.cancel();
-    _tick = null;
+  /// Goes to the proposed topic, at most once per countdown (the end of the clock, Go now and Enter share it).
+  void _fire() {
+    if (_fired) return;
+    _fired = true;
+    _stopClock();
     widget.onGo();
   }
 
+  void _go() => _fire();
+
   void _stop() {
-    if (_stopped) return;
-    _tick?.cancel();
-    _tick = null;
+    if (_stopped || _fired) return;
+    _stopClock();
     setState(() => _stopped = true);
     widget.onStop?.call();
   }

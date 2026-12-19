@@ -124,9 +124,15 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
     WidgetsBinding.instance.addObserver(this);
   }
 
+  bool _askedStartAtOnce = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (!_askedStartAtOnce) {
+      _askedStartAtOnce = true;
+      startAtOnceIfAsked(context, () => _phase == _Phase.intro, _start);
+    }
     final host = GameHostScope.of(context);
     _reader = widget.reader ?? host.readAloud(context);
     _autoRead = widget.autoRead ?? host.autoRead(context);

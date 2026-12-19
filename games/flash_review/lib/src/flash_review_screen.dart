@@ -49,9 +49,15 @@ class _FlashReviewScreenState extends State<FlashReviewScreen> {
 
   QuizSession get _s => widget.session;
 
+  bool _askedStartAtOnce = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (!_askedStartAtOnce) {
+      _askedStartAtOnce = true;
+      startAtOnceIfAsked(context, () => _phase == _Phase.intro, _start);
+    }
     _reader = resolveReader(context, widget.reader);
   }
 

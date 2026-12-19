@@ -75,3 +75,6 @@ The web shell draws one shared chip above the game ("Score N · Best N", game_co
 
 - Intro: the big button reads "Start (Enter)"; Enter and Space start, Esc exits. On the web the how-to is a one-line banner over the intro, not a blocking dialog; "Rules" stays on the bar.
 - Results on the web: the results screen is the shared one of game_core (`RoundResults`): 1 to 3 stars (a finished round earns at least 1), the score, a streak line, one big "Next game: <title> (Enter)" button, "Play again (R)" and "Done (Esc)"; no store buttons (coins, Continue, Remove ads, leaderboards); the stars and score are kept for the landing cards and My stars. Without a web container (the apps) the game keeps its own results.
+
+## Next-topic countdown starts the round (owner, 19 Dec 2026)
+- The next-topic countdown always leads to the next round (owner, 19 Dec 2026): a round the container starts from the countdown or "Go now" (`RoundFlow.startAtOnce`) skips this game's intro ("Start") and begins at once (`startAtOnceIfAsked`, game_core `kit/results/round_flow.dart`); a round the player starts by hand shows the intro as before.

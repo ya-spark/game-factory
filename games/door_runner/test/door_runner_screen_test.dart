@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:game_core/engine/engine.dart';
+import 'package:game_core/kit/kit.dart' show RoundFlow, RoundFlowScope;
 import 'package:game_door_runner/door_runner.dart';
 import 'package:game_door_runner/src/ui/door_runner_extras.dart';
 import 'package:flutter/material.dart';
@@ -111,7 +112,58 @@ DoorRunnerScreen _screen(
   random: Random(seed),
 );
 
+class _AtOnceFlow extends RoundFlow {
+  _AtOnceFlow(this.atOnce);
+  final bool atOnce;
+  @override
+  bool get startAtOnce => atOnce;
+  @override
+  String? get nextGameTitle => null;
+  @override
+  bool get canPlayAgain => false;
+  @override
+  void playNext() {}
+  @override
+  void playAgain() {}
+  @override
+  String? recordRound({
+    required String gameId,
+    required int stars,
+    int? score,
+  }) => null;
+}
+
 void main() {
+  testWidgets(
+    'a round started by the next-topic countdown skips the intro; an ordinary round shows it',
+    (t) async {
+      await _size(t);
+      await t.pumpWidget(
+        _app(
+          RoundFlowScope(
+            flow: _AtOnceFlow(true),
+            child: _screen(_session(year: 1), const MiniGameLevel.younger()),
+          ),
+        ),
+      );
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 50));
+      expect(find.byKey(DoorRunnerIds.intro), findsNothing);
+      expect(find.byKey(DoorRunnerIds.door(1)), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await t.pumpWidget(
+        _app(
+          RoundFlowScope(
+            flow: _AtOnceFlow(false),
+            child: _screen(_session(year: 1), const MiniGameLevel.younger()),
+          ),
+        ),
+      );
+      await t.pump();
+      expect(find.byKey(DoorRunnerIds.intro), findsOneWidget);
+    },
+  );
+
   testWidgets('intro, then 2 doors, no hearts, no streak (younger)', (t) async {
     await _size(t);
     await t.pumpWidget(

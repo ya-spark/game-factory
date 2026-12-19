@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_core/engine/engine.dart'
     show AutoStep, Difficulty, NextTopicProposal;
@@ -222,4 +223,57 @@ void main() {
     expect(t.takeException(), isNull);
     await t.pump(const Duration(seconds: 6));
   });
+
+  testWidgets(
+    'turning the window (tall to short and back) mid-countdown neither restarts nor cancels it',
+    (t) async {
+      final f = _Flow()..up = same;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      t.view.physicalSize = const Size(390, 844);
+      await t.pumpWidget(_host(f));
+      await t.pump(const Duration(seconds: 2));
+      expect(find.text('Starting in 3'), findsOneWidget);
+      t.view.physicalSize = const Size(
+        844,
+        330,
+      ); // a phone on its side: the side-by-side layout
+      await t.pump();
+      expect(
+        t.getSize(find.byKey(RoundResultIds.panel)).width,
+        greaterThan(500),
+        reason: 'the side-by-side layout',
+      );
+      expect(
+        find.text('Starting in 3'),
+        findsOneWidget,
+        reason: 'not restarted',
+      );
+      t.view.physicalSize = const Size(390, 844);
+      await t.pump();
+      expect(
+        find.text('Starting in 3'),
+        findsOneWidget,
+        reason: 'not restarted',
+      );
+      await t.pump(const Duration(seconds: 3, milliseconds: 100));
+      expect(f.ups, 1);
+      await t.pump(const Duration(seconds: 10));
+      expect(f.ups, 1);
+    },
+  );
+
+  testWidgets(
+    'the countdown goes on whatever else is pressed on the results (Play again is not a Stop)',
+    (t) async {
+      final f = _Flow()..up = same;
+      await t.pumpWidget(_host(f));
+      await t.pump(const Duration(milliseconds: 600));
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await t.sendKeyEvent(LogicalKeyboardKey.space);
+      await t.sendKeyEvent(LogicalKeyboardKey.keyQ);
+      await t.pump(const Duration(seconds: 5));
+      expect(f.ups, 1);
+    },
+  );
 }
