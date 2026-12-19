@@ -206,4 +206,57 @@ void main() {
       await t.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets(
+    'wrong answer pop-up: only the Up arrow is Next, and it shows "Next (↑)" on a laptop',
+    (t) async {
+      await _size(t, 900, 700);
+      final log = <AnswerResult>[];
+      await _start(
+        t,
+        _screen(_session(), const MiniGameLevel.older(), log: log),
+      );
+      final wrong = _doorWith(t, 'Beta', 3) == 0 ? 1 : 0;
+      await t.tap(find.byKey(DoorRunnerIds.door(wrong)));
+      await _run(t, 0.6);
+      await t.pump();
+      expect(find.byKey(DoorRunnerIds.feedback), findsOneWidget);
+      expect(find.text('Next (↑)'), findsOneWidget);
+      // Space, Enter, Q and a door number do nothing here.
+      for (final k in [
+        LogicalKeyboardKey.space,
+        LogicalKeyboardKey.enter,
+        LogicalKeyboardKey.keyQ,
+        LogicalKeyboardKey.digit1,
+      ]) {
+        await t.sendKeyEvent(k);
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byKey(DoorRunnerIds.feedback), findsOneWidget);
+      expect(find.byKey(DoorRunnerIds.questionDialog), findsNothing);
+      expect(find.text('Resume (Esc / Space)'), findsNothing);
+      // One Up press (key down, a repeat, key up) closes it and does not also zap the next question.
+      await t.sendKeyDownEvent(LogicalKeyboardKey.arrowUp);
+      await t.sendKeyRepeatEvent(LogicalKeyboardKey.arrowUp);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.arrowUp);
+      await t.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(DoorRunnerIds.feedback), findsNothing);
+      expect(find.text('Question number 2'), findsWidgets);
+      expect(log, hasLength(1));
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('wrong answer pop-up on a phone: "Next" with no key tip', (
+    t,
+  ) async {
+    await _size(t, 390, 844);
+    await _start(t, _screen(_session(), const MiniGameLevel.older()));
+    final wrong = _doorWith(t, 'Beta', 3) == 0 ? 1 : 0;
+    await t.tap(find.byKey(DoorRunnerIds.door(wrong)));
+    await _run(t, 0.6);
+    await t.pump();
+    expect(find.text('Next'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
 }

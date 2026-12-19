@@ -687,12 +687,14 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
     return DoorRunnerKeyboard(
       onLeft: () => _move(-1),
       onRight: () => _move(1),
-      onZap: _zap,
+      // Owner, 19 Dec 2026: the Up arrow (the zap key, the hand is already there) is the only key of Next on the
+      // wrong-answer feedback. Space, Enter, Q and the door numbers do nothing while it shows. One key-down is
+      // handled once (repeats are dropped in the keyboard), so the press that closes it never also zaps.
+      onZap: () => _nextShowing ? _next() : _zap(),
       onSlow: _slow,
-      // Space (and Enter) is Next while the wrong-answer feedback shows; Space pauses otherwise (U2).
-      onPause: () => _nextShowing ? _next() : _togglePause(),
-      onQuestion: () => _nextShowing ? _next() : _openQuestion(),
-      onDoor: (i) => _zap(i),
+      onPause: () => _nextShowing ? null : _togglePause(),
+      onQuestion: () => _nextShowing ? null : _openQuestion(),
+      onDoor: (i) => _nextShowing ? null : _zap(i),
       onLeave: widget.onExit,
       child: DoorRunnerFrame(
         world: view.world,
@@ -780,12 +782,10 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
               height: 48,
               onPressed: _next,
               child: Text(
-                keyedLabel(
+                hintedLabel(
                   context,
                   last ? 'See results' : 'Next',
-                  GameAction.action,
-                  alsoSpace: true,
-                  respectTouch: true,
+                  keyNameOf(context, GameAction.up),
                 ),
                 style: const TextStyle(
                   color: Colors.white,

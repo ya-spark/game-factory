@@ -179,7 +179,13 @@ Expanded window (1024 px and wider)            Compact / medium window
 - **Acceptance (one named test each).** Button hidden in Auto select and shown with an activity selected; Who's playing offers the device's players plus Guest, two guests allowed, the same named player not twice; the lower of two difficulties (named vs named, guest vs named, guest vs guest); both players get identical questions and doors; Pass the device shows between turns and hides the field; a named player's answers are reported with their id and a guest's are not, and nothing is written for a guest; higher score wins, tie says "A draw!", no "loser" text anywhere; Play again swaps who goes first; names and markers on the strip, pass and results screens; works at 390x844 with touch; 200 percent text; reduce motion; the orientation message works inside a turn.
 
 ## Keyboard (U2, 2026-11-22)
-- Space or Enter starts and plays again (race), goes on after a question (race) and is Next on the wrong-answer feedback (single player). While a question is open or the field runs, Space still pauses; it never both pauses and goes on.
+- Space or Enter starts and plays again (race), goes on after a question (race). While a question is open or the field runs, Space still pauses; it never both pauses and goes on.
+
+## Wrong-answer pop-up keys (owner, 19 Dec 2026)
+- On the single-player wrong-answer feedback ("Not quite. The answer was ...") the Up arrow (the player's zap key, remappable) is the ONLY key of the Next / See results button. The button reads "Next (↑)" on a laptop or tablet window and plain "Next" on a phone (keyboard-tips rule). Space, Enter, Q and the door numbers do nothing while it shows (Space does not pause); Esc and L still work. Reason: the hand is already on the arrow keys to pick doors.
+- One key-down is handled once: key repeats are dropped, so the Up press that closes the pop-up never also zaps in the next question; the next press does.
+- Not changed: the question dialog (1 to 4 answer, Q reads, Esc / Space / Enter go back), the start and results screens (Enter or Space), the pause screen (Esc / Space resume), and the two-player race (Enter or Space go on after a question; Up is a pick there).
+- Tests: `door_runner_keys_test.dart` (Up only, label, phone, no double handling).
 
 ## Button keys (B-09, 2026-11-22)
 - Every button prints its shortcut key, for example "Next (Enter / Space)"; the key works. Rule: Enter and Space go forward, Esc leaves or closes (pauses in play), 1 to 4 choose, Backspace takes back, H hints, P pauses where Space is an action, L leaves a round.
