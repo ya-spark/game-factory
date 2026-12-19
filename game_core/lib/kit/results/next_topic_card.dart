@@ -174,14 +174,16 @@ class _NextTopicCardState extends State<NextTopicCard> {
                     ),
                     const SizedBox(height: 4),
                   ],
-                  Icon(
-                    p.gameDone || p.everythingDone
-                        ? Icons.emoji_events_rounded
-                        : Icons.arrow_circle_right_rounded,
-                    size: short ? 34 : 48,
-                    color: scheme.primary,
-                  ),
-                  const SizedBox(height: 6),
+                  if (!short) ...[
+                    Icon(
+                      p.gameDone || p.everythingDone
+                          ? Icons.emoji_events_rounded
+                          : Icons.arrow_circle_right_rounded,
+                      size: 48,
+                      color: scheme.primary,
+                    ),
+                    const SizedBox(height: 6),
+                  ],
                   Text(
                     headline,
                     key: p.gameDone || p.everythingDone

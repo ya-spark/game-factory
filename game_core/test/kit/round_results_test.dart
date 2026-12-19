@@ -178,4 +178,48 @@ void main() {
     expect(find.text('Next game: Memory match (Enter)'), findsOneWidget);
     expect(find.byKey(NextTopicIds.card), findsNothing);
   });
+
+  testWidgets(
+    'a phone on its side (844x390 window, 312 tall game area): result left, proposal and buttons right, all inside the window',
+    (t) async {
+      t.view.physicalSize = const Size(
+        844,
+        312,
+      ); // the game area of a 844x390 window under the shell bars
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final f = _Flow()..up = same;
+      await t.pumpWidget(_host(f));
+      await t.pump(const Duration(milliseconds: 600));
+      for (final k in [
+        NextTopicIds.go,
+        NextTopicIds.stop,
+        RoundResultIds.again,
+        RoundResultIds.done,
+      ]) {
+        final r = t.getRect(find.byKey(k));
+        expect(r.bottom, lessThanOrEqualTo(312), reason: '$k bottom');
+        expect(r.top, greaterThanOrEqualTo(0));
+      }
+      expect(t.takeException(), isNull);
+      await t.pump(const Duration(seconds: 6));
+    },
+  );
+
+  testWidgets('a phone upright (390x844): the card and the buttons fit', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final f = _Flow()..up = other;
+    await t.pumpWidget(_host(f));
+    await t.pump(const Duration(milliseconds: 600));
+    expect(
+      t.getRect(find.byKey(RoundResultIds.done)).bottom,
+      lessThanOrEqualTo(844),
+    );
+    expect(t.takeException(), isNull);
+    await t.pump(const Duration(seconds: 6));
+  });
 }

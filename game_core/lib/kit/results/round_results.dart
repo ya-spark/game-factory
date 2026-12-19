@@ -203,6 +203,123 @@ class _RoundResultsState extends State<RoundResults> {
                 onStop: flow.proposalStop,
                 closeLabel: 'Stay here',
               );
+        final header = Semantics(
+          container: true,
+          liveRegion: true,
+          label:
+              '${widget.headline ?? 'Round finished'}. $stars of ${widget.starsMax} stars.'
+              '${widget.score == null ? '' : ' Score ${widget.score}.'}${widget.detail == null ? '' : ' ${widget.detail}.'}',
+          child: ExcludeSemantics(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  widget.headline ?? 'Round finished',
+                  style:
+                      (short
+                              ? theme.textTheme.titleLarge
+                              : theme.textTheme.headlineSmall)
+                          ?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: scheme.onSurface,
+                          ),
+                  textAlign: TextAlign.center,
+                ),
+                SizedBox(height: gap),
+                Row(
+                  key: RoundResultIds.stars,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < widget.starsMax; i++)
+                      Icon(
+                        i < stars
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
+                        size: starSize,
+                        color: i < stars
+                            ? const Color(0xFFFFB300)
+                            : scheme.outline,
+                      ),
+                  ],
+                ),
+                if (widget.score != null) ...[
+                  SizedBox(height: gap / 2),
+                  Text(
+                    'Score ${widget.score}',
+                    key: RoundResultIds.score,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                ],
+                if (widget.detail != null)
+                  Text(
+                    widget.detail!,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: scheme.onSurface,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                if (streak != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      streak,
+                      key: RoundResultIds.streak,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+        final cardArea = <Widget>[
+          if (card != null) ...[card, SizedBox(height: gap)],
+          if (short)
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: buttons,
+            )
+          else
+            for (var i = 0; i < buttons.length; i++) ...[
+              if (i > 0) const SizedBox(height: 8),
+              buttons[i],
+            ],
+          if (widget.extra != null) ...[SizedBox(height: gap), widget.extra!],
+        ];
+        // A short, wide window (a phone on its side): the result on the left, the proposal and the buttons on the
+        // right, so nothing is cut off and the page does not scroll.
+        final sideBySide = short && box.maxWidth >= 600;
+        final Widget content = sideBySide
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(child: header),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: cardArea,
+                    ),
+                  ),
+                ],
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  header,
+                  SizedBox(height: gap * 1.5),
+                  ...cardArea,
+                ],
+              );
         return Focus(
           onKeyEvent: (node, event) {
             if (event is! KeyDownEvent) return KeyEventResult.ignored;
@@ -218,7 +335,7 @@ class _RoundResultsState extends State<RoundResults> {
             child: SingleChildScrollView(
               padding: EdgeInsets.all(short ? 8 : 20),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 460),
+                constraints: BoxConstraints(maxWidth: sideBySide ? 820 : 460),
                 child: Material(
                   key: RoundResultIds.panel,
                   color: widget.framed ? scheme.surface : Colors.transparent,
@@ -231,105 +348,7 @@ class _RoundResultsState extends State<RoundResults> {
                       horizontal: 20,
                       vertical: short ? 10 : 20,
                     ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Semantics(
-                          container: true,
-                          liveRegion: true,
-                          label:
-                              '${widget.headline ?? 'Round finished'}. $stars of ${widget.starsMax} stars.'
-                              '${widget.score == null ? '' : ' Score ${widget.score}.'}${widget.detail == null ? '' : ' ${widget.detail}.'}',
-                          child: ExcludeSemantics(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  widget.headline ?? 'Round finished',
-                                  style:
-                                      (short
-                                              ? theme.textTheme.titleLarge
-                                              : theme.textTheme.headlineSmall)
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w800,
-                                            color: scheme.onSurface,
-                                          ),
-                                  textAlign: TextAlign.center,
-                                ),
-                                SizedBox(height: gap),
-                                Row(
-                                  key: RoundResultIds.stars,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    for (var i = 0; i < widget.starsMax; i++)
-                                      Icon(
-                                        i < stars
-                                            ? Icons.star_rounded
-                                            : Icons.star_outline_rounded,
-                                        size: starSize,
-                                        color: i < stars
-                                            ? const Color(0xFFFFB300)
-                                            : scheme.outline,
-                                      ),
-                                  ],
-                                ),
-                                if (widget.score != null) ...[
-                                  SizedBox(height: gap / 2),
-                                  Text(
-                                    'Score ${widget.score}',
-                                    key: RoundResultIds.score,
-                                    style: theme.textTheme.titleLarge?.copyWith(
-                                      color: scheme.onSurface,
-                                    ),
-                                  ),
-                                ],
-                                if (widget.detail != null)
-                                  Text(
-                                    widget.detail!,
-                                    style: theme.textTheme.bodyLarge?.copyWith(
-                                      color: scheme.onSurface,
-                                    ),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                if (streak != null)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 4),
-                                    child: Text(
-                                      streak,
-                                      key: RoundResultIds.streak,
-                                      style: theme.textTheme.bodyMedium
-                                          ?.copyWith(
-                                            color: scheme.primary,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        SizedBox(height: gap * 1.5),
-                        if (card != null) ...[card, SizedBox(height: gap)],
-                        if (short)
-                          Wrap(
-                            alignment: WrapAlignment.center,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 8,
-                            runSpacing: 4,
-                            children: buttons,
-                          )
-                        else
-                          for (var i = 0; i < buttons.length; i++) ...[
-                            if (i > 0) const SizedBox(height: 8),
-                            buttons[i],
-                          ],
-                        if (widget.extra != null) ...[
-                          SizedBox(height: gap),
-                          widget.extra!,
-                        ],
-                      ],
-                    ),
+                    child: content,
                   ),
                 ),
               ),
