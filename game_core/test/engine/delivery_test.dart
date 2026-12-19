@@ -600,6 +600,54 @@ void main() {
       expect(() => bad.loadPack('p1'), throwsA(isA<ContentException>()));
     });
 
+    test(
+      'each bundled file is read once; where reads only the wanted packs',
+      () async {
+        final packs = [
+          pack('a', 2, year: 3),
+          pack('b', 2, year: 4),
+          pack('c', 2, year: 4),
+        ];
+        final files = {
+          for (final p in packs) 'packs/${p['id']}.json': b(jsonEncode(p)),
+        };
+        final idx = encodeIndex(
+          buildIndex(
+            app: app,
+            version: 1,
+            packFiles: files,
+            readAsset: (_) => null,
+          ),
+        );
+        final reads = <String>[];
+        final bi = BuiltInContentSource((path) async {
+          reads.add(path);
+          if (path == 'assets/content/index.json') return idx;
+          return files[path.replaceFirst('assets/content/', '')];
+        }, appId: app);
+        final repo = ContentRepository(builtIn: bi, isOwned: (_) => false);
+
+        final y4 = await repo.loadAllForPlay(where: (e) => e.year == 4);
+        expect(y4.map((l) => l.pack.id), ['b', 'c']);
+        expect(reads.where((r) => r.contains('packs/a')), isEmpty);
+
+        // Asking again (any caller) does not read a file a second time.
+        await repo.loadAllForPlay(where: (e) => e.year == 4);
+        expect((await repo.loadAllForPlay()).map((l) => l.pack.id), [
+          'a',
+          'b',
+          'c',
+        ]);
+        expect(reads.where((r) => r.endsWith('index.json')), hasLength(1));
+        for (final id in ['a', 'b', 'c']) {
+          expect(
+            reads.where((r) => r.endsWith('packs/$id.json')),
+            hasLength(1),
+          );
+        }
+      },
+    );
+
     test('a newer verified download wins over the built-in version; an older one does not', () async {
       final bi = await builtIn([pack('p1', 3)]);
       final server = FakeServer();

@@ -161,14 +161,18 @@ class ContentRepository {
   /// The lesson of a built-in pack: null when it has none, it is hidden or it cannot be read.
   Future<Lesson?> lessonFor(String packId) => builtIn.loadLesson(packId);
 
-  /// Every pack that can be played right now.
-  Future<List<({ContentPack pack, bool previewOnly})>> loadAllForPlay() async {
-    final out = <({ContentPack pack, bool previewOnly})>[];
-    for (final c in await catalog()) {
-      final l = await loadForPlay(c);
-      if (l != null) out.add(l);
-    }
-    return out;
+  /// Every pack that can be played right now. With [where], only the packs whose index entry it
+  /// accepts are read (for example one year): the others are not fetched at all.
+  Future<List<({ContentPack pack, bool previewOnly})>> loadAllForPlay({
+    bool Function(PackEntry entry)? where,
+  }) async {
+    final wanted = [
+      for (final c in await catalog())
+        if (where == null || where(c.entry)) c,
+    ];
+    // Read together (a web build fetches each file), kept in catalog order.
+    final loaded = await Future.wait(wanted.map(loadForPlay));
+    return [for (final l in loaded) ?l];
   }
 
   /// Downloads a part. The full part of an extra pack needs a confirmed purchase; a preview

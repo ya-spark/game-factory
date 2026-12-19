@@ -267,13 +267,23 @@ class BuiltInContentSource implements ContentSource {
   final AssetLoader _load;
   final String root;
   final String appId;
-  ContentIndex? _index;
+  Future<ContentIndex>? _index;
 
-  Future<ContentIndex> _ensureIndex() async {
-    final cached = _index;
-    if (cached != null) return cached;
+  /// Packs already read, by id and part. A bundled file never changes while the app runs, so every
+  /// pack is fetched and parsed once however many callers ask (the web build reads each from the
+  /// network; before this each caller fetched it again).
+  final Map<String, Future<ContentPack?>> _packCache = {};
+
+  /// One shared read of `index.json`, even when callers ask at the same time.
+  Future<ContentIndex> _ensureIndex() =>
+      (_index ??= _readIndex()).catchError((Object e, StackTrace st) {
+        _index = null; // a failed read is tried again next time
+        throw e;
+      });
+
+  Future<ContentIndex> _readIndex() async {
     final bytes = await _load('${root}index.json');
-    return _index = bytes == null
+    return bytes == null
         ? ContentIndex.empty(appId)
         : ContentIndex.parse(bytes);
   }
@@ -289,6 +299,18 @@ class BuiltInContentSource implements ContentSource {
     String id, {
     PackPart part = PackPart.full,
   }) async {
+    final key = '$id/${part.name}';
+    final cached = _packCache[key];
+    if (cached != null) return cached;
+    final read = _readPack(id, part);
+    _packCache[key] = read;
+    // A pack that could not be read (missing, failed check) is asked for again next time.
+    final ok = await read.then((p) => p != null, onError: (_) => false);
+    if (!ok) _packCache.remove(key);
+    return read;
+  }
+
+  Future<ContentPack?> _readPack(String id, PackPart part) async {
     final entry = (await _ensureIndex()).pack(id);
     final ref = entry?.fileFor(part);
     if (entry == null || ref == null) return null;
