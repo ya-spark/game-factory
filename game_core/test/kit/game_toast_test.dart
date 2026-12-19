@@ -42,8 +42,10 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
     expect(find.byKey(GameToastIds.toast), findsOneWidget);
     expect(find.text("Let's try a bit easier"), findsOneWidget);
-    await t.tapAt(const Offset(200, 100)); // the game area outside the toast
+    // a plain toast takes no touches: a tap on the toast itself reaches the game below
+    await t.tapAt(t.getCenter(find.byKey(GameToastIds.toast)));
     expect(taps, 1);
+    expect(find.byKey(GameToastIds.close), findsNothing);
     await t.pump(const Duration(seconds: 3));
     expect(find.byKey(GameToastIds.toast), findsNothing);
     set(() {});

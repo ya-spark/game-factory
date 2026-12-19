@@ -132,12 +132,17 @@ class QuizSession {
   /// Settable so the container can point it at a new difficulty or activity mid-run.
   SessionRefill? refill;
 
+  /// Counts how often the container moved the run (see [replaceQueue]); a game that keeps a window of the last answers
+  /// starts it afresh when this changes.
+  int queueEpoch = 0;
+
   /// True when the container can supply more questions.
   bool get endless => refill != null;
 
   /// Drops the questions not asked yet and asks the refill for new ones: the container moved the run to another
   /// difficulty or activity (the struggle ladder). Returns how many questions are queued now.
   int replaceQueue({int count = kNoRepeatWindow}) {
+    queueEpoch++;
     if (_index < items.length) items.removeRange(_index, items.length);
     return extend(count: count);
   }

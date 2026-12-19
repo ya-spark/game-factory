@@ -226,9 +226,10 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
         if (!_reduce) _fx.shakeScreen();
       case DoorOutcome.right:
         _reader?.stop();
+        final moved = _s.queueEpoch;
         final r = _s.answer(correct: p.clean, timedOut: false);
         widget.onAnswered?.call(r, _s);
-        _noteAnswer(p.clean);
+        _noteAnswer(p.clean, moved);
         _result = r;
         if (!_reduce) {
           _fx.floatText('+${p.gained}', p.index, DrColors.gold);
@@ -237,9 +238,10 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
         _advanceIn = 0.9;
       case DoorOutcome.wrong:
         _reader?.stop();
+        final moved = _s.queueEpoch;
         final r = _s.answer(correct: false, timedOut: false);
         widget.onAnswered?.call(r, _s);
-        _noteAnswer(false);
+        _noteAnswer(false, moved);
         _result = r;
         if (!_reduce) {
           _fx.shakeScreen();
@@ -252,8 +254,11 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
 
   /// One answer into the run window; tops up the questions of an endless run and sees whether the pass was reached
   /// (here or in the container's progress, which shows as a next-topic proposal).
-  void _noteAnswer(bool correct) {
-    _window = _window.answer(correct);
+  void _noteAnswer(bool correct, int epochBefore) {
+    // The container moved the run (a lower difficulty, another activity): the window starts afresh there.
+    _window = _s.queueEpoch != epochBefore
+        ? const DifficultyRecord()
+        : _window.answer(correct);
     if (_s.endless && _s.total - _s.index < 3) _s.extend();
     final flow = RoundFlowScope.maybeOf(context);
     if (_window.complete || (flow?.proposal != null)) _passed = true;

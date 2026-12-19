@@ -32,14 +32,16 @@ class GameToastMessage {
   final Duration duration;
 }
 
-/// Draws [message] near the bottom centre of the area it sits in and hides it after its duration. Only the pill itself
-/// takes touches; everything around it still reaches the game. Put it in a [Stack] over the game.
+/// Draws [message] near the bottom (or, with [top], the top) centre of the area it sits in and hides it after its
+/// duration. A plain toast takes no touches at all (they pass through to the game below it); a toast with a button takes
+/// touches on its own pill only. Put it in a [Stack] over the game.
 class GameToastLayer extends StatefulWidget {
   const GameToastLayer({
     super.key,
     required this.message,
     required this.onHidden,
     this.bottom = 84,
+    this.top,
   });
 
   /// The toast to show, or null for none.
@@ -48,8 +50,12 @@ class GameToastLayer extends StatefulWidget {
   /// The toast hid (time ran out or the close button): the container drops the message.
   final void Function(int id) onHidden;
 
-  /// Distance from the bottom edge of the layer.
+  /// Distance from the bottom edge of the layer (used when [top] is null).
   final double bottom;
+
+  /// Distance from the top edge: the toast sits at the top instead of the bottom (a game whose lower area holds
+  /// buttons, such as Door runner's wrong-answer pop-up).
+  final double? top;
 
   @override
   State<GameToastLayer> createState() => _GameToastLayerState();
@@ -101,9 +107,12 @@ class _GameToastLayerState extends State<GameToastLayer> {
     return Positioned(
       left: 12,
       right: 12,
-      bottom: widget.bottom,
+      top: widget.top,
+      bottom: widget.top == null ? widget.bottom : null,
       child: Align(
-        alignment: Alignment.bottomCenter,
+        alignment: widget.top == null
+            ? Alignment.bottomCenter
+            : Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: TweenAnimationBuilder<double>(
@@ -120,63 +129,79 @@ class _GameToastLayerState extends State<GameToastLayer> {
             child: Semantics(
               liveRegion: true,
               container: true,
-              child: Material(
-                key: GameToastIds.toast,
-                color: const Color(0xF2201A4D),
-                elevation: 6,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  side: const BorderSide(color: Color(0xFFB9A8FF), width: 1.2),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          m.text,
-                          key: GameToastIds.text,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
-                          ),
-                        ),
-                      ),
-                      if (m.actionLabel != null) ...[
-                        const SizedBox(width: 8),
-                        TextButton(
-                          key: GameToastIds.action,
-                          style: TextButton.styleFrom(
-                            foregroundColor: const Color(0xFFFFD66B),
-                            minimumSize: const Size(48, 40),
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                          ),
-                          onPressed: () {
-                            widget.onHidden(m.id);
-                            m.onAction?.call();
-                          },
+              child: IgnorePointer(
+                ignoring: m.actionLabel == null,
+                child: Material(
+                  key: GameToastIds.toast,
+                  color: const Color(0xF2201A4D),
+                  elevation: 6,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                    side: const BorderSide(
+                      color: Color(0xFFB9A8FF),
+                      width: 1.2,
+                    ),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      6,
+                      m.actionLabel == null ? 16 : 6,
+                      6,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
                           child: Text(
-                            m.actionLabel!,
-                            style: const TextStyle(fontWeight: FontWeight.w800),
+                            m.text,
+                            key: GameToastIds.text,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                            ),
                           ),
                         ),
+                        if (m.actionLabel != null) ...[
+                          const SizedBox(width: 8),
+                          TextButton(
+                            key: GameToastIds.action,
+                            style: TextButton.styleFrom(
+                              foregroundColor: const Color(0xFFFFD66B),
+                              minimumSize: const Size(48, 40),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                            ),
+                            onPressed: () {
+                              widget.onHidden(m.id);
+                              m.onAction?.call();
+                            },
+                            child: Text(
+                              m.actionLabel!,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (m.actionLabel != null)
+                          IconButton(
+                            key: GameToastIds.close,
+                            tooltip: 'Close',
+                            iconSize: 18,
+                            visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints(
+                              minWidth: 40,
+                              minHeight: 40,
+                            ),
+                            color: Colors.white70,
+                            onPressed: () => widget.onHidden(m.id),
+                            icon: const Icon(Icons.close),
+                          ),
                       ],
-                      IconButton(
-                        key: GameToastIds.close,
-                        tooltip: 'Close',
-                        iconSize: 18,
-                        visualDensity: VisualDensity.compact,
-                        constraints: const BoxConstraints(
-                          minWidth: 40,
-                          minHeight: 40,
-                        ),
-                        color: Colors.white70,
-                        onPressed: () => widget.onHidden(m.id),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),

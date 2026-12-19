@@ -203,7 +203,9 @@ void main() {
       );
       s.answer(correct: true);
       s.answer(correct: true);
+      expect(s.queueEpoch, 0);
       expect(s.replaceQueue(count: 4), 4);
+      expect(s.queueEpoch, 1);
       expect(s.items.length, 6);
       expect(s.current!.id, 'q.100');
     });
