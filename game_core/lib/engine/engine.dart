@@ -21,6 +21,7 @@ export 'content/mastery.dart';
 export 'content/models.dart';
 export 'content/numeric.dart';
 export 'content/pool_report.dart';
+export 'content/pool_rotation.dart';
 export 'content/progress.dart';
 export 'content/repository.dart';
 export 'content/skills.dart';

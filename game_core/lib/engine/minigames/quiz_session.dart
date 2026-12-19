@@ -153,12 +153,20 @@ class QuizSession {
     final r = refill;
     if (r == null) return 0;
     final from = _index - kNoRepeatWindow < 0 ? 0 : _index - kNoRepeatWindow;
-    final avoid = {
-      for (final p in items.sublist(from, _index.clamp(0, items.length))) p.id,
-    };
+    // Oldest first, each id at its LATEST place (a small pool meets the same id twice), so a draw that has to let the old
+    // ones go keeps the newest out and never repeats a question straight away.
+    final avoid = <String>{};
+    void note(String id) {
+      avoid.remove(id);
+      avoid.add(id);
+    }
+
+    for (final p in items.sublist(from, _index.clamp(0, items.length))) {
+      note(p.id);
+    }
     // Questions already queued but not asked yet are not repeated either.
     for (var i = _index; i < items.length; i++) {
-      avoid.add(items[i].id);
+      note(items[i].id);
     }
     final more = r(count, avoid);
     items.addAll(more);

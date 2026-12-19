@@ -57,6 +57,9 @@ class DoorRaceState {
 
   /// 0 at the horizon, 1 at the runner line.
   double approach = 0;
+
+  /// Everything [approach] has moved since the race began: the floor lines are drawn from it (same speed as the doors).
+  double travel = 0;
   bool paused = false;
   DoorPhase phase = DoorPhase.idle;
 
@@ -132,7 +135,9 @@ class DoorRaceState {
   /// locked out. Two right players on one door both score (a photo finish).
   List<RacePick> tick(double dt) {
     if (!_live) return const [];
+    final before = approach;
     approach = min(1.0, approach + dt / settings.approachSeconds);
+    travel += approach - before;
     if (approach < 1 || waits) return const [];
     final picks = <RacePick>[];
     final right = <int>[];

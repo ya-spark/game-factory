@@ -81,6 +81,15 @@ class DoorRunnerScreen extends StatefulWidget {
   State<DoorRunnerScreen> createState() => _DoorRunnerScreenState();
 }
 
+/// The words of the wrong-answer feedback (kind, no scolding, no people or animals): a wrong pick says so and gives the
+/// right answer; time running out says that instead, so the player knows which one it was.
+abstract final class DoorRunnerWords {
+  static String wrongAnswer(String right) =>
+      'That was not the right answer. The right answer is $right.';
+  static String tooSlow(String right) =>
+      'A little too slow this time. The right answer is $right.';
+}
+
 enum _Phase { intro, play, results }
 
 class _DoorRunnerScreenState extends State<DoorRunnerScreen>
@@ -96,6 +105,9 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
   Duration _last = Duration.zero;
   String _question = '';
   AnswerResult? _result;
+
+  /// The wrong answer came from the doors reaching the runner (time ran out), not from a pick.
+  bool _timedOut = false;
   double? _advanceIn;
   double _resumeIn = 0;
   bool _dialogOpen = false;
@@ -239,7 +251,8 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
       case DoorOutcome.wrong:
         _reader?.stop();
         final moved = _s.queueEpoch;
-        final r = _s.answer(correct: false, timedOut: false);
+        _timedOut = p.timedOut;
+        final r = _s.answer(correct: false, timedOut: p.timedOut);
         widget.onAnswered?.call(r, _s);
         _noteAnswer(false, moved);
         _result = r;
@@ -405,6 +418,7 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
       ],
       lane: st.lane,
       approach: _reduce ? 1 : st.approach,
+      travel: _reduce ? 0 : st.travel,
       recent: _window.recent,
       score: st.run.score,
       streak: _older ? st.run.streak : null,
@@ -796,7 +810,12 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Not quite. The answer was $right.',
+              _timedOut
+                  ? DoorRunnerWords.tooSlow(right)
+                  : DoorRunnerWords.wrongAnswer(right),
+              key: _timedOut
+                  ? DoorRunnerIds.feedbackTimedOut
+                  : DoorRunnerIds.feedbackTitle,
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 18,

@@ -78,6 +78,7 @@ class DoorPick {
     required this.correctIndex,
     required this.gained,
     required this.clean,
+    this.timedOut = false,
   });
   final DoorOutcome outcome;
   final int index;
@@ -88,6 +89,9 @@ class DoorPick {
 
   /// Right with no wrong try before it (the evidence counts only these as right).
   final bool clean;
+
+  /// The question ended because the doors reached the runner, not because the player picked a door.
+  final bool timedOut;
 }
 
 class DoorRunnerState {
@@ -111,6 +115,11 @@ class DoorRunnerState {
 
   /// 0 at the horizon, 1 at the runner.
   double approach = 0;
+
+  /// Everything [approach] has moved since the run began (never reset between questions). The floor lines of the scene
+  /// are drawn from this one number, so they travel exactly as fast as the doors: same speed, same ramp, same slow
+  /// zone, and they stand still whenever the doors do (paused, rushing, answered).
+  double travel = 0;
   bool slow = false;
   bool paused = false;
   DoorPhase phase = DoorPhase.idle;
@@ -225,12 +234,14 @@ class DoorRunnerState {
       if (p == null || p.outcome == DoorOutcome.retry) rush = 0;
       return p;
     }
+    final before = approach;
     approach = min(1.0, approach + dt * speed / settings.approachSeconds);
-    if (approach >= 1 && !waits) return _pick(lane);
+    travel += approach - before;
+    if (approach >= 1 && !waits) return _pick(lane, timedOut: true);
     return null;
   }
 
-  DoorPick? _pick(int i) {
+  DoorPick? _pick(int i, {bool timedOut = false}) {
     if (!_live || i < 0 || i >= doors.length || disabled.contains(i)) {
       return null;
     }
@@ -270,6 +281,7 @@ class DoorRunnerState {
       correctIndex: right,
       gained: 0,
       clean: false,
+      timedOut: timedOut,
     );
   }
 }

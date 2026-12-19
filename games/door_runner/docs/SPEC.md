@@ -86,7 +86,7 @@ Expanded window (1024 px and wider)            Compact / medium window
 - A glowing scene, drawn in Flutter code (`door_runner_field.dart`) from a Figma design (file "Door runner UI", components Door
   and Runner). Gradient sky in three worlds (dusk, aurora, ember: Wingy's palettes, changing as the run goes on), twinkling
   stars, a moon with halo, hills and castle silhouettes, and a perspective floor with one lane per door, lane lines, cross
-  lines that scroll toward the runner (faster with the streak, slower while Down is held) and a dashed cyan runner line.
+  lines that travel with the doors (see "The floor moves with the doors") and a dashed cyan runner line.
 - Doors come out of the horizon and grow as they approach: stone arch, glowing panel (lilac idle, grey with a block icon wrong,
   green with a check right), label plaque and a key number; knob and highlight. Glow shadow on every door except a wrong one.
 - The runner is a round glowing critter (no person): halo, eyes, cheeks, smile, feet that bob; a fading trail behind it.
@@ -183,7 +183,7 @@ Expanded window (1024 px and wider)            Compact / medium window
 - Space or Enter starts and plays again (race), goes on after a question (race). While a question is open or the field runs, Space still pauses; it never both pauses and goes on.
 
 ## Wrong-answer pop-up keys (owner, 19 Dec 2026)
-- On the single-player wrong-answer feedback ("Not quite. The answer was ...") the Up arrow (the player's zap key, remappable) is the ONLY key of the Next / See results button. The button reads "Next (↑)" on a laptop or tablet window and plain "Next" on a phone (keyboard-tips rule). Space, Enter, Q and the door numbers do nothing while it shows (Space does not pause); Esc and L still work. Reason: the hand is already on the arrow keys to pick doors.
+- On the single-player wrong-answer feedback ("That was not the right answer. The right answer is ..." or "A little too slow this time. ...") the Up arrow (the player's zap key, remappable) is the ONLY key of the Next / See results button. The button reads "Next (↑)" on a laptop or tablet window and plain "Next" on a phone (keyboard-tips rule). Space, Enter, Q and the door numbers do nothing while it shows (Space does not pause); Esc and L still work. Reason: the hand is already on the arrow keys to pick doors.
 - One key-down is handled once: key repeats are dropped, so the Up press that closes the pop-up never also zaps in the next question; the next press does.
 - Not changed: the question dialog (1 to 4 answer, Q reads, Esc / Space / Enter go back), the start and results screens (Enter or Space), the pause screen (Esc / Space resume), and the two-player race (Enter or Space go on after a question; Up is a pick there).
 - Tests: `door_runner_keys_test.dart` (Up only, label, phone, no double handling).
@@ -222,3 +222,22 @@ Owner: "Remove the three hearts concept. Let the game keep going. Only when 8/10
 - **Hard-set difficulty or a hand-picked topic.** A student-fixed difficulty is never changed by the game: the toast OFFERS the lower difficulty with a button ("Go to easy"); ignored, it hides by itself and is offered again after 20 more answers. A hand-picked topic is never swapped for another without Auto select: at easy the activity is marked struggling and the toast says it was saved to come back to, and the run goes on.
 - **Race tie-break.** Level points in the two-player mode are broken by fewer wrong answers (`DoorRaceState.wrongOf`).
 - Tests: `test/door_runner_state_test.dart` (no hearts, wrong answers), `door_runner_screen_test.dart` (three wrong answers do not end the run; ends at 8 of the last 10 after 11 questions), `door_runner_ui_test.dart` (cue), `door_runner_race_test.dart` (tie-break); game_core `test/engine/struggle_test.dart`, `test/kit/game_toast_test.dart`.
+
+## What the feedback says (owner, 19 Dec 2026)
+- The wrong-answer pop-up no longer opens with "Not quite". It says which kind of miss it was, in kind words (no scolding, no people or animals), and always gives the right answer (`DoorRunnerWords` in `door_runner_screen.dart`):
+  - a wrong door picked: "That was not the right answer. The right answer is <answer>." (key `door_runner.feedback_title`);
+  - the doors reached the runner before a pick (time ran out; `DoorPick.timedOut`, set when the pick came from the doors arriving): "A little too slow this time. The right answer is <answer>." (key `door_runner.feedback_timed_out`). The answer is recorded as timed out (`QuizSession.answer(timedOut: true)`), so the shared skill evidence treats it as the shared rules do for a timeout.
+- The explanation line and the Next button (Up arrow only on a laptop, plain "Next" on a phone) are unchanged.
+
+## The floor moves with the doors (owner, 19 Dec 2026)
+- The cross lines of the floor used to run on their own clock (`dt * 0.35 * speed`) with their own curve, so they slid faster than the doors came and the floor looked as if it slid under the doors and the runner.
+- Now `DoorRunnerState.travel` (race: `DoorRaceState.travel`) is the sum of every `approach` step from the SAME `tick` that moves the doors (same speed: streak ramp and slow zone; same easing: depth `0.2 + 0.8 * approach`). The view carries it (`DoorRunnerView.travel`), and the painter puts floor line k at depth `(k * span / lines + 0.8 * travel) mod span` (`DoorRunnerGeometry.floorLineDepth`, the door depth uses the same 0.8). A floor line and a door at the same depth therefore move together, pixel for pixel.
+- It stands still exactly when the doors do: paused, while the runner rushes to a door, after the question is answered; it does not reset between questions. With reduced motion the doors wait at the runner line and the floor is still.
+- Tests: `test/door_runner_floor_test.dart` (a line moves by the depth a door moves on every tick at changing speeds; frozen when paused, rushing or answered; no reset; race; the painter gets the view's travel and has no clock of its own), `door_runner_screen_test.dart` (first question: the view's travel equals the doors' approach).
+
+## Which questions come (owner, 19 Dec 2026)
+- Why the same questions came round after round: the web shell started every round with an EMPTY history (`ChildProgress()`), so each round was an independent random draw. With a small pool that is nearly the same set each time: Year 7 "Decimals and percentages" holds 58 questions but only 12 are multiple choice that Door runner can show (5 easy, 5 medium, 2 hard), and a round is 10 questions, so any two rounds share at least 8. A hand-picked topic is also not counted (fewer than 20 per difficulty), so it was a plain round of 10.
+- Now one fair draw (`drawRotating` and `AskedOrder` in game_core `engine/content/pool_rotation.dart`; the shell keeps the order the student met the questions in for the whole visit): the WHOLE playable pool of the activity and difficulty is used; questions never met come first (random order), then the one met longest ago; nothing from the last 10 comes again while the pool is big enough; a pool smaller than the window lets the oldest of the last 10 go first but never repeats the question just asked. A new round starts from the same history (`ItemSelector` with the same order), so round after round goes through the pool before anything is shown again.
+- The pool is the container's job (it knows the activity and difficulty); the game only keeps asking the session. Real content, not code, limits how much variety a small pool can give: Door runner needs more multiple-choice questions in that activity.
+- Tests: game_core `test/engine/pool_rotation_test.dart` (big pool: no repeat within 10 and the whole pool before reuse; pool of 12 and 5: every item used, no question twice in a row, fair counts; `QuizSession.extend` over 60 answers), the shell `web_rotation_test.dart` (a pool of 12 over five real rounds: rounds differ, all 12 met, each asked 4 or 5 times).
+

@@ -30,6 +30,10 @@ abstract final class DoorRunnerIds {
   static const field = Key('door_runner.field');
   static const banner = Key('door_runner.banner');
   static const feedback = Key('door_runner.feedback');
+
+  /// The headline of the wrong-answer feedback: says it was a wrong answer, or that time ran out (door reached the runner).
+  static const feedbackTitle = Key('door_runner.feedback_title');
+  static const feedbackTimedOut = Key('door_runner.feedback_timed_out');
   static const next = Key('door_runner.next');
   static const results = Key('door_runner.results');
   static const stars = Key('door_runner.stars');

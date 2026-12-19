@@ -4,6 +4,8 @@ import 'package:game_core/engine/engine.dart';
 import 'package:game_core/kit/kit.dart' show RoundFlow, RoundFlowScope;
 import 'package:game_door_runner/door_runner.dart';
 import 'package:game_door_runner/src/ui/door_runner_extras.dart';
+import 'package:game_door_runner/src/ui/door_runner_field.dart'
+    show DoorRunnerField;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -243,7 +245,13 @@ void main() {
       await _run(t, 0.6); // the runner rushes to the door first
       await t.pump();
       expect(log.single.correct, isFalse);
-      expect(find.text('Not quite. The answer was Beta.'), findsOneWidget);
+      expect(find.byKey(DoorRunnerIds.feedbackTitle), findsOneWidget);
+      expect(find.byKey(DoorRunnerIds.feedbackTimedOut), findsNothing);
+      expect(
+        find.text('That was not the right answer. The right answer is Beta.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Not quite'), findsNothing);
       expect(find.text('Explained 1'), findsOneWidget);
       await t.tap(find.byKey(DoorRunnerIds.next));
       await t.pump();
@@ -263,6 +271,48 @@ void main() {
       );
       await _run(t, 13);
       expect(log, hasLength(1));
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'older: the doors reaching the runner say it was a little too slow, not that the answer was wrong',
+    (t) async {
+      await _size(t);
+      final log = <AnswerResult>[];
+      await _start(
+        t,
+        _screen(_session(), const MiniGameLevel.older(), log: log),
+      );
+      // The runner starts in the middle lane; make sure it does not stand at the right door.
+      if (_doorWith(t, 'Beta', 3) == 1) {
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await t.pump();
+      }
+      await _run(t, 13);
+      expect(log, hasLength(1));
+      expect(log.single.correct, isFalse);
+      expect(find.byKey(DoorRunnerIds.feedbackTimedOut), findsOneWidget);
+      expect(find.byKey(DoorRunnerIds.feedbackTitle), findsNothing);
+      expect(
+        find.text('A little too slow this time. The right answer is Beta.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('wrong'), findsNothing);
+      expect(find.textContaining('Not quite'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'the floor of the scene uses the same travel as the doors (first question: the same number)',
+    (t) async {
+      await _size(t);
+      await _start(t, _screen(_session(), const MiniGameLevel.older()));
+      await _run(t, 2);
+      final field = t.widget<DoorRunnerField>(find.byType(DoorRunnerField));
+      expect(field.view.approach, greaterThan(0));
+      expect(field.view.travel, closeTo(field.view.approach, 1e-9));
       await t.pumpWidget(const SizedBox());
     },
   );

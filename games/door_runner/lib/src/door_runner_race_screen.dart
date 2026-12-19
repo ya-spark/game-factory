@@ -267,6 +267,7 @@ class _DoorRunnerRaceScreenState extends State<DoorRunnerRaceScreen>
       locked1: _st.isLocked(1),
       locked2: _st.isLocked(2),
       approach: _reduce ? 1 : _st.approach,
+      travel: _reduce ? 0 : _st.travel,
       paused: _paused,
       answered: _st.questionOver,
       world: (_index ~/ 4) % DrColors.worlds.length,

@@ -45,6 +45,18 @@ class DoorRunnerGeometry {
 
   /// Depth of the doors for an approach of 0 (far) to 1 (at the runner).
   static double depth(double approach) => 0.2 + 0.8 * approach.clamp(0.0, 1.0);
+
+  /// How much depth a door covers for one unit of approach: the floor lines use the same rate.
+  static const double depthPerApproach = 0.8;
+
+  /// Number of cross lines on the floor and the depth span they repeat over (the horizon to a little past the runner).
+  static const int floorLines = 8;
+  static const double floorSpan = 1.12;
+
+  /// Depth of floor line [k] after the doors have travelled [travel] (the state's `travel`). The lines move down the
+  /// floor by exactly [depthPerApproach] per unit of door travel, so a line and a door at the same depth move together.
+  static double floorLineDepth(int k, double travel) =>
+      (k * floorSpan / floorLines + depthPerApproach * travel) % floorSpan;
 }
 
 /// The scene: sky details, floor, lanes and the doors coming down them, the runner at the
@@ -75,7 +87,6 @@ class _DoorRunnerFieldState extends State<DoorRunnerField>
   late final Ticker _ticker = createTicker(_tick);
   Duration _last = Duration.zero;
   double _time = 0;
-  double _scroll = 0;
 
   @override
   void initState() {
@@ -100,8 +111,6 @@ class _DoorRunnerFieldState extends State<DoorRunnerField>
     final dt = _last == Duration.zero ? 0.0 : (d - _last).inMicroseconds / 1e6;
     _last = d;
     _time += dt;
-    final v = widget.view;
-    if (!v.paused && !v.answered) _scroll += dt * 0.35 * v.speed;
     widget.fx?.age(dt);
     setState(() {});
   }
@@ -138,7 +147,7 @@ class _DoorRunnerFieldState extends State<DoorRunnerField>
                     g: g,
                     active: v.lane,
                     time: _time,
-                    scroll: _scroll,
+                    travel: v.travel,
                     world: v.world,
                   ),
                 ),
@@ -558,13 +567,13 @@ class ScenePainter extends CustomPainter {
     required this.g,
     required this.active,
     required this.time,
-    required this.scroll,
+    required this.travel,
     required this.world,
   });
   final DoorRunnerGeometry g;
   final int active;
   final double time;
-  final double scroll;
+  final double travel;
   final int world;
 
   static final List<(double, double, double)> _stars = () {
@@ -691,10 +700,10 @@ class ScenePainter extends CustomPainter {
         ..close(),
       Paint()..color = DrColors.cyan.withValues(alpha: 0.13),
     );
-    // Cross lines scroll toward the runner (speed feel).
-    for (var k = 0; k < 8; k++) {
-      final p = ((k / 8) + scroll) % 1.0;
-      final s = p * p * 1.12;
+    // Cross lines travel with the doors: same depth rate as a door, from the same `travel` number (never a clock of
+    // their own), so the floor does not slide under the doors and the runner.
+    for (var k = 0; k < DoorRunnerGeometry.floorLines; k++) {
+      final s = DoorRunnerGeometry.floorLineDepth(k, travel);
       final y = g.yAt(s);
       if (y > size.height || s < 0.02) continue;
       canvas.drawLine(

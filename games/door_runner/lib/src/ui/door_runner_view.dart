@@ -16,6 +16,7 @@ class DoorRunnerView {
     required this.doors,
     required this.lane,
     this.approach = 0,
+    this.travel = 0,
     this.recent,
     this.score = 0,
     this.streak,
@@ -38,6 +39,10 @@ class DoorRunnerView {
   /// How far the doors have come, 0 (top) to 1 (at the runner line).
   final double approach;
 
+  /// Total door travel since the run began (the state's `travel`): the floor lines move with it, so they keep the doors'
+  /// speed. 0 with reduced motion.
+  final double travel;
+
   /// The last answers of the run, oldest first, at most 10 (true = right): the "N of last 10" cue. Null: no cue (race).
   final List<bool>? recent;
   final int score;
@@ -51,7 +56,7 @@ class DoorRunnerView {
   /// Wingy's palettes.
   final int world;
 
-  /// 1 normally, 0.4 while Down is held; drives the floor scroll and the runner's stride.
+  /// 1 normally, 0.4 while Down is held; drives the runner's stride (the floor follows [travel]).
   final double speed;
 
   /// How far the runner has rushed up to its door: 0 at the runner line, 1 at the door's foot.
@@ -66,6 +71,7 @@ class DoorRunnerView {
   DoorRunnerView copyWith({
     int? lane,
     double? approach,
+    double? travel,
     bool? paused,
     List<DoorView>? doors,
     double? speed,
@@ -76,6 +82,7 @@ class DoorRunnerView {
     doors: doors ?? this.doors,
     lane: lane ?? this.lane,
     approach: approach ?? this.approach,
+    travel: travel ?? this.travel,
     recent: recent,
     score: score,
     streak: streak,
