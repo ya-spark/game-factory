@@ -74,7 +74,7 @@ class DoorRunnerFrame extends StatelessWidget {
                     ),
                     if (hints != null)
                       hints!
-                    else if (wide)
+                    else if (wide && keyHintsVisible(context))
                       const DoorRunnerKeyHints()
                     else
                       slowZone,

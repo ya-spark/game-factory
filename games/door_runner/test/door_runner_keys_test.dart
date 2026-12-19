@@ -42,6 +42,8 @@ QuizSession _session({int year = 3}) {
   );
 }
 
+Size _viewSize = const Size(420, 900);
+
 Widget _app(Widget child, {double scale = 1, bool reduce = false}) =>
     MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -49,7 +51,7 @@ Widget _app(Widget child, {double scale = 1, bool reduce = false}) =>
         data: MediaQueryData(
           textScaler: TextScaler.linear(scale),
           disableAnimations: reduce,
-          size: const Size(420, 900),
+          size: _viewSize,
         ),
         child: child,
       ),
@@ -63,6 +65,7 @@ Future<void> _run(WidgetTester t, double seconds) async {
 }
 
 Future<void> _size(WidgetTester t, [double w = 420, double h = 900]) async {
+  _viewSize = Size(w, h);
   t.view.physicalSize = Size(w, h);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.resetPhysicalSize);
@@ -115,7 +118,7 @@ void main() {
   testWidgets(
     'B-16: Enter starts a one-player game from the start screen; the Start button shows its keys',
     (t) async {
-      await _size(t);
+      await _size(t, 900, 700); // a laptop window: keyboard tips show
       await t.pumpWidget(
         _app(_screen(_session(year: 1), const MiniGameLevel.younger())),
       );
@@ -160,7 +163,7 @@ void main() {
   testWidgets(
     'the question dialog: 1 to 4 answer, Esc goes back; its buttons show the keys',
     (t) async {
-      await _size(t);
+      await _size(t, 900, 700); // a laptop window: keyboard tips show
       final log = <AnswerResult>[];
       await _start(
         t,
@@ -186,7 +189,7 @@ void main() {
   testWidgets(
     'the pause screen and the exit button show their keys; L leaves',
     (t) async {
-      await _size(t);
+      await _size(t, 900, 700); // a laptop window: keyboard tips show
       var left = 0;
       await _start(
         t,

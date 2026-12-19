@@ -5,6 +5,8 @@ library;
 
 import 'package:flutter/widgets.dart';
 
+import 'next_up.dart';
+
 /// The container side of the results screen. The web shell implements it (it knows the games list, the child's year
 /// and where the browser keeps the stars); a game only asks.
 abstract class RoundFlow extends ChangeNotifier {
@@ -17,6 +19,14 @@ abstract class RoundFlow extends ChangeNotifier {
 
   /// Opens the next game, for the child's year.
   void playNext();
+
+  /// What to propose after a PASSED round (8 of 10): the next activity in the same game, or only when this game has
+  /// none, an activity in another game (see [proposeNextUp]). Null when the container has no activities (the puzzle
+  /// games, the apps) or nothing is left: the results then offer [nextGameTitle] as before.
+  NextUp? get nextUp => null;
+
+  /// Opens [nextUp] (the shell starts that activity, in this game or the other one).
+  void playNextUp() {}
 
   /// Starts another round of this game.
   void playAgain();

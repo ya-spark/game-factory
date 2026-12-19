@@ -165,7 +165,7 @@ Future<int?> showDoorRunnerQuestionDialog(
                       ),
                       if (onSpeak != null)
                         Tooltip(
-                          message: 'Read aloud (Q)',
+                          message: hintedLabel(context, 'Read aloud', 'Q'),
                           child: TextButton.icon(
                             key: DoorRunnerIds.questionSpeak,
                             onPressed: onSpeak,
@@ -173,9 +173,9 @@ Future<int?> showDoorRunnerQuestionDialog(
                               Icons.volume_up,
                               color: DrColors.cyan,
                             ),
-                            label: const Text(
-                              'Q',
-                              style: TextStyle(color: Colors.white70),
+                            label: Text(
+                              keyHintsVisible(context) ? 'Q' : 'Read aloud',
+                              style: const TextStyle(color: Colors.white70),
                             ),
                           ),
                         ),
@@ -195,23 +195,25 @@ Future<int?> showDoorRunnerQuestionDialog(
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Container(
-                              width: 30,
-                              height: 30,
-                              alignment: Alignment.center,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Color(0x33FFFFFF),
-                              ),
-                              child: Text(
-                                '${i + 1}',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
+                            if (keyHintsVisible(context)) ...[
+                              Container(
+                                width: 30,
+                                height: 30,
+                                alignment: Alignment.center,
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Color(0x33FFFFFF),
+                                ),
+                                child: Text(
+                                  '${i + 1}',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 12),
+                              const SizedBox(width: 12),
+                            ],
                             Flexible(
                               child: Text(
                                 answers[i],
@@ -230,7 +232,11 @@ Future<int?> showDoorRunnerQuestionDialog(
                     key: DoorRunnerIds.questionBack,
                     onPressed: () => Navigator.of(ctx).pop(),
                     child: Text(
-                      'Back to the game (Esc / Space / Enter)',
+                      hintedLabel(
+                        context,
+                        'Back to the game',
+                        'Esc / Space / Enter',
+                      ),
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.8),
                         fontSize: 16,

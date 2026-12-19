@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:game_core/kit/keys/key_labels.dart';
 
 import '../door_runner_ids.dart';
 import 'door_runner_style.dart';
@@ -109,7 +110,7 @@ class DoorRunnerPauseOverlay extends StatelessWidget {
               key: DoorRunnerIds.resume,
               colors: const [Color(0xFFFFB02E), Color(0xFFFF6B3D)],
               onPressed: onResume,
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.play_arrow, color: Colors.white),
@@ -118,7 +119,7 @@ class DoorRunnerPauseOverlay extends StatelessWidget {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        'Resume (Esc / Space)',
+                        hintedLabel(context, 'Resume', 'Esc / Space'),
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 20,
@@ -136,7 +137,7 @@ class DoorRunnerPauseOverlay extends StatelessWidget {
             key: DoorRunnerIds.quit,
             onPressed: onQuit,
             child: Text(
-              'Quit (L)',
+              hintedLabel(context, 'Quit', 'L'),
               style: TextStyle(
                 color: Colors.white.withValues(alpha: 0.8),
                 fontSize: 16,

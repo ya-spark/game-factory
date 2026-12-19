@@ -354,6 +354,8 @@ class _FlashReviewScreenState extends State<FlashReviewScreen> {
         key: GameIds.mgResults(_g),
         gameId: _g,
         stars: roundStars(correct: r.known, total: r.total),
+        correct: r.known,
+        total: r.total,
         headline: 'Review finished',
         detail: r.notYet > 0
             ? 'You knew ${r.known} of ${r.total}. ${r.notYet} will come back.'

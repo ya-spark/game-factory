@@ -150,16 +150,19 @@ void main() {
       expect(log, isEmpty);
       final wrong = _doorWith(t, 'Beta', 2) == 0 ? 1 : 0;
       await t.tap(find.byKey(DoorRunnerIds.door(wrong)));
+      await _run(t, 0.6); // the runner rushes to the door first
       await t.pump();
       expect(log, isEmpty);
       // Right door: answered, but with a wrong try first: no first-pass star.
       await t.tap(find.byKey(DoorRunnerIds.door(_doorWith(t, 'Beta', 2))));
+      await _run(t, 0.6); // the runner rushes to the door first
       await t.pump();
       expect(log, hasLength(1));
       expect(log.first.stars, 0);
       for (var q = 1; q < 4; q++) {
         await _run(t, 1); // right answers move on by themselves
         await t.tap(find.byKey(DoorRunnerIds.door(_doorWith(t, 'Beta', 2))));
+        await _run(t, 0.6); // the runner rushes to the door first
         await t.pump();
       }
       expect(log, hasLength(4));
@@ -184,6 +187,7 @@ void main() {
       expect(find.byKey(DoorRunnerIds.hearts), findsOneWidget);
       final wrong = _doorWith(t, 'Beta', 3) == 0 ? 1 : 0;
       await t.tap(find.byKey(DoorRunnerIds.door(wrong)));
+      await _run(t, 0.6); // the runner rushes to the door first
       await t.pump();
       expect(log.single.correct, isFalse);
       expect(find.text('Not quite. The answer was Beta.'), findsOneWidget);
@@ -225,6 +229,7 @@ void main() {
     for (var q = 0; q < 3; q++) {
       final wrong = _doorWith(t, 'Beta', 3) == 0 ? 1 : 0;
       await t.tap(find.byKey(DoorRunnerIds.door(wrong)));
+      await _run(t, 0.6); // the runner rushes to the door first
       await t.pump();
       await t.tap(find.byKey(DoorRunnerIds.next));
       await t.pump();
@@ -362,6 +367,7 @@ void main() {
           await t.pump(const Duration(milliseconds: 500));
           expect(t.takeException(), isNull);
           await t.tap(find.byKey(DoorRunnerIds.door(0)));
+          await _run(t, 0.6); // the runner rushes to the door first
           await t.pump();
           expect(t.takeException(), isNull);
           await t.pumpWidget(const SizedBox());

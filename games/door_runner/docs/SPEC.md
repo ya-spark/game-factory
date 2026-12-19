@@ -41,9 +41,14 @@ Status: BUILT (owner, 2026-11-21); being completed (owner, 19 Dec 2026): orienta
 | Enter or Q | Open the question dialog (pauses) |
 | 1 to 4 | Zap that door directly, from any lane |
 | Esc | Pause (never exits by itself) |
-| Touch | Swipe left or right to move; tap a door to zap it; hold the slow zone (bottom bar) to slow |
+| Touch: tap a lane | The runner moves to that lane (empty part of the lane, not a door) |
+| Touch: tap a door | The runner moves to that door's lane and RUSHES up the lane to the door (0.4 s, `DoorRunnerState.rushSeconds`); the door is picked when the runner arrives, not on the tap. The doors hold still during the rush. A greyed-out door cannot be tapped |
+| Touch: swipe up on a lane | ZAP: the runner goes to that lane and dashes to its door (0.12 s, `zapSeconds`); the lane is the one where the swipe started, also when it started on a door |
+| Touch: swipe left or right | Move one lane |
+| Touch: hold the slow zone (bottom bar) | Slow the doors |
 | Tab, Enter | Every door and button is also a focusable, keyboard-activatable control |
 
+- Rush and zap end in the normal pick: a right door scores and a wrong door follows the level's wrong-door rule. While the question pop-up is open or the game is paused a rush stops where it is (the runner, doors, count-in and the next-question timer all hold) and carries on when the game resumes. A key zap (Up, 1 to 4) during a rush ends the rush and picks at once. With reduced motion there is no rush: a tap on a door or a swipe up picks at once.
 - Zap on a wrong door follows the level's wrong-door rule above.
 - Pause is also automatic when the app goes to the background. Resume gives a 3-2-1 count-in at the older level only.
 - A key hint line under the field lists the keys; it is hidden when the window is compact (touch).
@@ -54,7 +59,7 @@ Status: BUILT (owner, 2026-11-21); being completed (owner, 19 Dec 2026): orienta
 - The dialog shows only the question in large text and the answers as large buttons (same text as on the doors, in the
   door order, each with its number). Choosing one acts as a zap on that door and closes the dialog. "Back to the game"
   closes it without choosing. A speaker button reads the question aloud (reader from `ServicesScope`).
-- Nothing moves behind it. Closing it resumes (count-in at the older level).
+- Nothing moves behind it: the runner, the doors, a rush in progress, the count-in and the advance timer are all held while the pop-up is open (owner, 19 Dec 2026: "the runner should pause with that pop up open, till the user closes the pop up"). Closing it resumes (count-in at the older level).
 
 ### Layout and placements
 ```
@@ -184,3 +189,13 @@ Expanded window (1024 px and wider)            Compact / medium window
 
 - Intro: the big button reads "Start (Enter)"; Enter and Space start, Esc exits. On the web the how-to is a one-line banner over the intro, not a blocking dialog; "Rules" stays on the bar.
 - Results on the web: the results screen is the shared one of game_core (`RoundResults`): 1 to 3 stars (a finished round earns at least 1), the score, a streak line, one big "Next game: <title> (Enter)" button, "Play again (R)" and "Done (Esc)"; no store buttons (coins, Continue, Remove ads, leaderboards); the stars and score are kept for the landing cards and My stars. Without a web container (the apps) the game keeps its own results.
+
+## Keyboard tips only where a keyboard is likely (owner, 19 Dec 2026)
+- "In any game, don't show the keyboard related tips when played in mobile screen (app or web)." Keyboard tips are: key names printed on buttons ("Start (Enter / Space)", "Resume (Esc / Space)", "Quit (L)", "Back to the game (Esc / Space / Enter)", "Done (Esc)", "Next game: X (Enter)"), the key caps under the exit and pause buttons, the key hint line under the field, the key number on each door and the number on each answer button in the question dialog, and the "Q" beside the read-aloud button (which reads "Read aloud" instead).
+- One rule in one place: `keyHintsVisible(context)` in `game_core/lib/kit/keys/key_labels.dart` (pure form `keyHintsVisibleFor(Size)`): tips show only when the window's SHORTER side is 600 dp or more (a laptop, desktop or big tablet window); a phone in either orientation (390x844, 844x390), web or app, shows none. `hintedLabel(context, label, keys)` and `keyedLabel(..., respectTouch: true)` print the label without the key on a phone. The keys keep working everywhere; only the tips go.
+- Door runner follows the rule on every screen it draws (start, play, pause, question dialog, results, which uses the shared `RoundResults`). Other games follow it when they are next reworked.
+- Tests: `K1` (390x844: no tips) and `K2` (1280x720: tips) in `test/door_runner_rush_test.dart`; the rule at its edges in `game_core/test/kit/key_hints_test.dart`.
+
+## Next topic after a pass (owner, 19 Dec 2026)
+- Owner: "When the student passes an activity (8/10), then propose the next topic which can run in the same game. If there is no activity for the same game, then only propose a topic with other game. This logic should be consistent across the games."
+- The game does not decide this. It gives the shared results screen `correct` and `total`; a round with at least 8 right in 10 (the same share from 5 answers, `roundPassed`) is passed, and the results then show "Next topic: <activity> (Enter)" from the container's `RoundFlow.nextUp`. The rule is `proposeNextUp` in `game_core/lib/kit/results/next_up.dart` (pure Dart): the first activity after the current one in activity order that is not done and that THIS game can run; only when there is none, the first such activity that another game can run, shown as "Next topic: <activity>, in <Game> (Enter)". A round not passed, or a container with no topics, keeps the old "Next game" button. Door runner passes `correct` and `total` to `RoundResults`; so do Bridge builder, Domino chain, Flash review, Judge bot, Word grid and the shared quiz games.

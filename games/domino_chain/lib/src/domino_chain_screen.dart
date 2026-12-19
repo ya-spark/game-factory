@@ -925,6 +925,8 @@ class _DominoChainScreenState extends State<DominoChainScreen>
         key: GameIds.mgResults(_g),
         gameId: _g,
         stars: roundStars(correct: r.correct, total: r.answered),
+        correct: r.correct,
+        total: r.answered,
         score: _score,
         headline: 'Round finished',
         detail: '${r.correct} of ${r.answered} right first time',

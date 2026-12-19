@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import 'package:game_core/kit/keys/key_labels.dart';
+
 import '../door_runner_ids.dart';
 import 'door_runner_fx.dart';
 import 'door_runner_style.dart';
@@ -31,6 +33,13 @@ class DoorRunnerGeometry {
   double get sMax => (size.height - horizon) / (runnerLine - horizon);
   double laneCenter(int i, double s) =>
       cx - halfWidth(s) + (2 * halfWidth(s) / lanes) * (i + 0.5);
+
+  /// The lane under x (field coordinates) for a field [width] with [lanes] lanes: the lane rectangles of the field
+  /// (each [width] / [lanes] wide, centred on the lane), clamped to the edges.
+  static int laneAt(double x, double width, int lanes) {
+    if (lanes <= 0 || width <= 0) return 0;
+    return (x / (width / lanes)).floor().clamp(0, lanes - 1);
+  }
 
   /// Depth of the doors for an approach of 0 (far) to 1 (at the runner).
   static double depth(double approach) => 0.2 + 0.8 * approach.clamp(0.0, 1.0);
@@ -201,6 +210,13 @@ class _DoorRunnerFieldState extends State<DoorRunnerField>
         ? Duration.zero
         : const Duration(milliseconds: 160);
     final sz = r.size;
+    // A rush carries the runner (and its trail) up the lane to the foot of its door.
+    final up = widget.reduceMotion
+        ? 0.0
+        : (g.runnerLine - g.yAt(DoorRunnerGeometry.depth(v.approach))) *
+              v.rush.clamp(0.0, 1.0);
+    Widget lift(Widget c) =>
+        up == 0 ? c : Transform.translate(offset: Offset(0, -up), child: c);
     return [
       for (final (dy, a, t) in [
         (sz * 0.62, 0.28, sz * 0.5),
@@ -212,10 +228,12 @@ class _DoorRunnerFieldState extends State<DoorRunnerField>
           top: g.runnerLine + sz * 0.5 + dy - t / 2,
           width: t,
           height: t,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: r.tint.withValues(alpha: a),
+          child: lift(
+            DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: r.tint.withValues(alpha: a),
+              ),
             ),
           ),
         ),
@@ -226,23 +244,25 @@ class _DoorRunnerFieldState extends State<DoorRunnerField>
         top: g.runnerLine + 4,
         width: sz,
         height: sz,
-        child: Opacity(
-          opacity: r.locked ? 0.4 : 1,
-          child: Semantics(
-            label: r.player == null
-                ? 'Runner in lane ${r.lane + 1} of $n'
-                : 'Player ${r.player} in lane ${r.lane + 1} of $n${r.locked ? ', locked out' : ''}',
-            child: CustomPaint(
-              key: r.player == null
-                  ? DoorRunnerIds.runner
-                  : (r.player == 1
-                        ? DoorRunnerIds.runner1
-                        : DoorRunnerIds.runner2),
-              painter: RunnerPainter(
-                time: _time,
-                speed: v.paused || r.locked ? 0 : v.speed,
-                tint: r.tint,
-                marker: r.player,
+        child: lift(
+          Opacity(
+            opacity: r.locked ? 0.4 : 1,
+            child: Semantics(
+              label: r.player == null
+                  ? 'Runner in lane ${r.lane + 1} of $n'
+                  : 'Player ${r.player} in lane ${r.lane + 1} of $n${r.locked ? ', locked out' : ''}',
+              child: CustomPaint(
+                key: r.player == null
+                    ? DoorRunnerIds.runner
+                    : (r.player == 1
+                          ? DoorRunnerIds.runner1
+                          : DoorRunnerIds.runner2),
+                painter: RunnerPainter(
+                  time: _time,
+                  speed: v.paused || r.locked ? 0 : v.speed,
+                  tint: r.tint,
+                  marker: r.player,
+                ),
               ),
             ),
           ),
@@ -383,28 +403,29 @@ class DoorWidget extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Positioned(
-                      left: 16,
-                      top: 212,
-                      width: 28,
-                      height: 28,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white.withValues(alpha: 0.22),
-                        ),
-                        child: Center(
-                          child: Text(
-                            '${index + 1}',
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
+                    if (keyHintsVisible(context))
+                      Positioned(
+                        left: 16,
+                        top: 212,
+                        width: 28,
+                        height: 28,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white.withValues(alpha: 0.22),
+                          ),
+                          child: Center(
+                            child: Text(
+                              '${index + 1}',
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
                     if (off)
                       const Positioned(
                         right: 14,

@@ -549,6 +549,8 @@ class _WordGridScreenState extends State<WordGridScreen>
         key: GameIds.mgResults(_g),
         gameId: _g,
         stars: roundStars(correct: r.correct, total: r.answered),
+        correct: r.correct,
+        total: r.answered,
         score: _score,
         headline: 'Round finished',
         detail: '${r.correct} of ${r.answered} words found',

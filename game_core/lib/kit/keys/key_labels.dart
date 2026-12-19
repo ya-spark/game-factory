@@ -5,6 +5,23 @@ import 'game_action.dart';
 import 'game_key_map.dart';
 import 'game_keys_scope.dart';
 
+/// True when keyboard tips (key names printed on buttons, the key hint line, door and answer numbers) are worth
+/// showing: the window's shorter side is at least 600 dp, so a laptop, desktop or big tablet window. A phone, in
+/// either orientation, web or app, shows none (owner, 19 Dec 2026: no keyboard tips on mobile screens in any game).
+/// The one place the rule lives; the keys themselves keep working everywhere.
+bool keyHintsVisible(BuildContext context) =>
+    keyHintsVisibleFor(MediaQuery.sizeOf(context));
+
+/// The same rule on a plain [Size] (tests, and code with no context).
+bool keyHintsVisibleFor(Size size) => size.shortestSide >= keyHintsMinShortSide;
+
+/// Shortest window side, in dp, from which keyboard tips show.
+const double keyHintsMinShortSide = 600;
+
+/// [label] with its key tips "Label (Esc / Space)" where keyboard tips show, plain [label] on a phone.
+String hintedLabel(BuildContext context, String label, String keys) =>
+    keyHintsVisible(context) ? withKey(label, keys) : label;
+
 /// "Next (Space)": the label of a button with the key that presses it (B-09: every button shows its key).
 String withKey(String label, String key) => '$label ($key)';
 
@@ -17,7 +34,10 @@ String keyedLabel(
   GameAction action, {
   int player = 1,
   bool alsoSpace = false,
+  bool respectTouch = false,
 }) {
+  // A game that follows the touch rule passes [respectTouch]: on a phone the label has no key tip.
+  if (respectTouch && !keyHintsVisible(context)) return label;
   final map = GameKeysScope.of(context);
   final key = keyLabel(
     map.primaryOf(KeySlot(action, action.shared ? 0 : player)),

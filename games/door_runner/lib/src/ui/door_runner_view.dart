@@ -24,6 +24,7 @@ class DoorRunnerView {
     this.answered = false,
     this.world = 0,
     this.speed = 1,
+    this.rush = 0,
     this.lane2,
     this.locked1 = false,
     this.locked2 = false,
@@ -55,6 +56,9 @@ class DoorRunnerView {
   /// 1 normally, 0.4 while Down is held; drives the floor scroll and the runner's stride.
   final double speed;
 
+  /// How far the runner has rushed up to its door: 0 at the runner line, 1 at the door's foot.
+  final double rush;
+
   /// Race: the second runner's lane (player 2); null in a one-player game. [lane] is player 1's.
   final int? lane2;
   final bool locked1;
@@ -68,6 +72,7 @@ class DoorRunnerView {
     List<DoorView>? doors,
     double? speed,
     int? world,
+    double? rush,
   }) => DoorRunnerView(
     question: question,
     doors: doors ?? this.doors,
@@ -81,6 +86,7 @@ class DoorRunnerView {
     answered: answered,
     world: world ?? this.world,
     speed: speed ?? this.speed,
+    rush: rush ?? this.rush,
     lane2: lane2,
     locked1: locked1,
     locked2: locked2,

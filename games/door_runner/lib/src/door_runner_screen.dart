@@ -99,6 +99,7 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
   double? _advanceIn;
   double _resumeIn = 0;
   bool _dialogOpen = false;
+  int? _swipeLane;
   bool _reduce = false;
   bool _scoreSent = false;
   bool _race = false;
@@ -181,6 +182,11 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
     _last = d;
     final st = _st;
     if (st == null || _phase != _Phase.play) return;
+    // The question pop-up holds the whole run: no doors, rush, count-in or advance timer move while it is open.
+    if (_dialogOpen) {
+      if (mounted) setState(() {});
+      return;
+    }
     if (_resumeIn > 0) {
       _resumeIn -= dt;
       if (_resumeIn <= 0) {
@@ -245,6 +251,30 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
     final p = st.zap(i);
     if (p != null) _handlePick(p);
     setState(() {});
+  }
+
+  /// A tap on a door: the runner moves to its lane and rushes up to it; the door is picked on arrival.
+  /// With reduced motion there is nothing to watch: the pick is at once.
+  void _rush(int i) {
+    final st = _st;
+    if (st == null || _phase != _Phase.play || _dialogOpen) return;
+    if (_reduce) return _zap(i);
+    setState(() => st.rushTo(i));
+  }
+
+  /// A swipe up on a lane: the runner zaps to the door of that lane (a short, fast rush).
+  void _zapLane(int i) {
+    final st = _st;
+    if (st == null || _phase != _Phase.play || _dialogOpen) return;
+    if (_reduce) return _zap(i);
+    setState(() => st.rushTo(i, fast: true));
+  }
+
+  /// A tap on a lane (not on a door): the runner moves to that lane.
+  void _goToLane(int i) {
+    final st = _st;
+    if (st == null || _phase != _Phase.play || _dialogOpen) return;
+    setState(() => st.goToLane(i));
   }
 
   void _move(int dir) {
@@ -352,6 +382,7 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
       answered: st.phase == DoorPhase.answered,
       world: (_s.index ~/ 4) % DrColors.worlds.length,
       speed: st.slow ? DoorRunSettings.slowFactor : 1,
+      rush: st.rush,
     );
   }
 
@@ -520,6 +551,7 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
                   'Start',
                   GameAction.action,
                   alsoSpace: true,
+                  respectTouch: true,
                 ),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
@@ -566,6 +598,8 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
         key: DoorRunnerIds.results,
         gameId: 'door_runner',
         stars: roundStars(correct: r.correct, total: r.answered),
+        correct: r.correct,
+        total: r.answered,
         score: score,
         headline: ended ? 'Good run!' : 'Round finished',
         detail: '${r.correct} of ${r.answered} right',
@@ -612,7 +646,13 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
           key: DoorRunnerIds.done,
           onPressed: widget.onExit,
           child: Text(
-            keyedLabel(context, 'Done', GameAction.action, alsoSpace: true),
+            keyedLabel(
+              context,
+              'Done',
+              GameAction.action,
+              alsoSpace: true,
+              respectTouch: true,
+            ),
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: Colors.white,
@@ -665,18 +705,35 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
           question: _question,
           onOpen: _openQuestion,
         ),
-        field: GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onHorizontalDragEnd: (d) {
-            final v = d.primaryVelocity ?? 0;
-            if (v.abs() > 120) _move(v < 0 ? -1 : 1);
+        field: LayoutBuilder(
+          builder: (context, box) {
+            final lanes = st.doors.length;
+            int laneOf(Offset p) =>
+                DoorRunnerGeometry.laneAt(p.dx, box.maxWidth, lanes);
+            return GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onHorizontalDragEnd: (d) {
+                final v = d.primaryVelocity ?? 0;
+                if (v.abs() > 120) _move(v < 0 ? -1 : 1);
+              },
+              // A swipe up zaps the runner to the door of the lane the swipe started in.
+              onVerticalDragStart: (d) => _swipeLane = laneOf(d.localPosition),
+              onVerticalDragEnd: (d) {
+                final lane = _swipeLane;
+                _swipeLane = null;
+                if (lane != null && (d.primaryVelocity ?? 0) < -250) {
+                  _zapLane(lane);
+                }
+              },
+              onTapUp: (d) => _goToLane(laneOf(d.localPosition)),
+              child: DoorRunnerField(
+                view: view,
+                fx: _fx,
+                reduceMotion: _reduce,
+                onZap: _rush,
+              ),
+            );
           },
-          child: DoorRunnerField(
-            view: view,
-            fx: _fx,
-            reduceMotion: _reduce,
-            onZap: (i) => _zap(i),
-          ),
         ),
         slowZone: DoorRunnerSlowZone(onSlow: _slow),
         overlay: overlay,
@@ -728,6 +785,7 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
                   last ? 'See results' : 'Next',
                   GameAction.action,
                   alsoSpace: true,
+                  respectTouch: true,
                 ),
                 style: const TextStyle(
                   color: Colors.white,

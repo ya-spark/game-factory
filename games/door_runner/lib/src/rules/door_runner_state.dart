@@ -129,6 +129,17 @@ class DoorRunnerState {
   /// The wrong door picked when the question ended (older level), for the view.
   int? missedIndex;
 
+  /// Seconds a runner takes to rush to a tapped door; a zap (swipe up) is the short one.
+  static const double rushSeconds = 0.4;
+  static const double zapSeconds = 0.12;
+
+  /// The door the runner is rushing to (null when not rushing), how far it has gone (0 at the
+  /// runner line, 1 at the door) and how long the whole rush takes. A rush ends in a pick of that
+  /// door; the doors hold still while it runs. The view keeps [rush] at 1 until the next question.
+  int? rushIndex;
+  double rush = 0;
+  double _rushFor = rushSeconds;
+
   bool get waits => doorsWait || settings.retry;
   bool get over => hearts != null && hearts! <= 0;
   int get correctIndex => doors.indexWhere((d) => d.correct);
@@ -148,16 +159,43 @@ class DoorRunnerState {
     slow = false;
     wrongTries = 0;
     missedIndex = null;
+    rushIndex = null;
+    rush = 0;
     disabled.clear();
     phase = DoorPhase.approaching;
   }
 
+  bool get rushing => rushIndex != null;
+
   void moveLeft() {
-    if (_live) lane = max(0, lane - 1);
+    if (_live && !rushing) lane = max(0, lane - 1);
   }
 
   void moveRight() {
-    if (_live) lane = min(doors.length - 1, lane + 1);
+    if (_live && !rushing) lane = min(doors.length - 1, lane + 1);
+  }
+
+  /// Puts the runner in lane [i] (a tap on a lane). Nothing happens while rushing or paused.
+  void goToLane(int i) {
+    if (_live && !rushing && i >= 0 && i < doors.length) lane = i;
+  }
+
+  /// The runner moves to door [i]'s lane and rushes up to the door; the pick happens on arrival
+  /// (in [tick]). [fast] is the zap (swipe up on a lane). Returns false when it cannot start
+  /// (paused, already rushing, no such door, a greyed-out door).
+  bool rushTo(int i, {bool fast = false}) {
+    if (!_live ||
+        rushing ||
+        i < 0 ||
+        i >= doors.length ||
+        disabled.contains(i)) {
+      return false;
+    }
+    lane = i;
+    rushIndex = i;
+    rush = 0;
+    _rushFor = fast ? zapSeconds : rushSeconds;
+    return true;
   }
 
   void setSlow(bool held) => slow = held;
@@ -165,12 +203,32 @@ class DoorRunnerState {
   void pause() => paused = true;
   void resume() => paused = false;
 
-  /// Zap: picks door [index], or the door in the runner's lane.
-  DoorPick? zap([int? index]) => _pick(index ?? lane);
+  /// Zap: picks door [index], or the door in the runner's lane, at once (a rush in progress ends).
+  DoorPick? zap([int? index]) {
+    if (!_live) return null;
+    final i = index ?? lane;
+    rushIndex = null;
+    rush = 0;
+    final p = _pick(i);
+    if (p != null && p.outcome != DoorOutcome.retry) {
+      lane = i; // the runner stands at the door it zapped
+      rush = 1;
+    }
+    return p;
+  }
 
   /// Moves the doors by [dt] seconds. At the older level a door arriving at the runner is picked.
   DoorPick? tick(double dt) {
     if (!_live) return null;
+    final to = rushIndex;
+    if (to != null) {
+      rush = min(1.0, rush + dt / _rushFor);
+      if (rush < 1) return null;
+      rushIndex = null;
+      final p = _pick(to);
+      if (p == null || p.outcome == DoorOutcome.retry) rush = 0;
+      return p;
+    }
     approach = min(1.0, approach + dt * speed / settings.approachSeconds);
     if (approach >= 1 && !waits) return _pick(lane);
     return null;

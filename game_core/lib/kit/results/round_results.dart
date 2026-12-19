@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'result_ids.dart';
+import '../keys/key_labels.dart';
+import 'next_up.dart';
 import 'round_flow.dart';
 
 /// The shared results screen of the web (B-20 point 5): 1 to 3 stars, the score, a streak line, one big "Next game"
@@ -27,6 +29,8 @@ class RoundResults extends StatefulWidget {
     this.roundStreak,
     this.onAgain,
     this.starsMax = 3,
+    this.correct,
+    this.total,
     this.extra,
     this.framed = true,
   });
@@ -44,6 +48,12 @@ class RoundResults extends StatefulWidget {
 
   /// A line under the score ("7 of 10 right").
   final String? detail;
+
+  /// Right answers and answers given in the round. When both are given and the round passed (8 of 10, see
+  /// [roundPassed]), the results propose the next activity ([RoundFlow.nextUp]) instead of the next game. Games
+  /// with no right or wrong answer leave them null.
+  final int? correct;
+  final int? total;
 
   /// The longest run of right answers (shown when 2 or more).
   final int? roundStreak;
@@ -126,7 +136,12 @@ class _RoundResultsState extends State<RoundResults> {
   Widget _body(BuildContext context, RoundFlow flow) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final next = flow.nextGameTitle;
+    final passed =
+        widget.correct != null &&
+        widget.total != null &&
+        roundPassed(correct: widget.correct!, total: widget.total!);
+    final up = passed ? flow.nextUp : null;
+    final next = up == null ? flow.nextGameTitle : up.activity.title;
     final again = widget.onAgain ?? (flow.canPlayAgain ? flow.playAgain : null);
     final stars = widget.stars.clamp(1, widget.starsMax);
     final streak = (widget.roundStreak ?? 0) >= 2
@@ -141,7 +156,7 @@ class _RoundResultsState extends State<RoundResults> {
         final nextButton = next == null
             ? null
             : FilledButton(
-                key: RoundResultIds.next,
+                key: up == null ? RoundResultIds.next : RoundResultIds.nextUp,
                 focusNode: _primary,
                 style: FilledButton.styleFrom(
                   minimumSize: Size(short ? 220 : 260, short ? 48 : 60),
@@ -149,9 +164,18 @@ class _RoundResultsState extends State<RoundResults> {
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                onPressed: () => _guard(flow.playNext),
+                onPressed: () =>
+                    _guard(up == null ? flow.playNext : flow.playNextUp),
                 child: Text(
-                  'Next game: $next (Enter)',
+                  hintedLabel(
+                    context,
+                    up == null
+                        ? 'Next game: $next'
+                        : (up.sameGame
+                              ? 'Next topic: $next'
+                              : 'Next topic: $next, in ${up.game.title}'),
+                    'Enter',
+                  ),
                   textAlign: TextAlign.center,
                 ),
               );
@@ -165,7 +189,7 @@ class _RoundResultsState extends State<RoundResults> {
                         minimumSize: Size(short ? 220 : 260, short ? 48 : 60),
                       ),
                       onPressed: () => _guard(again),
-                      child: const Text('Play again (Enter)'),
+                      child: Text(hintedLabel(context, 'Play again', 'Enter')),
                     )
                   : OutlinedButton(
                       key: RoundResultIds.again,
@@ -173,13 +197,13 @@ class _RoundResultsState extends State<RoundResults> {
                         minimumSize: Size(0, short ? 44 : 48),
                       ),
                       onPressed: () => _guard(again),
-                      child: const Text('Play again (R)'),
+                      child: Text(hintedLabel(context, 'Play again', 'R')),
                     ));
         final doneButton = TextButton(
           key: RoundResultIds.done,
           style: TextButton.styleFrom(minimumSize: Size(0, short ? 44 : 48)),
           onPressed: widget.onDone,
-          child: const Text('Done (Esc)'),
+          child: Text(hintedLabel(context, 'Done', 'Esc')),
         );
         final buttons = <Widget>[?nextButton, ?againButton, doneButton];
         return Focus(

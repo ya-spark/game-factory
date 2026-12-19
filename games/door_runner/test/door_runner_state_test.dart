@@ -166,4 +166,77 @@ void main() {
     final s = _older();
     expect(s.zap(1)!.clean, isTrue);
   });
+
+  group('rush to a door', () {
+    test(
+      'B1. goToLane puts the runner in that lane and ignores a bad lane',
+      () {
+        final s = _older()..goToLane(2);
+        expect(s.lane, 2);
+        s.goToLane(7);
+        s.goToLane(-1);
+        expect(s.lane, 2);
+      },
+    );
+
+    test('B2. rushTo moves the runner to the lane and picks the door on arrival, not before', () {
+      final s = _older();
+      expect(s.rushTo(1), isTrue);
+      expect(s.rushing, isTrue);
+      final a = s.approach;
+      expect(s.tick(DoorRunnerState.rushSeconds / 2), isNull);
+      expect(s.rush, closeTo(0.5, 1e-9));
+      expect(s.approach, a, reason: 'the doors hold still during a rush');
+      final p = s.tick(DoorRunnerState.rushSeconds)!;
+      expect((p.index, p.outcome), (1, DoorOutcome.right));
+      expect(s.rushing, isFalse);
+      expect(s.rush, 1);
+    });
+
+    test('B3. a zap rush is quicker than a door rush', () {
+      final s = _older()..rushTo(0, fast: true);
+      expect(s.tick(DoorRunnerState.zapSeconds + 0.01)!.index, 0);
+      expect(DoorRunnerState.zapSeconds, lessThan(DoorRunnerState.rushSeconds));
+    });
+
+    test('B4. pause holds a rush; resume carries on', () {
+      final s = _older()..rushTo(1);
+      s.tick(0.1);
+      final r = s.rush;
+      s.pause();
+      expect(s.tick(5), isNull);
+      expect(s.rush, r);
+      s.resume();
+      expect(s.tick(DoorRunnerState.rushSeconds)!.outcome, DoorOutcome.right);
+    });
+
+    test(
+      'B5. a rush cannot start while paused, twice, or on a greyed-out door',
+      () {
+        final s = _younger();
+        s.pause();
+        expect(s.rushTo(0), isFalse);
+        s.resume();
+        final wrong = s.doors.indexWhere((d) => !d.correct);
+        expect(s.rushTo(wrong), isTrue);
+        expect(s.rushTo(1 - wrong), isFalse, reason: 'already rushing');
+        final p = s.tick(1)!;
+        expect(p.outcome, DoorOutcome.retry);
+        expect(s.rush, 0, reason: 'the runner comes back after a wrong try');
+        expect(s.rushTo(wrong), isFalse, reason: 'greyed out');
+      },
+    );
+
+    test(
+      'B6. steering is locked during a rush and a key zap ends it at once',
+      () {
+        final s = _older()..rushTo(2);
+        s.moveLeft();
+        expect(s.lane, 2);
+        final p = s.zap(1)!;
+        expect(p.index, 1);
+        expect(s.rushing, isFalse);
+      },
+    );
+  });
 }

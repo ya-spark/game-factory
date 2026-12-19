@@ -13,6 +13,10 @@ The hard rules stay in `CLAUDE.md`; owner decisions are in `game-studio/docs/DEC
   test that loads the old shape. Keep the backwards-clock guard for daily rewards and streaks.
 - **No backend, no Firebase.** Cloud features come only from Play Games and Play Billing.
 
+## Keyboard tips
+
+- No keyboard tips on mobile screens in any game (owner, 19 Dec 2026): key names on buttons, key hint lines and key numbers show only when the window's shorter side is 600 dp or more (`keyHintsVisible` in `game_core/lib/kit/keys/key_labels.dart`); phones, web or app, show none. Apply it when a game is next reworked; Door runner and the shared results screen already follow it.
+
 ## Testing
 - **Test IDs, not text.** Every interactive widget and key game element has a `Key` from
   `lib/ui/test_ids.dart`. Tests never depend on text or coordinates alone.

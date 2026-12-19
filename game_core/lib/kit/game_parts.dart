@@ -85,6 +85,8 @@ class MiniGameSummary extends StatelessWidget {
         key: summaryKey,
         gameId: gameId!,
         stars: roundStars(correct: correct, total: answered),
+        correct: correct,
+        total: answered,
         detail: '$correct of $answered done',
         framed: false,
         onDone: onDone,

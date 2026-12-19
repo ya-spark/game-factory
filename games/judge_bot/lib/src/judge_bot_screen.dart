@@ -741,6 +741,8 @@ class _JudgeBotScreenState extends State<JudgeBotScreen>
         key: GameIds.mgResults(_g),
         gameId: _g,
         stars: roundStars(correct: r.correct, total: r.answered),
+        correct: r.correct,
+        total: r.answered,
         score: _score,
         headline: 'Case closed',
         detail: '${r.correct} of ${r.answered} judged right',

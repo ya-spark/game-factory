@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:game_core/kit/keys/key_labels.dart';
 
 /// The look of Door runner: a glowing scene like Wingy (gradient sky, stars, glow on every
 /// control), with chunky gradient buttons like Block Puzzle. Colours are fixed for the game
@@ -47,7 +48,7 @@ class DrRoundButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final k = keyName;
+    final k = keyName != null && keyHintsVisible(context) ? keyName : null;
     final label = k == null ? tooltip : '$tooltip ($k)';
     final button = Tooltip(
       message: label,

@@ -7,6 +7,7 @@ abstract final class RoundResultIds {
   static const score = Key('results.score');
   static const streak = Key('results.streak');
   static const next = Key('results.next');
+  static const nextUp = Key('results.nextUp');
   static const again = Key('results.again');
   static const done = Key('results.done');
 }
