@@ -107,6 +107,7 @@ class _RoundResultsState extends State<RoundResults> {
           score: widget.score,
         );
         if (line != null) setState(() => _dayStreak = line);
+        if (flow.proposal != null) flow.proposalShown();
       });
     }
   }

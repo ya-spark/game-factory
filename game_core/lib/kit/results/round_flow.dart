@@ -31,6 +31,10 @@ abstract class RoundFlow extends ChangeNotifier {
   /// "Stop" on the proposal: the container keeps the player here (it does not go on by itself).
   void proposalStop() {}
 
+  /// The results screen drew the proposal (once per round): the container then knows the player saw it and does not
+  /// show its own next-topic screen when they leave the results.
+  void proposalShown() {}
+
   /// Starts another round of this game.
   void playAgain();
 
