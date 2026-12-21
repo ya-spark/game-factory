@@ -1,13 +1,12 @@
 import 'dart:math';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
 
 import 'package:game_core/kit/keys/key_labels.dart';
 
 import '../door_runner_ids.dart';
+import 'door_runner_cubo.dart';
 import 'door_runner_fx.dart';
 import 'door_runner_style.dart';
 import 'door_runner_view.dart';
@@ -101,12 +100,29 @@ class _DoorRunnerFieldState extends State<DoorRunnerField>
   /// never jumps when the pace changes, and it stands still when paused.
   double _runPhase = 0;
 
+  /// Lane changes, per runner (0 alone, 1 and 2 in a race): the last lane seen, when it changed and which way, so
+  /// Cubo hops to the new lane (animation only).
+  final Map<int, int> _lastLane = {};
+  final Map<int, double> _hopStart = {};
+  final Map<int, int> _hopDir = {};
+
+  double? _hopAge(_Runner r) {
+    final k = r.player ?? 0;
+    final last = _lastLane[k];
+    if (last != null && last != r.lane) {
+      _hopStart[k] = _time;
+      _hopDir[k] = r.lane > last ? 1 : -1;
+    }
+    _lastLane[k] = r.lane;
+    final at = _hopStart[k];
+    if (at == null) return null;
+    final age = _time - at;
+    return age < CuboPainter.hopLength ? age : null;
+  }
+
   @override
   void initState() {
     super.initState();
-    loadRunnerArt(() {
-      if (mounted) setState(() {});
-    });
     if (!widget.reduceMotion) _ticker.start();
   }
 
@@ -306,14 +322,20 @@ class _DoorRunnerFieldState extends State<DoorRunnerField>
                     : (r.player == 1
                           ? DoorRunnerIds.runner1
                           : DoorRunnerIds.runner2),
-                painter: RunnerPainter(
-                  time: _runPhase,
+                painter: CuboPainter(
+                  phase: _runPhase,
                   dazed: dazed,
                   dazeTime: animate ? (fx.dazeAge ?? 0) : 0,
                   speed: v.paused || r.locked ? 0 : 1,
+                  body: r.player == null ? DrColors.mint : r.tint,
                   tint: r.tint,
                   marker: r.player,
-                  art: runnerArt,
+                  happyTime: r.player == null && animate && !dazed
+                      ? fx.openAge
+                      : null,
+                  rush: animate ? v.rush : 0,
+                  hopTime: animate ? _hopAge(r) : null,
+                  hopDir: _hopDir[r.player ?? 0] ?? 0,
                 ),
               ),
             ),
@@ -831,230 +853,6 @@ class ScenePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(ScenePainter old) => true;
-}
-
-/// A round friendly critter (no person): halo, feet that bob, body, eyes, cheeks, smile.
-/// The runner's artwork (`assets/runner/runner_256.png`), loaded once. Stays null when it cannot be
-/// loaded, and [RunnerPainter] then draws the original vector runner.
-ui.Image? runnerArt;
-Future<void>? _runnerArtLoading;
-
-/// Loads [runnerArt]; safe to call often. Calls [onLoaded] when the image arrives.
-Future<void> loadRunnerArt([VoidCallback? onLoaded]) {
-  if (runnerArt != null) {
-    onLoaded?.call();
-    return Future.value();
-  }
-  return _runnerArtLoading ??=
-      () async {
-        try {
-          final data = await rootBundle.load(
-            'packages/game_door_runner/assets/runner/runner_256.png',
-          );
-          final codec = await ui.instantiateImageCodec(
-            data.buffer.asUint8List(),
-          );
-          runnerArt = (await codec.getNextFrame()).image;
-        } catch (_) {
-          runnerArt = null;
-        }
-      }().then((_) {
-        if (runnerArt != null) onLoaded?.call();
-      });
-}
-
-class RunnerPainter extends CustomPainter {
-  RunnerPainter({
-    required this.time,
-    required this.speed,
-    this.tint = DrColors.cyan,
-    this.marker,
-    this.art,
-    this.dazed = false,
-    this.dazeTime = 0,
-  });
-  final double time;
-
-  /// Dazed after a wrong door: three stars circle over its head ([dazeTime] seconds since the pick turns them; 0 and
-  /// reduced motion hold them still).
-  final bool dazed;
-  final double dazeTime;
-
-  static final Path _star = () {
-    final p = Path();
-    for (var i = 0; i < 10; i++) {
-      final r = i.isEven ? 1.0 : 0.45;
-      final a = -pi / 2 + i * pi / 5;
-      final pt = Offset(cos(a) * r, sin(a) * r);
-      i == 0 ? p.moveTo(pt.dx, pt.dy) : p.lineTo(pt.dx, pt.dy);
-    }
-    return p..close();
-  }();
-  static final Paint _starFill = Paint()..color = DrColors.gold;
-  static final Paint _starLine = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 0.35
-    ..color = const Color(0xFFB8860B);
-
-  void _daze(Canvas canvas) {
-    if (!dazed) return;
-    for (var k = 0; k < 3; k++) {
-      final a = dazeTime * 9 + k * 2 * pi / 3;
-      // An ellipse over the head; the star behind the head is smaller and fainter.
-      final back = sin(a) < 0;
-      canvas.save();
-      canvas.translate(48 + cos(a) * 27, 11 + sin(a) * 6);
-      canvas.scale(back ? 5.0 : 7.5);
-      canvas.drawPath(_star, _starFill);
-      canvas.drawPath(_star, _starLine);
-      canvas.restore();
-    }
-  }
-
-  /// The artwork to draw instead of the vector runner (null: vector fallback).
-  final ui.Image? art;
-  final double speed;
-
-  /// The glow colour (a race gives each player their own).
-  final Color tint;
-
-  /// Race: 1 draws a circle badge over the runner, 2 a square one (colour is never the only cue).
-  final int? marker;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final k = size.width / 96;
-    canvas.scale(k);
-    const c = Offset(48, 48);
-    canvas.drawCircle(
-      c,
-      46,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [tint.withValues(alpha: 0.55), tint.withValues(alpha: 0)],
-        ).createShader(Rect.fromCircle(center: c, radius: 46)),
-    );
-    if (art != null) {
-      final wave = sin(time * 14 * speed) * (speed > 0 ? 1 : 0);
-      canvas.save();
-      canvas.translate(48, 90);
-      canvas.rotate(wave * 0.07);
-      canvas.translate(-48, -90);
-      canvas.drawImageRect(
-        art!,
-        Rect.fromLTWH(0, 0, art!.width.toDouble(), art!.height.toDouble()),
-        Rect.fromLTWH(7, 7 + (speed > 0 ? wave.abs() * -2 : 0), 82, 82),
-        Paint()..filterQuality = FilterQuality.medium,
-      );
-      canvas.restore();
-      _daze(canvas);
-      _marker(canvas);
-      return;
-    }
-    final stride = sin(time * 14 * speed) * 3 * (speed > 0 ? 1 : 0);
-    final foot = Paint()..color = DrColors.gold;
-    final footLine = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..color = const Color(0xFFB8860B);
-    for (final (x, dy) in [(36.0, stride), (60.0, -stride)]) {
-      final r = Rect.fromCenter(
-        center: Offset(x, 80 + dy),
-        width: 18,
-        height: 10,
-      );
-      canvas.drawOval(r, foot);
-      canvas.drawOval(r, footLine);
-    }
-    final bob = speed > 0 ? sin(time * 14 * speed).abs() * -2 : 0.0;
-    final body = Offset(48, 46 + bob);
-    canvas.drawCircle(
-      body,
-      28,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF9BF7FF), Color(0xFF3F8BFF)],
-        ).createShader(Rect.fromCircle(center: body, radius: 28)),
-    );
-    canvas.drawCircle(
-      body,
-      28,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..color = const Color(0xFF1B3E9C),
-    );
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: body + const Offset(-10, -14),
-        width: 18,
-        height: 10,
-      ),
-      Paint()..color = Colors.white.withValues(alpha: 0.45),
-    );
-    for (final dx in [-10.0, 10.0]) {
-      canvas.drawCircle(
-        body + Offset(dx, 0),
-        7.5,
-        Paint()..color = Colors.white,
-      );
-      canvas.drawCircle(
-        body + Offset(dx + 1, -2),
-        3.6,
-        Paint()..color = DrColors.ink,
-      );
-    }
-    for (final dx in [-18.0, 18.0]) {
-      canvas.drawCircle(
-        body + Offset(dx, 10),
-        4,
-        Paint()..color = const Color(0xFFFF7BAC).withValues(alpha: 0.6),
-      );
-    }
-    canvas.drawPath(
-      Path()
-        ..moveTo(body.dx - 6, body.dy + 12)
-        ..quadraticBezierTo(body.dx, body.dy + 17, body.dx + 6, body.dy + 12),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5
-        ..strokeCap = StrokeCap.round
-        ..color = const Color(0xFF1B3E9C),
-    );
-    _daze(canvas);
-    _marker(canvas);
-  }
-
-  void _marker(Canvas canvas) {
-    if (marker != null) {
-      final badge = Paint()..color = tint;
-      final ring = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5
-        ..color = Colors.white;
-      const at = Offset(48, 8);
-      if (marker == 1) {
-        canvas.drawCircle(at, 8, badge);
-        canvas.drawCircle(at, 8, ring);
-      } else {
-        final r = Rect.fromCenter(center: at, width: 15, height: 15);
-        canvas.drawRect(r, badge);
-        canvas.drawRect(r, ring);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(RunnerPainter old) =>
-      old.time != time ||
-      old.speed != speed ||
-      old.tint != tint ||
-      old.marker != marker ||
-      old.dazed != dazed ||
-      old.dazeTime != dazeTime ||
-      old.art != art;
 }
 
 /// Floating "+N", sparkles and a coin pop where a door bursts open, and flames round the runner when the streak
