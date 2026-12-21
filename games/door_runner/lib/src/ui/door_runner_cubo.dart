@@ -334,26 +334,21 @@ class CuboPainter extends CustomPainter {
     canvas.drawRRect(front, outline);
   }
 
-  /// Race: player 1 has a round face plate, player 2 a square one (shape as well as colour tells them apart).
+  /// Race: player 2 has a square face plate (player 1 is drawn as one player's Cubo), so shape as well as colour
+  /// tells them apart.
   void _facePlate(Canvas canvas) {
-    if (marker == null) return;
+    if (marker != 2) return;
     final fill = Paint()..color = _shade(body, 0.26);
     final line = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.4
       ..color = _shade(body, -0.3);
-    if (marker == 1) {
-      const c = Offset(45.5, 50);
-      canvas.drawCircle(c, 21, fill);
-      canvas.drawCircle(c, 21, line);
-    } else {
-      final r = RRect.fromRectAndRadius(
-        const Rect.fromLTRB(26, 31, 65, 69),
-        const Radius.circular(4),
-      );
-      canvas.drawRRect(r, fill);
-      canvas.drawRRect(r, line);
-    }
+    final r = RRect.fromRectAndRadius(
+      const Rect.fromLTRB(26, 31, 65, 69),
+      const Radius.circular(4),
+    );
+    canvas.drawRRect(r, fill);
+    canvas.drawRRect(r, line);
   }
 
   void _face(Canvas canvas, {required bool happy, required bool dizzy}) {
