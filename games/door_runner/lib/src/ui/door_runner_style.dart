@@ -12,6 +12,11 @@ abstract final class DrColors {
   static const ink = Color(0xFF1B1446);
   static const mint = Color(0xFF3DDC97);
 
+  /// Two-player colours: player 1 gold (circle badge, round face), player 2 violet (square badge, square face), so
+  /// neither looks like the other or like the mint runner of one player (owner, 21 Dec 2026).
+  static const player1 = Color(0xFFFFC740);
+  static const player2 = Color(0xFF9B7BFF);
+
   /// Sky gradients (top, middle, bottom) per world: dusk, aurora, ember (Wingy's palettes).
   static const worlds = <List<Color>>[
     [Color(0xFF1B1446), Color(0xFF2B4FB0), Color(0xFF2FA8C9)],

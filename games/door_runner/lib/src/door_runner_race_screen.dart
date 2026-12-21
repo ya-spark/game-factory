@@ -301,7 +301,7 @@ class _DoorRunnerRaceScreenState extends State<DoorRunnerRaceScreen>
         Icon(
           p == 1 ? Icons.circle : Icons.square,
           size: 14,
-          color: p == 1 ? const Color(0xFFFFC740) : const Color(0xFF59CC9E),
+          color: p == 1 ? DrColors.player1 : DrColors.player2,
         ),
         const SizedBox(width: 6),
         Flexible(
@@ -606,7 +606,7 @@ class _RaceHud extends StatelessWidget {
   final bool locked2;
 
   Widget _chip(int p, int points, bool locked) {
-    final color = p == 1 ? const Color(0xFFFFC740) : const Color(0xFF59CC9E);
+    final color = p == 1 ? DrColors.player1 : DrColors.player2;
     return Semantics(
       label:
           'Player $p, $points of $target points${locked ? ', locked in' : ''}',
