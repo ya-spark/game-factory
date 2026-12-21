@@ -89,7 +89,7 @@ Expanded window (1024 px and wider)            Compact / medium window
   lines that travel with the doors (see "The floor moves with the doors") and a dashed cyan runner line.
 - Doors come out of the horizon and grow as they approach: stone arch, glowing panel (lilac idle, grey with a block icon wrong,
   green with a check right), label plaque and a key number; knob and highlight. Glow shadow on every door except a wrong one.
-- The runner is a round glowing critter (no person): halo, eyes, cheeks, smile, feet that bob; a fading trail behind it.
+- The runner is a robot (no person): the artwork `assets/runner/runner_256.png` (redrawn 21 Dec 2026 at the owner's request, "new robot runner is not good": a white running robot with a face screen, cyan eyes and hands, an orange-pink chest panel with a lightning bolt and orange shoes; its SVG source is `assets/runner/src/runner.svg`, edit that and re-render) over a glowing halo, rocking as it runs; a fading trail behind it. If the image cannot load, the older round vector critter is drawn.
 - Controls: round glowing exit and pause buttons, the score in a glowing pill with a streak chip, the ten-dot "N of last 10" cue, a glass
   question chip, chunky gradient buttons in the dialog, glass slow zone, key caps for the hints, a letter-spaced PAUSED and TAP TO
   RUN, and a big glowing 3-2-1.

@@ -4,5 +4,6 @@ Every asset is listed with its source and licence (hard rule 7).
 
 | File | Source | License | Notes |
 |------|--------|---------|-------|
-| assets/runner/runner_256.png | Generated 2026-12-19 with FLUX.1-schnell (black-forest-labs/FLUX.1-schnell) through the Hugging Face router (fal-ai provider), prompt "cute glossy round blue robot ball mascot, big white eyes, tiny gold feet, pink cheeks, navy outline, flat vector sticker style, white background", seed 2; white background removed locally, cropped, resized to 256 px, palette-reduced | Apache-2.0 (model licence; outputs may be used commercially) | the runner, a robot ball (no person or animal); own-made, ya-spark |
-| assets/runner/runner_128.png | Same image resized to 128 px | Apache-2.0 | spare small size, not loaded yet |
+| assets/runner/runner_256.png | Drawn 2026-12-21 by Claude as hand-written SVG (a running robot with a face screen and a lightning chest panel, game palette), rendered to PNG with Chromium; replaces the 19 Dec FLUX image the owner did not like | Own work, ya-spark (no third-party source) | the runner, a robot (no person or animal) |
+| assets/runner/runner_128.png | Same drawing rendered at 128 px | Own work, ya-spark | spare small size, not loaded yet |
+| assets/runner/src/runner.svg | Hand-written SVG source of the runner, 2026-12-21 (not bundled: Flutter loads only files directly in assets/runner/) | Own work, ya-spark | re-render to the two PNGs after an edit |
