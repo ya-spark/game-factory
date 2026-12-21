@@ -164,6 +164,7 @@ class _JudgeBotScreenState extends State<JudgeBotScreen>
     if (claim == null) return _toResults();
     _auto?.cancel();
     _claim = claim;
+    _s.markShown();
     _ticket = _s.index;
     _result = null;
     _timedOut = false;
@@ -219,6 +220,9 @@ class _JudgeBotScreenState extends State<JudgeBotScreen>
         correct: correct,
         streakBefore: _streak,
       ),
+      chosen: saysTrue == null ? null : (saysTrue ? 'True' : 'False'),
+      shown: claim.derived ? '${claim.question} ${claim.shown}' : claim.shown,
+      expected: claim.isTrue ? 'True' : 'False',
     );
     widget.onAnswered?.call(r, _s);
     if (correct) {

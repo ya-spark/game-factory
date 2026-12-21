@@ -188,12 +188,14 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
   }
 
   void _beginQuestion() {
+    _firstDoor = null;
     if (_s.finished) return _toResults();
     final p = _s.items[_s.index];
     final doors = layoutDoors(p.item, _cfg.doors, _random);
     if (doors == null) return _toResults();
     _question = p.item.json['prompt'] as String;
     _st!.startQuestion(doors);
+    _s.markShown();
     _fx.newQuestion();
     _maybeAutoRead();
   }
@@ -238,14 +240,27 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
     if (mounted) setState(() {});
   }
 
+  /// The label of the first door the runner went through for this question (the report shows it).
+  String? _firstDoor;
+
+  String? _doorLabel(int i) {
+    final d = _st?.doors ?? const <Door>[];
+    return i >= 0 && i < d.length ? d[i].label : null;
+  }
+
   void _handlePick(DoorPick p) {
+    if (!p.timedOut) _firstDoor ??= _doorLabel(p.index);
     switch (p.outcome) {
       case DoorOutcome.retry:
         if (!_reduce) _fx.shakeScreen();
       case DoorOutcome.right:
         _reader?.stop();
         final moved = _s.queueEpoch;
-        final r = _s.answer(correct: p.clean, timedOut: false);
+        final r = _s.answer(
+          correct: p.clean,
+          timedOut: false,
+          chosen: _firstDoor,
+        );
         widget.onAnswered?.call(r, _s);
         _noteAnswer(p.clean, moved);
         _result = r;
@@ -267,7 +282,11 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
         _reader?.stop();
         final moved = _s.queueEpoch;
         _timedOut = p.timedOut;
-        final r = _s.answer(correct: false, timedOut: p.timedOut);
+        final r = _s.answer(
+          correct: false,
+          timedOut: p.timedOut,
+          chosen: _firstDoor,
+        );
         widget.onAnswered?.call(r, _s);
         _noteAnswer(false, moved);
         _result = r;

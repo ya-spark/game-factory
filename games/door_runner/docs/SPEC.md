@@ -261,3 +261,6 @@ Owner: "Remove the three hearts concept. Let the game keep going. Only when 8/10
 - If a player never answers: at the older level the doors reaching the line still pick the door in that player's lane (the existing rule), then the reveal follows. Where the doors wait (younger level or reduced motion) the question waits for both players, as before; pause and Leave still work.
 - Since everyone answers every question, level points now mean level wrong answers too, so a level race is a draw; `decideWhenOut` keeps the tie-break code.
 - Tests: `test/door_runner_race_test.dart`, `test/door_runner_race_screen_test.dart`.
+
+## Student report data (owner, 21 Dec 2026)
+- Each answer also tells the container, for the student report kept on the device: the label of the FIRST door the runner went through for that question (`QuizSession.answer(chosen: ...)`; none when the doors reached the runner untouched) and the time since the doors came (`QuizSession.markShown()` at each new question). Play, scoring and evidence are unchanged.
