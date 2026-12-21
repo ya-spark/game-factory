@@ -11,6 +11,10 @@
 ///    activity with fewer in easy is not offered at all (easy is where it starts).
 ///  * Auto select starts at the first activity (in activity order) whose easy is not complete, moves on when it is,
 ///    and when every activity is done at easy it circles back through them at medium, then at hard.
+///  * A difficulty BELOW a completed one is no longer needed (owner, 21 Dec 2026: "if higher difficulty is cleared, the
+///    lower difficulty greys out as it is not needed anymore"): it counts as settled, Auto select never sends the
+///    player back to it and the marks show it grey ([ActivityProgress.covered]).
+///  * A difficulty the player fixed in the selector is honoured: only it is walked, never easy first.
 library;
 
 import 'dart:convert';
@@ -179,6 +183,14 @@ class ActivityProgress {
   ActivityProgress markStruggling(Difficulty d, bool value) =>
       _with(d, of(d).withStruggling(value));
 
+  /// True when [d] is not complete but a HARDER difficulty of this activity is: it is no longer needed (shown grey).
+  bool covered(Difficulty d) =>
+      !of(d).complete &&
+      Difficulty.values.skip(d.index + 1).any((h) => of(h).complete);
+
+  /// Nothing left to do in [d]: complete, or [covered] by a harder one.
+  bool settled(Difficulty d) => of(d).complete || covered(d);
+
   /// Any difficulty is marked struggling.
   bool get struggling => Difficulty.values.any((d) => of(d).struggling);
 
@@ -301,7 +313,7 @@ abstract final class AutoSelect {
     if (!offer.offers(d)) return false;
     if (d == Difficulty.easy) return true;
     final below = Difficulty.values[d.index - 1];
-    return !offer.offers(below) || p.of(below).complete;
+    return !offer.offers(below) || p.settled(below);
   }
 
   /// The next activity and difficulty, or null when nothing is left (every offered difficulty is complete, or
@@ -310,6 +322,8 @@ abstract final class AutoSelect {
   ///
   /// [only] fixes the difficulty (the player hard-set it): only that difficulty is walked, in activity order, and a
   /// harder one is open without passing the one below (the player asked for it). Null: the circle above.
+  ///
+  /// A difficulty below a completed one is settled ([ActivityProgress.covered]): it is never offered again.
   ///
   /// A step marked struggling is passed over until nothing else is left, then it is offered again (the retry).
   /// [exclude] leaves out whole activities (the one the student just gave up on).
@@ -326,7 +340,7 @@ abstract final class AutoSelect {
           if (exclude.contains(a.key)) continue;
           final p = progress.of(a.key);
           final open = only == null ? isOpen(a, p, d) : a.offers(d);
-          if (!open || p.of(d).complete) continue;
+          if (!open || p.settled(d)) continue;
           if (!retry && p.of(d).struggling) continue;
           return AutoStep(a.key, d);
         }
@@ -336,8 +350,9 @@ abstract final class AutoSelect {
   }
 
   /// The difficulty to play for a hand-picked activity: [fixed] when the player hard-set one (null when the offer
-  /// does not have it), else the lowest offered difficulty not yet complete (easy first); when all offered ones are
-  /// complete, the highest offered (practice). Null when [offer] offers nothing.
+  /// does not have it), else the lowest offered difficulty not yet settled (easy first; one below a completed harder
+  /// difficulty is skipped); when all offered ones are settled, the highest offered (practice). Null when [offer]
+  /// offers nothing.
   static Difficulty? currentDifficulty(
     ActivityOffer offer,
     ActivityProgress p, {
@@ -348,7 +363,7 @@ abstract final class AutoSelect {
     for (final d in Difficulty.values) {
       if (!offer.offers(d)) continue;
       last = d;
-      if (!p.of(d).complete) return d;
+      if (!p.settled(d)) return d;
     }
     return last;
   }
@@ -366,7 +381,8 @@ abstract final class AutoSelect {
   static bool nothingOffered(List<ActivityOffer> activities) =>
       !activities.any((a) => a.offers(Difficulty.easy));
 
-  /// Per difficulty: how many of the offered activities are complete in it, and how many are offered.
+  /// Per difficulty: how many of the offered activities are settled in it (complete, or below a completed harder
+  /// difficulty), and how many are offered.
   static ({int done, int total}) tally(
     List<ActivityOffer> activities,
     AutoProgress progress,
@@ -376,7 +392,7 @@ abstract final class AutoSelect {
     for (final a in activities) {
       if (!a.offers(d)) continue;
       total++;
-      if (progress.of(a.key).of(d).complete) done++;
+      if (progress.of(a.key).settled(d)) done++;
     }
     return (done: done, total: total);
   }

@@ -185,6 +185,143 @@ void main() {
     });
   });
 
+  group('a cleared harder difficulty settles the ones below (owner, 21 Dec 2026)', () {
+    final acts = [offer('a'), offer('b'), offer('c')];
+    const pass = '1111111111';
+
+    test('hard cleared: easy and medium of that activity are covered, not complete', () {
+      final p = answers(
+        const AutoProgress(),
+        'a',
+        Difficulty.hard,
+        pass,
+      ).of('a');
+      expect(p.covered(Difficulty.easy), isTrue);
+      expect(p.covered(Difficulty.medium), isTrue);
+      expect(p.covered(Difficulty.hard), isFalse);
+      expect(p.easy.complete, isFalse);
+      expect(p.settled(Difficulty.easy), isTrue);
+    });
+
+    test('medium cleared covers only easy; a completed easy stays complete, not covered', () {
+      var p = answers(const AutoProgress(), 'a', Difficulty.medium, pass);
+      expect(p.of('a').covered(Difficulty.easy), isTrue);
+      expect(p.of('a').covered(Difficulty.hard), isFalse);
+      p = answers(const AutoProgress(), 'b', Difficulty.easy, pass);
+      p = answers(p, 'b', Difficulty.hard, pass);
+      expect(p.of('b').easy.complete, isTrue);
+      expect(p.of('b').covered(Difficulty.easy), isFalse);
+      expect(p.of('b').covered(Difficulty.medium), isTrue);
+    });
+
+    test('Auto select never goes back to a covered difficulty', () {
+      // Hard cleared in "a" (the player had fixed hard), then back to Auto select: "a" is skipped at easy and medium.
+      var p = answers(const AutoProgress(), 'a', Difficulty.hard, pass);
+      final order = <String>[];
+      for (var i = 0; i < 20; i++) {
+        final s = AutoSelect.next(acts, p);
+        if (s == null) break;
+        order.add('${s.activityKey}/${s.difficulty.name}');
+        p = answers(p, s.activityKey, s.difficulty, pass);
+      }
+      expect(order, [
+        'b/easy',
+        'c/easy',
+        'b/medium',
+        'c/medium',
+        'b/hard',
+        'c/hard',
+      ]);
+    });
+
+    test('medium cleared first: easy is skipped and hard is open', () {
+      final p = answers(const AutoProgress(), 'a', Difficulty.medium, pass);
+      expect(AutoSelect.isOpen(acts.first, p.of('a'), Difficulty.hard), isTrue);
+      final done = answers(
+        answers(p, 'b', Difficulty.easy, pass),
+        'c',
+        Difficulty.easy,
+        pass,
+      );
+      expect(
+        AutoSelect.next(acts, done),
+        const AutoStep('b', Difficulty.medium),
+      );
+    });
+
+    test(
+      'a fixed lower difficulty skips activities where a harder one is cleared',
+      () {
+        final p = answers(const AutoProgress(), 'a', Difficulty.medium, pass);
+        expect(
+          AutoSelect.next(acts, p, only: Difficulty.easy),
+          const AutoStep('b', Difficulty.easy),
+        );
+        expect(
+          AutoSelect.next(acts, p, only: Difficulty.medium),
+          const AutoStep('b', Difficulty.medium),
+        );
+      },
+    );
+
+    test(
+      'a hand-picked activity starts at the lowest difficulty still needed',
+      () {
+        final p = answers(
+          const AutoProgress(),
+          'a',
+          Difficulty.medium,
+          pass,
+        ).of('a');
+        expect(AutoSelect.currentDifficulty(acts.first, p), Difficulty.hard);
+        final all = answers(
+          const AutoProgress(),
+          'a',
+          Difficulty.hard,
+          pass,
+        ).of('a');
+        expect(AutoSelect.currentDifficulty(acts.first, all), Difficulty.hard);
+      },
+    );
+
+    test('tally counts a covered difficulty as done', () {
+      final p = answers(const AutoProgress(), 'a', Difficulty.hard, pass);
+      final t = AutoSelect.tally(acts, p, Difficulty.easy);
+      expect((t.done, t.total), (1, 3));
+    });
+  });
+
+  group('a fixed difficulty is honoured (owner, 21 Dec 2026)', () {
+    final acts = [offer('a'), offer('b')];
+
+    test('Auto select with hard fixed starts at hard, never easy first', () {
+      expect(
+        AutoSelect.next(acts, const AutoProgress(), only: Difficulty.hard),
+        const AutoStep('a', Difficulty.hard),
+      );
+      expect(
+        AutoSelect.next(acts, const AutoProgress(), only: Difficulty.medium),
+        const AutoStep('a', Difficulty.medium),
+      );
+    });
+
+    test('the next-topic plan stays on the fixed difficulty', () {
+      final p = answers(
+        const AutoProgress(),
+        'a',
+        Difficulty.hard,
+        '1111111111',
+      );
+      final plan = planNextTopic(
+        current: GameOffers('g', 'G', acts),
+        progress: p,
+        titleOf: (k) => k,
+        mode: DifficultyMode.hard,
+      );
+      expect(plan.step, const AutoStep('b', Difficulty.hard));
+    });
+  });
+
   group('save and read', () {
     test('round trip keeps windows, flags and counts; an empty activity is left out', () {
       var p = answers(

@@ -42,8 +42,8 @@ void main() {
       final p3 = pass(p2, 'b', Difficulty.hard);
       expect(AutoSelect.next([a, b], p3, only: Difficulty.hard), isNull);
       expect(AutoSelect.finished([a, b], p3, only: Difficulty.hard), isTrue);
-      // the circle still has easy to do
-      expect(AutoSelect.finished([a, b], p3), isFalse);
+      // hard cleared everywhere: easy and medium are no longer needed (owner, 21 Dec 2026), so the circle is done too
+      expect(AutoSelect.finished([a, b], p3), isTrue);
     });
 
     test(
