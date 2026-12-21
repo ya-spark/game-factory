@@ -18,8 +18,33 @@ class AnswerResult {
     required this.coins,
     required this.topicCompleted,
     required this.explanation,
+    this.item,
+    this.chosen,
+    this.shown,
+    this.expected,
+    this.hinted = false,
+    this.timedOut = false,
+    this.timeMs,
   });
   final bool correct;
+
+  /// The question that was answered (null when built by hand, as older games do for their own feedback).
+  final PoolItem? item;
+
+  /// What the child picked or typed, as text, when the game reports it (null: the game does not say).
+  final String? chosen;
+
+  /// The question as the game showed it, when it differs from the item's prompt (Judge bot shows a claim).
+  final String? shown;
+
+  /// The right answer as the game showed it, when it differs from the item's own answer (Judge bot: True or False).
+  final String? expected;
+  final bool hinted;
+  final bool timedOut;
+
+  /// Milliseconds from when the question was shown (the game's [QuizSession.markShown], else the previous answer or
+  /// the start of the round) to the answer. Null when built by hand.
+  final int? timeMs;
 
   /// The first time this child passed this item.
   final bool firstPass;
@@ -64,7 +89,11 @@ class QuizSession {
     this.rules = SkillRules.ranger,
     this.refill,
   }) : items = List<PoolItem>.of(items),
-       _topicSizes = _sizes(packs);
+       _topicSizes = _sizes(packs),
+       _shownAt = clock();
+
+  /// The clock for answer times (tests replace it).
+  static DateTime Function() clock = DateTime.now;
 
   /// Starts a round, or returns null when fewer than [minPool] matching items are open.
   static QuizSession? start({
@@ -184,6 +213,12 @@ class QuizSession {
   ChildProgress progress;
 
   int _index = 0;
+
+  /// When the current question was shown: set by [markShown], else at the previous answer or the start of the round.
+  DateTime _shownAt;
+
+  /// A game calls this when it puts the current question on screen, so the answer time starts there (optional).
+  void markShown() => _shownAt = clock();
   int _answered = 0;
   int _correct = 0;
   int _stars = 0;
@@ -210,15 +245,23 @@ class QuizSession {
   /// [truth] is whether the child really knew the answer, when the game scores something else
   /// (a younger level that never loses a round): skill evidence uses it, never the game's score.
   /// [skillEvidence] false adds no skill evidence for this answer (light-evidence games).
+  /// [chosen], [shown] and [expected] are optional text for the student report (what was picked, the question and the
+  /// right answer as the game showed them); they change nothing in the scoring.
   AnswerResult answer({
     required bool correct,
     bool? truth,
     bool hinted = false,
     bool timedOut = false,
     bool skillEvidence = true,
+    String? chosen,
+    String? shown,
+    String? expected,
   }) {
     final p = current;
     if (p == null) throw StateError('The round is finished');
+    final now = clock();
+    final ms = now.difference(_shownAt).inMilliseconds;
+    _shownAt = now;
     final firstPass = correct && !(progress.items[p.id]?.passed ?? false);
     final tk0 = topicKey(p.subject, p.year, p.topic);
     final newTopic = !progress.topics.containsKey(tk0);
@@ -297,6 +340,13 @@ class QuizSession {
       coins: coins,
       topicCompleted: topicDone,
       explanation: p.item.explanation,
+      item: p,
+      chosen: chosen,
+      shown: shown,
+      expected: expected,
+      hinted: hinted,
+      timedOut: timedOut,
+      timeMs: ms < 0 ? 0 : ms,
     );
   }
 

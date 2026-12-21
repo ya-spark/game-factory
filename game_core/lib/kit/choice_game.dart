@@ -151,6 +151,9 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
   late final Random _random = widget.random ?? Random();
   late final AnimationController _timer;
   List<ChoiceOption>? _options;
+
+  /// The label of the first option picked for the current question (null until a pick).
+  String? _firstPick;
   int _optionsFor = -1;
   final Set<int> _disabled = {};
   AnswerResult? _result;
@@ -221,6 +224,8 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
     _options = widget.layout(p, _random);
     _optionsFor = _s.index;
     if (_options == null) return _toResults();
+    _firstPick = null;
+    _s.markShown();
     if (widget.secondsPerQuestion > 0) _timer.forward(from: 0);
     _maybeAutoRead(p);
   }
@@ -243,6 +248,8 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
 
   void _pick(int i) {
     if (_result != null || _options == null) return;
+    // The answer the child gave first (a younger child may try again after a wrong pick): it is what the report shows.
+    _firstPick ??= _options![i].label;
     if (_options![i].correct) {
       _finishAnswer(correct: true);
     } else if (widget.retry) {
@@ -262,6 +269,7 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
     final r = _s.answer(
       correct: correct && _wrongTries == 0,
       timedOut: _timedOut,
+      chosen: _firstPick,
     );
     widget.onAnswered?.call(r, _s);
     if (correct && !reduceMotionOf(context)) _party.forward(from: 0);

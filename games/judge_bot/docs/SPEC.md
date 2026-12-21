@@ -70,3 +70,6 @@ The web shell draws one shared chip above the game ("Score N · Best N", game_co
 
 ## Next-topic countdown starts the round (owner, 19 Dec 2026)
 - The next-topic countdown always leads to the next round (owner, 19 Dec 2026): a round the container starts from the countdown or "Go now" (`RoundFlow.startAtOnce`) skips this game's intro ("Start") and begins at once (`startAtOnceIfAsked`, game_core `kit/results/round_flow.dart`); a round the player starts by hand shows the intro as before.
+
+## Student report data (owner, 21 Dec 2026)
+- Each verdict also tells the container, for the student report kept on the device: the claim as shown (`shown`), the child's verdict "True" or "False" (`chosen`, none when time ran out), the right verdict (`expected`) and the time since the ticket slid in (`QuizSession.markShown()`). Play, scoring and evidence are unchanged.
