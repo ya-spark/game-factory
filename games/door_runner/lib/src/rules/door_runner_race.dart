@@ -1,4 +1,5 @@
-/// Door runner, race: two players run the same doors and race to the right answer. Pure Dart, no
+/// Door runner, race: two players run the same doors and each locks in one answer; the right door
+/// is shown only once both have locked in (owner, 21 Dec 2026). Pure Dart, no
 /// Flutter, no timers: the screen feeds time with [DoorRaceState.tick]. Door layout is
 /// [layoutDoors]; the doors' count and pace are [DoorRunSettings]. Nothing here touches a quiz
 /// session: a race records no progress.
@@ -16,10 +17,13 @@ int raceTarget(MiniGameLevel level) => level.harder ? 7 : 5;
 
 /// What a pick did to the player who made it.
 enum RaceOutcome {
-  /// The right door: a point, and the question ends.
+  /// The choice is locked in; nothing is shown about it until both players have locked in.
+  locked,
+
+  /// Shown at the reveal: the right door, a point.
   right,
 
-  /// A wrong door: this player is locked out of the question.
+  /// Shown at the reveal: a wrong door, a wrong answer for the tie-break.
   wrong,
 }
 
@@ -51,7 +55,7 @@ class DoorRaceState {
   final Map<int, int> _lane = {1: 0, 2: 0};
   final Map<int, int> _points = {1: 0, 2: 0};
   final Map<int, int> _wrongs = {1: 0, 2: 0};
-  final Set<int> _locked = {};
+  final Map<int, int> _choice = {};
   final Set<int> _scored = {};
   final Set<int> _wrongDoors = {};
 
@@ -72,12 +76,17 @@ class DoorRaceState {
 
   /// Wrong doors this player picked in the race (the tie-break: fewer wrong answers wins when points are level).
   int wrongOf(int player) => _wrongs[player]!;
-  bool isLocked(int player) => _locked.contains(player);
 
-  /// The players who scored on the question that just ended (both on a photo finish).
+  /// This player has locked in their answer for the question (their runner stops; no right or wrong is shown yet).
+  bool isLocked(int player) => _choice.containsKey(player);
+
+  /// The door this player locked in, or null.
+  int? choiceOf(int player) => _choice[player];
+
+  /// The players who scored on the question that just ended (both when both were right).
   Set<int> get scorers => Set.unmodifiable(_scored);
 
-  /// Wrong doors already picked this question (they turn grey and cannot be picked again).
+  /// Wrong doors the players locked in, known only after the reveal (empty while the question is open).
   Set<int> get wrongDoors => Set.unmodifiable(_wrongDoors);
 
   bool get questionOver => phase == DoorPhase.answered;
@@ -107,7 +116,8 @@ class DoorRaceState {
     _lane[2] = 0;
     _lane[1] = newDoors.length - 1;
     approach = 0;
-    _locked.clear();
+    _choice.clear();
+    _results = const [];
     _scored.clear();
     _wrongDoors.clear();
     phase = DoorPhase.approaching;
@@ -126,60 +136,56 @@ class DoorRaceState {
   void pause() => paused = true;
   void resume() => paused = false;
 
-  /// Zap: [player] picks door [index], or the door in their lane.
+  /// Zap: [player] locks in door [index], or the door in their lane. Returns a
+  /// [RaceOutcome.locked] pick; when this was the second lock the question is revealed at once
+  /// ([questionOver], [scorers], [results]).
   RacePick? zap(int player, [int? index]) =>
       _pick(player, index ?? _lane[player]!);
 
-  /// Moves the doors by [dt] seconds. When they reach the line (and do not wait) every player not
-  /// locked out picks the door in their lane at once: the right ones score, the wrong ones are
-  /// locked out. Two right players on one door both score (a photo finish).
+  /// The reveal of the question that just ended: one pick per player, right or wrong (empty while open).
+  List<RacePick> get results => List.unmodifiable(_results);
+  List<RacePick> _results = const [];
+
+  /// Moves the doors by [dt] seconds. When they reach the line (and do not wait) every player who
+  /// has not locked in takes the door in their lane, and the question is revealed: returns the
+  /// [results]. Both on the right door both score.
   List<RacePick> tick(double dt) {
     if (!_live) return const [];
     final before = approach;
     approach = min(1.0, approach + dt / settings.approachSeconds);
     travel += approach - before;
     if (approach < 1 || waits) return const [];
-    final picks = <RacePick>[];
-    final right = <int>[];
     for (final p in [1, 2]) {
-      if (isLocked(p)) continue;
-      final i = _lane[p]!;
-      if (_wrongDoors.contains(i)) {
-        _locked.add(p);
-        _wrongs[p] = _wrongs[p]! + 1;
-        picks.add(RacePick(p, i, RaceOutcome.wrong));
-      } else if (doors[i].correct) {
-        right.add(p);
+      _choice.putIfAbsent(p, () => _lane[p]!);
+    }
+    return _reveal();
+  }
+
+  RacePick? _pick(int player, int i) {
+    if (!_live || isLocked(player) || i < 0 || i >= doors.length) return null;
+    _choice[player] = i;
+    if (_choice.length == 2) _reveal();
+    return RacePick(player, i, RaceOutcome.locked);
+  }
+
+  /// Both players have locked in (or the doors reached the line): score the right ones, count
+  /// the wrong ones, and end the question.
+  List<RacePick> _reveal() {
+    final picks = <RacePick>[];
+    for (final p in [1, 2]) {
+      final i = _choice[p]!;
+      if (doors[i].correct) {
+        _points[p] = _points[p]! + 1;
+        _scored.add(p);
         picks.add(RacePick(p, i, RaceOutcome.right));
       } else {
-        _locked.add(p);
         _wrongs[p] = _wrongs[p]! + 1;
         _wrongDoors.add(i);
         picks.add(RacePick(p, i, RaceOutcome.wrong));
       }
     }
-    for (final p in right) {
-      _points[p] = _points[p]! + 1;
-      _scored.add(p);
-    }
-    // The question ends at the line whatever happened: someone scored or no one did.
+    _results = picks;
     phase = DoorPhase.answered;
     return picks;
-  }
-
-  RacePick? _pick(int player, int i) {
-    if (!_live || isLocked(player) || i < 0 || i >= doors.length) return null;
-    if (_wrongDoors.contains(i)) return null;
-    if (doors[i].correct) {
-      _points[player] = _points[player]! + 1;
-      _scored.add(player);
-      phase = DoorPhase.answered;
-      return RacePick(player, i, RaceOutcome.right);
-    }
-    _locked.add(player);
-    _wrongs[player] = _wrongs[player]! + 1;
-    _wrongDoors.add(i);
-    if (_locked.length == 2) phase = DoorPhase.answered;
-    return RacePick(player, i, RaceOutcome.wrong);
   }
 }

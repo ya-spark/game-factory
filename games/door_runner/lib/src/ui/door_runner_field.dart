@@ -299,7 +299,7 @@ class _DoorRunnerFieldState extends State<DoorRunnerField>
             child: Semantics(
               label: r.player == null
                   ? 'Runner in lane ${r.lane + 1} of $n'
-                  : 'Player ${r.player} in lane ${r.lane + 1} of $n${r.locked ? ', locked out' : ''}',
+                  : 'Player ${r.player} in lane ${r.lane + 1} of $n${r.locked ? ', locked in' : ''}',
               child: CustomPaint(
                 key: r.player == null
                     ? DoorRunnerIds.runner

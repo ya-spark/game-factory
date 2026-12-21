@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:game_core/game_core.dart';
 import 'package:game_door_runner/door_runner.dart';
 import 'package:game_door_runner/src/ui/door_runner_extras.dart';
+import 'package:game_door_runner/src/ui/door_runner_field.dart';
+import 'package:game_door_runner/src/ui/door_runner_view.dart';
 
 Map<String, dynamic> _item(int i) => {
   'id': 'q.$i',
@@ -120,6 +122,14 @@ class Rig {
   Future<void> right(int p) => key((p == 1 ? _p1 : _p2)[doorOf('Beta')]);
   Future<void> wrong(int p) => key((p == 1 ? _p1 : _p2)[wrongDoor()]);
   Future<void> skip() => key(LogicalKeyboardKey.enter);
+
+  /// How each door is drawn now (right and wrong only after the reveal).
+  List<DoorMark> marks() => t
+      .widget<DoorRunnerField>(find.byType(DoorRunnerField))
+      .view
+      .doors
+      .map((d) => d.mark)
+      .toList();
 
   String points(int p) =>
       (find
@@ -260,33 +270,38 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
-    testWidgets('the first right pick scores and the other is too late', (
+    testWidgets('a right pick only locks in: no point and no door shown', (
       t,
     ) async {
       final r = await open(t);
       await r.start();
       await r.right(1);
-      expect(r.message(), 'Player 1 got it!');
-      expect(r.points(1), '1 / 5');
+      expect(r.message(), 'Player 1 locked in. Waiting for player 2.');
+      expect(r.points(1), '0 / 5');
+      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+      expect(r.marks(), isNot(contains(DoorMark.right)));
+      await r.wrong(1); // the answer cannot change
       await r.right(2);
-      expect(r.points(2), '0 / 5');
+      expect(r.message(), 'Both players got it! Both score.');
+      expect((r.points(1), r.points(2)), ('1 / 5', '1 / 5'));
+      expect(r.marks(), contains(DoorMark.right));
     });
 
-    testWidgets(
-      'a wrong pick locks only that player; the other can still score',
-      (t) async {
-        final r = await open(t);
-        await r.start();
-        await r.wrong(1);
-        expect(find.byIcon(Icons.lock_outline), findsOneWidget);
-        await r.right(1); // locked out
-        expect(r.points(1), '0 / 5');
-        await r.right(2);
-        expect(r.message(), 'Player 2 got it!');
-      },
-    );
+    testWidgets('a wrong pick only locks in; the reveal follows the second', (
+      t,
+    ) async {
+      final r = await open(t);
+      await r.start();
+      await r.wrong(1);
+      expect(r.message(), 'Player 1 locked in. Waiting for player 2.');
+      expect(r.marks(), everyElement(DoorMark.idle));
+      await r.right(2);
+      expect(r.message(), 'Player 2 got it! The answer was Beta.');
+      expect((r.points(1), r.points(2)), ('0 / 5', '1 / 5'));
+      expect(r.marks(), containsAll([DoorMark.right, DoorMark.wrong]));
+    });
 
-    testWidgets('both locked out: no one gets it and the answer is named', (
+    testWidgets('both wrong: no one gets it and the answer is named', (
       t,
     ) async {
       // three doors (older level): each player picks a different wrong door
@@ -294,7 +309,7 @@ void main() {
       await r.start();
       final w = r.wrongDoors();
       await r.key(_p1[w[0]]);
-      expect(r.message(), contains('Player 1 is out'));
+      expect(r.message(), contains('Player 1 locked in'));
       await r.key(_p2[w[1]]);
       expect(r.message(), contains('No one got it'));
       expect(r.message(), contains('Beta'));
@@ -304,6 +319,7 @@ void main() {
       final r = await open(t);
       await r.start();
       await r.right(1);
+      await r.right(2);
       await t.pump(const Duration(milliseconds: 300));
       await t.pump(const Duration(milliseconds: 300));
       expect(r.message(), isEmpty);
@@ -318,14 +334,22 @@ void main() {
         await t.pump(const Duration(milliseconds: 100));
         if (r.message().isNotEmpty) break;
       }
-      expect(
-        r.message(),
-        anyOf(
-          contains('got it'),
-          contains('No one got it'),
-          contains('photo finish'),
-        ),
-      );
+      expect(r.message(), anyOf(contains('got it'), contains('No one got it')));
+    });
+
+    testWidgets('older: one player never answers, the doors arriving reveal', (
+      t,
+    ) async {
+      final r = await open(t, level: const MiniGameLevel.older());
+      await r.start();
+      await r.right(1);
+      expect(r.message(), contains('Waiting for player 2'));
+      for (var i = 0; i < 140; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+        if (!r.message().contains('Waiting')) break;
+      }
+      expect(r.points(1), '1 / 5');
+      expect(r.message(), contains('got it'));
     });
 
     testWidgets('five points win the race, Play again restarts, Leave leaves', (
@@ -335,6 +359,7 @@ void main() {
       await r.start();
       for (var i = 0; i < 5; i++) {
         await r.right(2);
+        await r.wrong(1);
         await r.skip();
         await t.pump(const Duration(milliseconds: 200));
       }
@@ -348,6 +373,7 @@ void main() {
       // finish again and leave
       for (var i = 0; i < 5; i++) {
         await r.right(1);
+        await r.wrong(2);
         await r.skip();
         await t.pump(const Duration(milliseconds: 200));
       }
@@ -363,12 +389,15 @@ void main() {
       final r = await open(t, n: 3);
       await r.start();
       await r.right(1);
+      await r.wrong(2);
       await r.skip();
       await t.pump(const Duration(milliseconds: 200));
       await r.right(1);
+      await r.wrong(2);
       await r.skip();
       await t.pump(const Duration(milliseconds: 200));
       await r.right(2);
+      await r.wrong(1);
       await r.skip();
       await t.pump(const Duration(milliseconds: 200));
       expect(
@@ -381,6 +410,7 @@ void main() {
       final r = await open(t);
       await r.start();
       await r.right(1);
+      await r.right(2);
       expect(r.session.index, 0);
       expect(r.session.report.answered, 0);
     });
@@ -393,10 +423,13 @@ void main() {
       await r.key(LogicalKeyboardKey.space);
       expect(find.byType(DoorRunnerPauseOverlay), findsOneWidget);
       await r.right(1);
+      await r.right(2);
       expect(r.points(1), '0 / 5');
+      expect(r.message(), isEmpty);
       await r.key(LogicalKeyboardKey.space);
       expect(find.byType(DoorRunnerPauseOverlay), findsNothing);
       await r.right(1);
+      await r.right(2);
       expect(r.points(1), '1 / 5');
     });
 

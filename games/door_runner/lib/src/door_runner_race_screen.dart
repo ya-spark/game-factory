@@ -16,8 +16,8 @@ import 'ui/door_runner_question.dart';
 import 'ui/door_runner_style.dart';
 import 'ui/door_runner_view.dart';
 
-/// Door runner, race (docs/SPEC.md, "Two players"): both players run the same doors and race to
-/// the right answer on their own keys. First to the target points wins. Nothing is recorded: no
+/// Door runner, race (docs/SPEC.md, "Two players"): both players run the same doors and each locks
+/// in an answer on their own keys; the right door is shown only once both have locked in. First to the target points wins. Nothing is recorded: no
 /// stars, coins or progress, and the quiz session is never touched.
 class DoorRunnerRaceScreen extends StatefulWidget {
   const DoorRunnerRaceScreen({
@@ -151,9 +151,9 @@ class _DoorRunnerRaceScreenState extends State<DoorRunnerRaceScreen>
     final s = _st.scorers;
     final right = _st.doors[_st.correctIndex].label;
     _message = s.length == 2
-        ? 'A photo finish! Both players score.'
+        ? 'Both players got it! Both score.'
         : s.length == 1
-        ? 'Player ${s.first} got it!'
+        ? 'Player ${s.first} got it! The answer was $right.'
         : 'No one got it. The answer was $right.';
     _betweenLeft = widget.betweenQuestions.inMicroseconds / 1e6;
   }
@@ -195,7 +195,9 @@ class _DoorRunnerRaceScreenState extends State<DoorRunnerRaceScreen>
       if (_st.questionOver) {
         _questionEnded();
       } else {
-        _message = 'Player ${p.player} is out of this question.';
+        // Locked in: no right or wrong yet, the answer shows once both have locked in.
+        _message =
+            'Player ${p.player} locked in. Waiting for player ${3 - p.player}.';
       }
     });
   }
@@ -485,9 +487,9 @@ class _DoorRunnerRaceScreenState extends State<DoorRunnerRaceScreen>
         ),
         const SizedBox(height: 16),
         Text(
-          'Both runners run the same doors. Steer to the door with the right answer, or zap it. '
-          'The first to the right door scores. A wrong door locks you out of that question. '
-          'First to ${_st.target} points wins.',
+          'Both runners run the same doors. Steer to the door with the right answer and zap it '
+          'to lock it in. The answer shows once both players have locked in (or the doors '
+          'arrive), and every right answer scores. First to ${_st.target} points wins.',
           style: _body,
           textAlign: TextAlign.center,
         ),
@@ -607,7 +609,7 @@ class _RaceHud extends StatelessWidget {
     final color = p == 1 ? const Color(0xFFFFC740) : const Color(0xFF59CC9E);
     return Semantics(
       label:
-          'Player $p, $points of $target points${locked ? ', locked out' : ''}',
+          'Player $p, $points of $target points${locked ? ', locked in' : ''}',
       excludeSemantics: true,
       child: Container(
         key: p == 1 ? DoorRunnerIds.p1Score : DoorRunnerIds.p2Score,

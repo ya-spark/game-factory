@@ -51,55 +51,70 @@ void main() {
     expect(r.laneOf(1), r.laneOf(2));
   });
 
-  test('the first right pick scores a point and ends the question', () {
+  test('a pick only locks in: no point, no right or wrong shown yet', () {
     final r = race();
     final p = r.zap(1, 1)!;
-    expect(p.outcome, RaceOutcome.right);
-    expect(r.pointsOf(1), 1);
-    expect(r.pointsOf(2), 0);
-    expect(r.questionOver, isTrue);
-    expect(r.scorers, {1});
-    expect(r.zap(2, 1), isNull); // too late
-  });
-
-  test('a zap with no index picks the door in the runner\'s lane', () {
-    final r = race();
-    r.moveLeft(1); // lane 1, the right door
-    expect(r.zap(1)!.outcome, RaceOutcome.right);
-  });
-
-  test('a wrong pick locks only that player, the other can still answer', () {
-    final r = race();
-    expect(r.zap(1, 0)!.outcome, RaceOutcome.wrong);
+    expect(p.outcome, RaceOutcome.locked);
     expect(r.isLocked(1), isTrue);
-    expect(r.isLocked(2), isFalse);
+    expect(r.choiceOf(1), 1);
+    expect(r.pointsOf(1), 0);
     expect(r.questionOver, isFalse);
-    expect(r.zap(1, 1), isNull); // locked out
-    expect(r.zap(2, 1)!.outcome, RaceOutcome.right);
-    expect(r.scorers, {2});
+    expect(r.scorers, isEmpty);
+    expect(r.wrongDoors, isEmpty);
+    expect(r.results, isEmpty);
+    expect(r.zap(1, 0), isNull); // a locked answer cannot change
   });
 
-  test(
-    'a locked player\'s runner cannot move; a greyed door cannot be picked',
-    () {
-      final r = race();
-      r.zap(1, 0);
-      final lane = r.laneOf(1);
-      r.moveLeft(1);
-      expect(r.laneOf(1), lane);
-      expect(r.wrongDoors, {0});
-      expect(r.zap(2, 0), isNull);
-      expect(r.isLocked(2), isFalse);
-    },
-  );
+  test('a zap with no index locks the door in the runner\'s lane', () {
+    final r = race();
+    r.moveLeft(1); // lane 1
+    expect(r.zap(1)!.outcome, RaceOutcome.locked);
+    expect(r.choiceOf(1), 1);
+  });
 
-  test('both locked out ends the question with no point', () {
+  test('the second lock reveals: right scores, wrong counts', () {
+    final r = race();
+    r.zap(1, 0); // wrong, locked in
+    expect(r.questionOver, isFalse);
+    r.zap(2, 1); // right, both locked: reveal
+    expect(r.questionOver, isTrue);
+    expect(r.scorers, {2});
+    expect(r.pointsOf(2), 1);
+    expect(r.pointsOf(1), 0);
+    expect(r.wrongOf(1), 1);
+    expect(r.wrongDoors, {0});
+    expect(r.results.map((p) => (p.player, p.index, p.outcome)), [
+      (1, 0, RaceOutcome.wrong),
+      (2, 1, RaceOutcome.right),
+    ]);
+  });
+
+  test('both on the right door both score; one door can be picked by both', () {
+    final r = race();
+    r.zap(1, 1);
+    r.zap(2, 1);
+    expect(r.scorers, {1, 2});
+    expect((r.pointsOf(1), r.pointsOf(2)), (1, 1));
+  });
+
+  test('a locked player\'s runner cannot move', () {
+    final r = race();
+    r.zap(1, 0);
+    final lane = r.laneOf(1);
+    r.moveLeft(1);
+    expect(r.laneOf(1), lane);
+    r.moveRight(2);
+    expect(r.laneOf(2), 1);
+  });
+
+  test('both wrong ends the question with no point', () {
     final r = race();
     r.zap(1, 0);
     r.zap(2, 2);
     expect(r.questionOver, isTrue);
     expect(r.scorers, isEmpty);
     expect(r.pointsOf(1) + r.pointsOf(2), 0);
+    expect(r.wrongDoors, {0, 2});
   });
 
   test('older: the doors arriving pick for both runners at once', () {
@@ -114,6 +129,19 @@ void main() {
     ]);
     expect(r.pointsOf(1), 1);
     expect(r.isLocked(2), isTrue);
+  });
+
+  test('older: one player never answers, the doors arriving pick for them', () {
+    final r = race();
+    r.zap(1, 1); // player 1 locks the right door from lane 2
+    expect(r.tick(0.1), isEmpty);
+    final picks = r.tick(100); // player 2 still in lane 0 (wrong)
+    expect(r.questionOver, isTrue);
+    expect(picks.map((p) => (p.player, p.index, p.outcome)), [
+      (1, 1, RaceOutcome.right),
+      (2, 0, RaceOutcome.wrong),
+    ]);
+    expect(r.pointsOf(1), 1);
   });
 
   test('a photo finish: both on the right door both score', () {
@@ -141,7 +169,11 @@ void main() {
       expect(r.approach, 1);
       expect(picks, isEmpty);
       expect(r.questionOver, isFalse);
-      expect(r.zap(2, 1)!.outcome, RaceOutcome.right);
+      expect(r.zap(2, 1)!.outcome, RaceOutcome.locked);
+      expect(r.questionOver, isFalse);
+      r.zap(1, 0);
+      expect(r.questionOver, isTrue);
+      expect(r.scorers, {2});
     },
   );
 
@@ -164,6 +196,7 @@ void main() {
     for (var i = 0; i < 5; i++) {
       r.startQuestion(_doors3);
       r.zap(2, 1);
+      r.zap(1, 0);
     }
     expect(r.winner, 2);
     expect(r.isOver, isTrue);
@@ -184,6 +217,7 @@ void main() {
     expect(r.winner, isNull);
     r.startQuestion(_doors3);
     r.zap(1, 1);
+    r.zap(2, 2);
     expect(r.winner, 1);
   });
 
@@ -191,29 +225,54 @@ void main() {
     final r = race();
     expect(r.decideWhenOut(), 0);
     r.zap(2, 1);
+    expect(r.decideWhenOut(), 0); // locked in, not revealed yet
+    r.zap(1, 1);
+    expect(r.decideWhenOut(), 0); // both right
+    r.startQuestion(_doors3);
+    r.zap(2, 1);
+    r.zap(1, 0);
     expect(r.decideWhenOut(), 2);
   });
 
-  test('level points: fewer wrong answers wins, level again is a draw', () {
-    final r = race();
-    r.zap(1, 0); // player 1 picks a wrong door
-    r.startQuestion(_doors3);
-    r.zap(1, 1); // player 1 scores
-    r.startQuestion(_doors3);
-    r.zap(2, 1); // player 2 scores, no wrong answer
-    expect(r.pointsOf(1), r.pointsOf(2));
-    expect((r.wrongOf(1), r.wrongOf(2)), (1, 0));
-    expect(r.decideWhenOut(), 2);
-    r.startQuestion(_doors3);
-    r.zap(2, 0); // player 2 picks a wrong door: level again
-    expect(r.decideWhenOut(), 0);
-  });
+  test(
+    'everyone answers every question, so level points are level wrongs: a draw',
+    () {
+      final r = race();
+      r.zap(1, 0); // player 1 wrong
+      r.zap(2, 1); // player 2 right
+      r.startQuestion(_doors3);
+      r.zap(1, 1); // player 1 right
+      r.zap(2, 0); // player 2 wrong
+      r.startQuestion(_doors3);
+      r.zap(1, 1);
+      r.zap(2, 1); // both right
+      expect(r.pointsOf(1), r.pointsOf(2));
+      expect((r.wrongOf(1), r.wrongOf(2)), (1, 1));
+      expect(r.decideWhenOut(), 0);
+      r.startQuestion(_doors3);
+      r.zap(1, 1);
+      r.zap(2, 1);
+      r.startQuestion(_doors3);
+      r.zap(1, 0);
+      r.zap(2, 0); // both wrong: still level
+      expect(r.decideWhenOut(), 0);
+      r.startQuestion(_doors3);
+      r.zap(1, 0);
+      r.zap(2, 2); // both wrong again, still level
+      r.startQuestion(_doors3);
+      r.zap(1, 1);
+      r.zap(2, 0); // player 1 ahead on points
+      expect(r.decideWhenOut(), 1);
+    },
+  );
 
-  test('a new question lifts the lock-outs and the grey doors', () {
+  test('a new question lifts the locks and the grey doors', () {
     final r = race();
     r.zap(1, 0);
+    r.zap(2, 2);
     r.startQuestion(_doors3);
     expect(r.isLocked(1), isFalse);
+    expect(r.results, isEmpty);
     expect(r.wrongDoors, isEmpty);
     expect(r.scorers, isEmpty);
   });
