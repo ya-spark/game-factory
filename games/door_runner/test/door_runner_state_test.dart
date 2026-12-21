@@ -20,6 +20,32 @@ DoorRunnerState _younger() => DoorRunnerState(
 )..startQuestion(_doors(2));
 
 void main() {
+  test('the runner is continuous: it keeps its lane on the next question, inside the new row', () {
+    final s = _older();
+    s.moveRight();
+    expect(s.lane, 2);
+    s.zap();
+    s.startQuestion(_doors(3));
+    expect(s.lane, 2);
+    s.startQuestion(_doors(2));
+    expect(s.lane, 1, reason: 'kept inside a row of two doors');
+  });
+
+  test('a new round starts in the lane the last one ended in', () {
+    final s = DoorRunnerState(
+      settings: DoorRunSettings.forLevel(const MiniGameLevel.older()),
+      level: const MiniGameLevel.older(),
+      startLane: 0,
+    )..startQuestion(_doors(3));
+    expect(s.lane, 0);
+    final far = DoorRunnerState(
+      settings: DoorRunSettings.forLevel(const MiniGameLevel.older()),
+      level: const MiniGameLevel.older(),
+      startLane: 5,
+    )..startQuestion(_doors(3));
+    expect(far.lane, 2);
+  });
+
   test('settings by level', () {
     final y = DoorRunSettings.forLevel(const MiniGameLevel.younger());
     expect((y.doors, y.retry), (2, true));

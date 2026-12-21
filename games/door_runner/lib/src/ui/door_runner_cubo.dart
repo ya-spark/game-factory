@@ -10,8 +10,9 @@ import 'door_runner_style.dart';
 /// between frames.
 ///
 /// Poses: run (legs and arms cycle with [phase]), hop (a quick squash and spring when it changes lane), rush (stretched
-/// tall and leaning in, speed lines), happy (a front flip, then a big grin, after a right door), dazed (squashed flat,
-/// then pops back with spiral eyes and circling stars, after a wrong door) and still (paused, or locked in a race).
+/// tall and leaning in, speed lines), happy (a one-second front flip, then a big grin, after a right door), finale
+/// (three seconds of stunts when the round is complete), dazed (squashed flat, then pops back with spiral eyes and
+/// circling stars for a moment after a wrong door, then runs on) and still (paused, or locked in a race).
 class CuboPainter extends CustomPainter {
   CuboPainter({
     required this.phase,
@@ -25,7 +26,11 @@ class CuboPainter extends CustomPainter {
     this.rush = 0,
     this.hopTime,
     this.hopDir = 0,
+    this.finaleTime,
   });
+
+  /// Seconds into the end-of-round stunts (null: the round is still on).
+  final double? finaleTime;
 
   /// Seconds of running (it grows faster with a streak); the stride follows it.
   final double phase;
@@ -46,7 +51,7 @@ class CuboPainter extends CustomPainter {
   final bool dazed;
   final double dazeTime;
 
-  /// Seconds since a right door opened (null: none this question). The flip plays in the first [flipTime].
+  /// Seconds since a right door opened (null: none this question). The flip plays in the first [stuntTime].
   final double? happyTime;
 
   /// 0 to 1: how far a rush or zap up the lane has got.
@@ -56,8 +61,12 @@ class CuboPainter extends CustomPainter {
   final double? hopTime;
   final int hopDir;
 
-  static const double flipTime = 0.5;
-  static const double hopLength = 0.18;
+  /// The right-door stunt (owner, 21 Dec 2026: "1 sec stunt for a right answer"), the end-of-round stunts ("3 sec
+  /// stunt for completing round"), a lane jump, and how long it stays dizzy after a wrong door.
+  static const double stuntTime = 1.0;
+  static const double finaleLength = 3.0;
+  static const double hopLength = 0.24;
+  static const double dazeShow = 1.2;
   static const double squashTime = 0.22;
 
   static const _ink = Color(0xFF14123A);
@@ -75,30 +84,75 @@ class CuboPainter extends CustomPainter {
     _glow(canvas);
 
     final p = phase * 14;
-    final moving = speed > 0 && !dazed;
+    // The dizzy look lasts [dazeShow] after a wrong door; then it runs on (owner: the runner is continuous). Reduced
+    // motion holds [dazeTime] at 0, so a still dazed face shows.
+    final dizzy = dazed && dazeTime < dazeShow;
+    final hap = dizzy ? null : happyTime;
+    final fin = dizzy ? null : finaleTime;
+    final happy = hap != null || fin != null;
+    final moving = speed > 0 && !dizzy;
     final s = moving ? sin(p) : 0.0;
 
-    // Body placement: lift (up is negative), squash/stretch about the feet, lean, and the flip.
+    // Body placement: lift (up is negative), squash/stretch about the feet, lean, spin (flips) and twirl (a turn on
+    // the spot, drawn as a horizontal squeeze through edge-on).
     var lift = moving ? -sin(p).abs() * 3 : 0.0;
-    var sx = 1.0, sy = 1.0, lean = moving ? 0.05 : 0.0, spin = 0.0;
+    var sy = 1.0, lean = moving ? 0.05 : 0.0, spin = 0.0, twirl = 1.0;
     final ht = hopTime;
     if (ht != null && ht < hopLength) {
+      // A lane change is a jump: up in an arc, stretched, leaning the way it goes.
       final t = ht / hopLength;
-      lift -= sin(t * pi) * 9;
-      sy *= 1 + 0.14 * sin(t * pi);
-      lean += hopDir * 0.18 * sin(t * pi);
+      lift -= sin(t * pi) * 20;
+      sy *= 1 + 0.16 * sin(t * pi);
+      lean += hopDir * 0.22 * sin(t * pi);
     }
     if (rush > 0 && rush < 1) {
       sy *= 1.16;
       lean += 0.12;
     }
-    final hap = happyTime;
-    if (hap != null && hap < flipTime && !dazed) {
-      final t = hap / flipTime;
-      lift -= sin(t * pi) * 16;
-      spin = -2 * pi * Curves.easeInOut.transform(t);
+    void stunt(
+      double u,
+      double height,
+      double turns, {
+      bool spinOnSpot = false,
+    }) {
+      // Crouch, jump (a flip or a twirl in the air), land with a squash.
+      const take = 0.14, land = 0.84;
+      if (u < take) {
+        sy *= 1 - 0.2 * sin(u / take * pi / 2);
+      } else if (u < land) {
+        final a = (u - take) / (land - take);
+        lift -= sin(a * pi) * height;
+        sy *= 1 + 0.1 * sin(a * pi);
+        final turn = 2 * pi * turns * Curves.easeInOut.transform(a);
+        if (spinOnSpot) {
+          final c = cos(turn);
+          twirl = c.sign * max(0.3, c.abs());
+        } else {
+          spin = -turn;
+        }
+      } else {
+        sy *= 1 - 0.2 * sin((u - land) / (1 - land) * pi);
+      }
+      lean = 0;
     }
-    if (dazed) {
+
+    if (fin != null && fin < finaleLength) {
+      // End of the round: three stunts, one a second (a twirl, a back flip, a big double flip).
+      final k = fin.floor().clamp(0, 2);
+      final u = fin - k;
+      switch (k) {
+        case 0:
+          stunt(u, 18, 1, spinOnSpot: true);
+        case 1:
+          stunt(u, 24, -1);
+        default:
+          stunt(u, 34, 2);
+      }
+    } else if (hap != null && hap < stuntTime) {
+      // A right door: a one-second front flip.
+      stunt(hap / stuntTime, 26, 1);
+    }
+    if (dizzy) {
       final t = dazeTime;
       if (t < squashTime) {
         final k = sin(t / squashTime * pi);
@@ -110,14 +164,14 @@ class CuboPainter extends CustomPainter {
       }
       lean += sin(t * 6) * 0.06;
     }
-    sx = 1 / sqrt(sy);
+    final sx = 1 / sqrt(sy);
 
     // Shadow on the floor: smaller the higher it is.
     final shadowK = (1 + lift / 40).clamp(0.45, 1.0);
     canvas.drawOval(
       Rect.fromCenter(
         center: const Offset(48, 90),
-        width: 50 * sx * shadowK,
+        width: 50 * sx * twirl.abs().clamp(0.5, 1.0) * shadowK,
         height: 8 * shadowK,
       ),
       Paint()..color = Colors.black.withValues(alpha: 0.28),
@@ -133,15 +187,15 @@ class CuboPainter extends CustomPainter {
       canvas.rotate(spin);
       canvas.translate(0, 36);
     }
-    canvas.scale(sx, sy);
+    canvas.scale(sx * twirl, sy);
     canvas.translate(-48, -86);
     _legs(canvas, moving ? s : 0);
-    _arms(canvas, moving ? s : 0, raised: hap != null && !dazed);
+    _arms(canvas, moving ? s : 0, raised: happy);
     _cube(canvas);
-    _face(canvas, happy: hap != null && !dazed);
+    _face(canvas, happy: happy, dizzy: dizzy);
     canvas.restore();
 
-    if (dazed) _daze(canvas);
+    if (dizzy) _daze(canvas);
     _marker(canvas);
   }
 
@@ -279,7 +333,7 @@ class CuboPainter extends CustomPainter {
     canvas.drawRRect(front, outline);
   }
 
-  void _face(Canvas canvas, {required bool happy}) {
+  void _face(Canvas canvas, {required bool happy, required bool dizzy}) {
     final ink = Paint()..color = _ink;
     final stroke = Paint()
       ..style = PaintingStyle.stroke
@@ -288,7 +342,7 @@ class CuboPainter extends CustomPainter {
       ..color = _ink;
     final white = Paint()..color = Colors.white;
     const eyes = [Offset(37, 43), Offset(55, 43)];
-    if (dazed) {
+    if (dizzy) {
       // Spiral eyes and a wobbly mouth.
       for (final e in eyes) {
         canvas.drawCircle(e, 7, white);
@@ -409,5 +463,6 @@ class CuboPainter extends CustomPainter {
       old.happyTime != happyTime ||
       old.rush != rush ||
       old.hopTime != hopTime ||
-      old.hopDir != hopDir;
+      old.hopDir != hopDir ||
+      old.finaleTime != finaleTime;
 }

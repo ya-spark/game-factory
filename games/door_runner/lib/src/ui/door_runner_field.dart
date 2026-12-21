@@ -100,6 +100,12 @@ class _DoorRunnerFieldState extends State<DoorRunnerField>
   /// never jumps when the pace changes, and it stands still when paused.
   double _runPhase = 0;
 
+  /// The rush as drawn: it follows the rules' rush up at once, and runs back down over [_runBack] seconds when the
+  /// next question starts. [_rushOff] is each runner's offset at its door (0 alone, 1 and 2 in a race).
+  double _shownRush = 0;
+  static const double _runBack = 0.35;
+  final Map<int, Offset> _rushOff = {};
+
   /// Lane changes, per runner (0 alone, 1 and 2 in a race): the last lane seen, when it changed and which way, so
   /// Cubo hops to the new lane (animation only).
   final Map<int, int> _lastLane = {};
@@ -144,6 +150,10 @@ class _DoorRunnerFieldState extends State<DoorRunnerField>
     if (!v.paused) {
       _time += dt;
       _runPhase += dt * v.speed * _sprint(v);
+      final target = v.rush.clamp(0.0, 1.0);
+      _shownRush = target >= _shownRush
+          ? target
+          : max(target, _shownRush - dt / _runBack);
       widget.fx?.age(dt);
     }
     setState(() {});
@@ -260,24 +270,30 @@ class _DoorRunnerFieldState extends State<DoorRunnerField>
     final v = widget.view;
     final dur = widget.reduceMotion
         ? Duration.zero
-        : const Duration(milliseconds: 160);
+        : const Duration(milliseconds: 240);
     final sz = r.size;
-    // A rush carries the runner (and its trail) up the lane to the foot of its door.
-    final up = widget.reduceMotion
-        ? 0.0
-        : (g.runnerLine - g.yAt(DoorRunnerGeometry.depth(v.approach))) *
-              v.rush.clamp(0.0, 1.0);
     final fx = widget.fx;
     final animate = fx != null && !widget.reduceMotion;
     // A wrong door bounces the runner back down and around (dazed); a still, dazed runner with reduced motion.
     final dazed = v.dazed && r.player == null;
     final bounce = dazed && animate ? fx.runnerBounce() * sz * 0.5 : 0.0;
-    // The door is further up the lane, so narrower: the rush also slides the runner sideways to the foot of its door.
-    final dx = widget.reduceMotion
-        ? 0.0
-        : (g.laneCenter(r.lane, DoorRunnerGeometry.depth(v.approach)) -
-                  g.laneCenter(r.lane, 1.0)) *
-              v.rush.clamp(0.0, 1.0);
+    // A rush carries the runner (and its trail) up the lane to the foot of its door; the door is further up the lane,
+    // so narrower, and the rush also slides it sideways. The offset at the door is kept, so when the next question
+    // starts the runner runs back down to its line instead of jumping there (the runner is continuous).
+    final k = r.player ?? 0;
+    if (!widget.reduceMotion && v.rush > 0) {
+      final depth = DoorRunnerGeometry.depth(v.approach);
+      _rushOff[k] = Offset(
+        g.laneCenter(r.lane, depth) - g.laneCenter(r.lane, 1.0),
+        g.yAt(depth) - g.runnerLine,
+      );
+    }
+    final rushAt = widget.reduceMotion
+        ? Offset.zero
+        : (_rushOff[k] ?? Offset.zero) *
+              max(_shownRush, v.rush.clamp(0.0, 1.0));
+    final dx = rushAt.dx;
+    final up = -rushAt.dy;
     final dy = bounce - up;
     Widget lift(Widget c) => dy == 0 && dx == 0
         ? c
@@ -304,7 +320,7 @@ class _DoorRunnerFieldState extends State<DoorRunnerField>
         ),
       AnimatedPositioned(
         duration: dur,
-        curve: Curves.easeOut,
+        curve: Curves.easeInOut,
         left: r.x - sz / 2,
         top: g.runnerLine + 4,
         width: sz,
@@ -336,6 +352,7 @@ class _DoorRunnerFieldState extends State<DoorRunnerField>
                   rush: animate ? v.rush : 0,
                   hopTime: animate ? _hopAge(r) : null,
                   hopDir: _hopDir[r.player ?? 0] ?? 0,
+                  finaleTime: animate ? fx.finaleAge : null,
                 ),
               ),
             ),

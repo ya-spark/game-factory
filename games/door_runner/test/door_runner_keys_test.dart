@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:game_core/engine/engine.dart';
 import 'package:game_door_runner/door_runner.dart';
-import 'package:game_door_runner/src/ui/door_runner_extras.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

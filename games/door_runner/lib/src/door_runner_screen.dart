@@ -15,6 +15,7 @@ import 'door_runner_ids.dart';
 import 'door_runner_race_screen.dart';
 import 'rules/door_runner_rules.dart';
 import 'rules/door_runner_state.dart';
+import 'ui/door_runner_cubo.dart';
 import 'ui/door_runner_extras.dart';
 import 'ui/door_runner_field.dart';
 import 'ui/door_runner_frame.dart';
@@ -112,6 +113,12 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
   /// The wrong answer came from the doors reaching the runner (time ran out), not from a pick.
   bool _timedOut = false;
   double? _advanceIn;
+
+  /// Seconds of the end-of-round stunts still to run before the results (null: none running).
+  double? _finaleIn;
+
+  /// The lane the runner was in when the last round ended: the next round starts there (owner, 21 Dec 2026).
+  static int? _carryLane;
   double _resumeIn = 0;
   bool _dialogOpen = false;
   int? _swipeLane;
@@ -180,7 +187,10 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
       settings: _cfg,
       level: widget.level,
       doorsWait: _reduce,
+      startLane: _carryLane,
     );
+    _finaleIn = null;
+    _fx.finaleAge = null;
     setState(() => _phase = _Phase.play);
     _beginQuestion();
     _last = Duration.zero;
@@ -200,6 +210,8 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
 
   void _toResults() {
     _ticker.stop();
+    _finaleIn = null;
+    if (_st != null) _carryLane = _st!.lane;
     if (!_scoreSent) {
       _scoreSent = true;
       widget.onScore?.call(_st?.run.score ?? 0);
@@ -226,6 +238,9 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
         _resumeIn = 0;
         st.resume();
       }
+    } else if (!st.paused && _finaleIn != null) {
+      _finaleIn = _finaleIn! - dt;
+      if (_finaleIn! <= 0) _toResults();
     } else if (!st.paused) {
       final p = st.tick(dt);
       if (p != null) {
@@ -262,7 +277,8 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
             _fx.floatText('Streak $streak!', p.index, DrColors.cyan, extra: 30);
           }
         }
-        _advanceIn = 0.9;
+        // The runner's one-second stunt plays before the next question (owner, 21 Dec 2026).
+        _advanceIn = CuboPainter.stuntTime;
       case DoorOutcome.wrong:
         _reader?.stop();
         final moved = _s.queueEpoch;
@@ -295,8 +311,18 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
   void _next() {
     _result = null;
     _advanceIn = null;
-    if (_passed || _s.finished) return _toResults();
+    if (_passed || _s.finished) return _finale();
     _beginQuestion();
+    if (mounted) setState(() {});
+  }
+
+  /// The round is complete: the runner does three seconds of stunts, then the results (owner, 21 Dec 2026: "3 sec
+  /// stunt for completing round"). Straight to the results with reduced motion.
+  void _finale() {
+    final st = _st;
+    if (_reduce || st == null) return _toResults();
+    _finaleIn = DoorRunnerFx.finaleTime;
+    _fx.finale(st.lane);
     if (mounted) setState(() {});
   }
 
@@ -744,6 +770,8 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
           ),
         if (_resumeIn > 0 && !_dialogOpen)
           Positioned.fill(child: DoorRunnerCountdown(number: _resumeIn.ceil())),
+        if (_finaleIn != null)
+          const Positioned.fill(child: DoorRunnerFinaleBanner()),
         if (_result != null && !_result!.correct)
           Positioned(left: 12, right: 12, bottom: 8, child: _feedback(st)),
       ],

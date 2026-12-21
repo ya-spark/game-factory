@@ -6,6 +6,9 @@ abstract final class DoorRunnerIds {
   static const screen = Key('door_runner.screen');
   static const frame = Key('door_runner.frame');
   static const intro = Key('door_runner.intro');
+
+  /// The "Round complete!" banner over the runner's end-of-round stunts.
+  static const finale = Key('door_runner.finale');
   static const start = Key('door_runner.start');
   static const exit = Key('door_runner.exit');
   static const pause = Key('door_runner.pause');

@@ -22,6 +22,12 @@ class DoorRunnerFx extends ChangeNotifier {
   double? dazeAge;
   int dazeLane = 0;
 
+  /// Seconds into the end-of-round stunts (null: the round is still on), and the runner's lane: a sparkle burst and a
+  /// coin go up at each of the three stunts.
+  double? finaleAge;
+  int finaleLane = 0;
+  static const double finaleTime = 3.0;
+
   /// How long the door takes to swing open, and how long the dazed bounce and wobble last.
   static const double openTime = 0.32;
   static const double dazeBounce = 0.5;
@@ -66,6 +72,21 @@ class DoorRunnerFx extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The round is complete: three seconds of stunts before the results.
+  void finale(int lane) {
+    finaleAge = 0;
+    finaleLane = lane;
+    openAge = null;
+    dazeAge = null;
+    _finaleCheer(lane);
+    notifyListeners();
+  }
+
+  void _finaleCheer(int lane) {
+    bursts.add(FxBurst(lane, const Color(0xFFFFE066)));
+    coins.add(FxCoin(lane));
+  }
+
   /// A new question: the door of the last one is closed again, nobody is dazed.
   void newQuestion() {
     openAge = null;
@@ -92,6 +113,14 @@ class DoorRunnerFx extends ChangeNotifier {
     flames.removeWhere((f) => f.age >= FxFlame.life);
     if (openAge != null) openAge = openAge! + dt;
     if (dazeAge != null) dazeAge = dazeAge! + dt;
+    final f = finaleAge;
+    if (f != null) {
+      finaleAge = f + dt;
+      // A cheer at the start of the second and third stunts.
+      if (f.floor() != finaleAge!.floor() && finaleAge! < finaleTime) {
+        _finaleCheer(finaleLane);
+      }
+    }
     if (shake > 0) shake = (shake - dt).clamp(0, 1).toDouble();
   }
 

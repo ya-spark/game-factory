@@ -69,16 +69,20 @@ class DoorRunnerQuestionChip extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        question,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          shadows: drTextShadow,
-                        ),
+                      LayoutBuilder(
+                        builder: (context, box) {
+                          final size = questionFontSize(
+                            question,
+                            box.maxWidth,
+                            MediaQuery.textScalerOf(context),
+                          );
+                          return Text(
+                            question,
+                            maxLines: questionMaxLines,
+                            overflow: TextOverflow.ellipsis,
+                            style: _questionStyle(size),
+                          );
+                        },
                       ),
                       if (onOpen != null)
                         Text(
@@ -98,6 +102,37 @@ class DoorRunnerQuestionChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The question is shown whole (owner, 21 Dec 2026: "the question is getting trimmed in the mobile screen"): up to
+/// [questionMaxLines] lines, at the biggest of [questionFontSizes] that fits them; only a question too long even at the
+/// smallest size ends in an ellipsis (the dialog always shows it whole).
+const questionMaxLines = 4;
+const questionFontSizes = [20.0, 18.0, 16.0, 14.0];
+
+TextStyle _questionStyle(double size) => TextStyle(
+  color: Colors.white,
+  fontSize: size,
+  height: 1.15,
+  fontWeight: FontWeight.w800,
+  shadows: drTextShadow,
+);
+
+/// The biggest size in [questionFontSizes] at which [question] fits in [questionMaxLines] lines of [width].
+double questionFontSize(String question, double width, TextScaler scaler) {
+  if (!width.isFinite) return questionFontSizes.first;
+  for (final size in questionFontSizes) {
+    final tp = TextPainter(
+      text: TextSpan(text: question, style: _questionStyle(size)),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+      maxLines: questionMaxLines,
+    )..layout(maxWidth: width);
+    final fits = !tp.didExceedMaxLines;
+    tp.dispose();
+    if (fits) return size;
+  }
+  return questionFontSizes.last;
 }
 
 /// The question and its answers on their own, with nothing moving behind. Returns the index of

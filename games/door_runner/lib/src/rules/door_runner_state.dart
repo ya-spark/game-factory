@@ -99,7 +99,13 @@ class DoorRunnerState {
     required this.settings,
     required this.level,
     this.doorsWait = false,
+    this.startLane,
   }) : run = DoorRunnerRun(level);
+
+  /// The lane the runner was in when the last round ended (null: the middle lane). The first question starts there,
+  /// kept inside its row of doors (owner, 21 Dec 2026: "Runner starts where it is left from last round").
+  final int? startLane;
+  bool _placed = false;
 
   final DoorRunSettings settings;
   final MiniGameLevel level;
@@ -156,10 +162,14 @@ class DoorRunnerState {
     return ramp * (slow ? DoorRunSettings.slowFactor : 1);
   }
 
-  /// Starts a question with [newDoors] (one right door). The runner starts in the middle lane.
+  /// Starts a question with [newDoors] (one right door). The runner is continuous (owner, 21 Dec 2026): it stays in
+  /// the lane it was in after the last door (kept inside the new row); the first question of a round starts in
+  /// [startLane], or the middle lane.
   void startQuestion(List<Door> newDoors) {
     doors = newDoors;
-    lane = (newDoors.length - 1) ~/ 2;
+    final last = newDoors.length - 1;
+    lane = (_placed ? lane : (startLane ?? last ~/ 2)).clamp(0, last);
+    _placed = true;
     approach = 0;
     slow = false;
     wrongTries = 0;

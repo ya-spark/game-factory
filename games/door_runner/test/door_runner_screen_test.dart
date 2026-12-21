@@ -214,13 +214,15 @@ void main() {
       expect(log, hasLength(1));
       expect(log.first.stars, 0);
       for (var q = 1; q < 4; q++) {
-        await _run(t, 1); // right answers move on by themselves
+        await _run(t, 1.1); // right answers move on by themselves
         await t.tap(find.byKey(DoorRunnerIds.door(_doorWith(t, 'Beta', 2))));
         await _run(t, 0.6); // the runner rushes to the door first
         await t.pump();
       }
       expect(log, hasLength(4));
-      await _run(t, 1);
+      await _run(t, 1.1);
+      expect(find.byKey(DoorRunnerIds.finale), findsOneWidget);
+      await _run(t, 3.2);
       expect(find.byKey(DoorRunnerIds.results), findsOneWidget);
       expect(score, 40);
       await t.tap(find.byKey(DoorRunnerIds.done));
@@ -284,9 +286,17 @@ void main() {
         t,
         _screen(_session(), const MiniGameLevel.older(), log: log),
       );
-      // The runner starts in the middle lane; make sure it does not stand at the right door.
-      if (_doorWith(t, 'Beta', 3) == 1) {
-        await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      // The runner starts where the last round left it; make sure it does not stand at the right door.
+      final lane = t
+          .widget<DoorRunnerField>(find.byType(DoorRunnerField))
+          .view
+          .lane;
+      if (_doorWith(t, 'Beta', 3) == lane) {
+        await t.sendKeyEvent(
+          lane == 2
+              ? LogicalKeyboardKey.arrowLeft
+              : LogicalKeyboardKey.arrowRight,
+        );
         await t.pump();
       }
       await _run(t, 13);
@@ -399,10 +409,14 @@ void main() {
       }
       var asked = 3;
       while (find.byKey(DoorRunnerIds.results).evaluate().isEmpty &&
+          find.byKey(DoorRunnerIds.finale).evaluate().isEmpty &&
           asked < 40) {
         await zapAnswer(t, right: true);
         asked++;
       }
+      // The runner's three-second end-of-round stunts, then the results.
+      expect(find.byKey(DoorRunnerIds.finale), findsOneWidget);
+      await _run(t, 3.2);
       expect(find.byKey(DoorRunnerIds.results), findsOneWidget);
       expect(find.text('Well done!'), findsOneWidget);
       expect(

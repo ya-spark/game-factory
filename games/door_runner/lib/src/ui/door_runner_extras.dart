@@ -173,6 +173,34 @@ class DoorRunnerCountdown extends StatelessWidget {
   }
 }
 
+/// "Round complete!" over the runner's end-of-round stunts (it ignores taps).
+class DoorRunnerFinaleBanner extends StatelessWidget {
+  const DoorRunnerFinaleBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Align(
+        alignment: const Alignment(0, -0.35),
+        child: Semantics(
+          liveRegion: true,
+          child: const Text(
+            'Round complete!',
+            key: DoorRunnerIds.finale,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: DrColors.gold,
+              fontSize: 40,
+              fontWeight: FontWeight.w900,
+              shadows: [Shadow(color: Color(0xFFFF8A3D), blurRadius: 24)],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The start prompt before the first question: "TAP TO RUN".
 class DoorRunnerReadyPrompt extends StatelessWidget {
   const DoorRunnerReadyPrompt({super.key, required this.onStart});
