@@ -8,8 +8,8 @@ games:
   door_runner:
     title: "Door runner"
     types:
-      multiple_choice: {set: CS1, state: testing, since: 2026-12-18, evidence: "measuring with Balloon pop (agent, 18 Dec)"}
-      series: {set: CS1, state: testing, since: 2026-12-18, evidence: "measuring with Balloon pop (agent, 18 Dec)"}
+      multiple_choice: {set: CS1, state: qualified, since: 2026-12-21, evidence: "owner: testing complete (21 Dec 2026)"}
+      series: {set: CS1, state: qualified, since: 2026-12-21, evidence: "owner: testing complete (21 Dec 2026)"}
   balloon_pop:
     title: "Balloon pop"
     types:
