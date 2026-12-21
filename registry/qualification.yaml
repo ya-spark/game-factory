@@ -61,14 +61,14 @@ games:
   flash_review:
     title: "Flash review"
     types:
-      multiple_choice: {set: CS3, state: not_yet, since: 2026-12-18, evidence: "every type"}
-      series: {set: CS3, state: not_yet, since: 2026-12-18, evidence: "every type"}
-      pairs: {set: CS3, state: not_yet, since: 2026-12-18, evidence: "every type"}
-      match: {set: CS3, state: not_yet, since: 2026-12-18, evidence: "every type"}
-      category: {set: CS3, state: not_yet, since: 2026-12-18, evidence: "every type"}
-      number: {set: CS3, state: not_yet, since: 2026-12-18, evidence: "every type"}
-      word: {set: CS3, state: not_yet, since: 2026-12-18, evidence: "every type"}
-      fill_gaps: {set: CS3, state: not_yet, since: 2026-12-18, evidence: "every type"}
+      multiple_choice: {set: CS3, state: testing, since: 2026-12-21, evidence: "owner: moved to testing (21 Dec 2026)"}
+      series: {set: CS3, state: testing, since: 2026-12-21, evidence: "owner: moved to testing (21 Dec 2026)"}
+      pairs: {set: CS3, state: testing, since: 2026-12-21, evidence: "owner: moved to testing (21 Dec 2026)"}
+      match: {set: CS3, state: testing, since: 2026-12-21, evidence: "owner: moved to testing (21 Dec 2026)"}
+      category: {set: CS3, state: testing, since: 2026-12-21, evidence: "owner: moved to testing (21 Dec 2026)"}
+      number: {set: CS3, state: testing, since: 2026-12-21, evidence: "owner: moved to testing (21 Dec 2026)"}
+      word: {set: CS3, state: testing, since: 2026-12-21, evidence: "owner: moved to testing (21 Dec 2026)"}
+      fill_gaps: {set: CS3, state: testing, since: 2026-12-21, evidence: "owner: moved to testing (21 Dec 2026)"}
   ball_sort:
     title: "Ball sort"
     types:
