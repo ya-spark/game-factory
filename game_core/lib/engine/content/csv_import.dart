@@ -7,6 +7,9 @@
 ///  * One header row starting with `type`, then one row per item.
 ///  * Multi-value cells: `|` separates entries, `=` separates a pair, `/`
 ///    separates accepted alternatives; `\|`, `\=` and `\/` write the symbol.
+///  * `figure` (any type) holds the item's figure as compact JSON
+///    (`{"kind":...,"data":{...},"alt":...}`); `choices` (cloze) holds the
+///    drop-down choices per gap like `gaps`: `1=profit/loss|2=$40/$80`.
 library;
 
 import 'dart:convert';
@@ -40,6 +43,8 @@ const List<String> csvColumns = [
   'expression',
   'gaps',
   'skill',
+  'figure',
+  'choices',
 ];
 
 const Set<String> _metaKeys = {
@@ -63,7 +68,7 @@ const Map<ItemType, Set<String>> _typeColumns = {
   ItemType.word: {'answer', 'hint', 'letters'},
   ItemType.category: {'prompt', 'categories', 'items'},
   ItemType.numeric: {'prompt', 'answer', 'tolerance', 'unit', 'expression'},
-  ItemType.cloze: {'prompt', 'gaps'},
+  ItemType.cloze: {'prompt', 'gaps', 'choices'},
 };
 const Set<String> _commonColumns = {
   'skill',
@@ -76,6 +81,7 @@ const Set<String> _commonColumns = {
   'image_alt',
   'audio',
   'preview',
+  'figure',
 };
 
 class CsvConversion {
@@ -248,6 +254,14 @@ CsvConversion convertCsv(String csvText, {String? previousIds}) {
         (type == ItemType.mcq || type == ItemType.numeric)) {
       item['expression'] = cells['expression'];
     }
+    if (cells.containsKey('figure')) {
+      final f = _json(cells['figure']!);
+      if (f is Map<String, dynamic>) {
+        item['figure'] = f;
+      } else {
+        problems.add('row $line: "figure" must be a JSON object');
+      }
+    }
     final flag = (cells['preview'] ?? '').toLowerCase();
     if (flag.isNotEmpty &&
         !const {
@@ -402,6 +416,30 @@ void _typeFields(
         }
       }
       item['gaps'] = gaps;
+      if (c.containsKey('choices')) {
+        final choices = <String, List<String>>{};
+        for (final e in _list(c['choices']!)) {
+          final kv = _kv(e);
+          if (kv == null) {
+            problems.add('row $line: choices "$e" needs number=word/word');
+          } else {
+            choices[kv.key] = [
+              for (final w in splitEscaped(kv.value, '/'))
+                if (_unprotect(w).trim().isNotEmpty) _unprotect(w).trim(),
+            ];
+          }
+        }
+        item['choices'] = choices;
+      }
+  }
+}
+
+/// Decodes a JSON cell, or null when it is not valid JSON.
+Object? _json(String cell) {
+  try {
+    return jsonDecode(cell);
+  } on FormatException {
+    return null;
   }
 }
 

@@ -97,13 +97,17 @@ comments.
 
 Columns: `type, seq, difficulty, topic, prompt, explanation, image, image_alt, audio, preview,
 options, correct, steps, pairs, answer, hint, letters, categories, items, tolerance, unit,
-expression, gaps`.
+expression, gaps, skill, figure, choices`.
 
 - `seq` is optional (default: row order). `preview` is `yes` for items in the free preview.
 - In a multi-value cell, `|` separates entries, `=` separates a pair, `/` separates accepted
   alternatives. Write `\|`, `\=` or `\/` to use the symbol itself.
 - `correct` uses option numbers starting at 1 (`2`, or `1|3`); the JSON uses 0-based indexes.
 - A column that the type does not use must be empty.
+- `figure` (any type, optional) holds the item's figure as compact JSON, exactly the JSON value, for example
+  `{"kind":"data_table","data":{"headers":["Shop","Sales"],"rows":[["A",4]]},"alt":"Sales","needed":true}`
+  (quote the cell and double its quotes, as any CSV writer does).
+- `choices` (cloze, optional) lists the drop-down choices per gap in the `gaps` layout: `1=profit/loss|2=$40/$80`.
 
 Example file: `test/fixtures/sample_pack.csv`; the tool's output for it is
 `test/fixtures/sample_times_tables.json` (a test keeps them in step).
@@ -121,7 +125,8 @@ Each example shows the CSV cells (only the used columns) and the JSON.
 
 ### mcq (also true or false)
 
-`prompt`, `options` (2 to 4), `correct` (the index of the one right option; a list is allowed only with one entry). True or false is an `mcq`
+`prompt`, `options` (2 to 4), `correct` (the index of the one right option; a list is allowed with one entry, or with
+exactly two entries when there are exactly four options: a two-answer item, exam-only, CSV `correct=1|3`). True or false is an `mcq`
 with two options. A maths `mcq` may add `expression`; the single correct option must equal it.
 
 ```
@@ -201,6 +206,17 @@ whose answer is a fraction uses `mcq` with the fractions as options, for example
 `text` with 1 to 3 gaps `{{1}}`, `{{2}}`, and `gaps`: 1 to 6 accepted words for each gap. Every gap in the text
 needs a non-empty list, and no list may be for a gap that is not in the text. In the CSV the text
 goes in `prompt` and the gaps in `gaps` as `1=word/other|2=word`.
+
+Optional `choices` turns each gap into a drop-down: a list for every gap, 2 to 4 distinct choices of 1 to 20
+characters, and the gap's first accepted form is one of them (CSV `choices=1=profit/loss|2=$40/$80/$120`).
+
+### figure (any type, optional)
+
+`figure`: `{kind, data, alt, needed?}`. `kind` is a lesson diagram kind or `data_table` (`headers` 2 to 6 strings of
+1 to 24 characters, `rows` 1 to 10 rows as long as `headers`, cells numbers or 1 to 24 characters, optional
+`caption`); `data` follows the lesson diagram rules; `alt` 1 to 120 characters. `needed: true` means the question
+cannot be answered without the figure: the item is then exam-only (like a two-answer mcq), played only by games
+with `MiniGame.examItems`.
 
 ```
 type=cloze | prompt={{1}} × 3 = 12 and 3 × {{2}} = 15. | gaps=1=4/four|2=5/five

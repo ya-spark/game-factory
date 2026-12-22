@@ -580,6 +580,57 @@ void main() {
       ]);
       expect(items[2]['answer'], 1000);
     });
+
+    test('figure (JSON), cloze choices and two correct options', () {
+      const fig =
+          '{"kind":"data_table","data":{"headers":["Shop","Sales"],'
+          '"rows":[["A",4],["B",6]]},"alt":"Sales of two shops","needed":true}';
+      final csvText = [
+        '#meta,id,maths_3_exam',
+        '#meta,subject,maths',
+        '#meta,year,3',
+        '#meta,topic,times_tables',
+        '#meta,title,T',
+        'type,difficulty,prompt,explanation,options,correct,gaps,choices,figure',
+        'mcq,2,Which two shops sold more than 3?,A 4 and B 6.,'
+            'A|B|neither|C,1|2,,,"${fig.replaceAll('"', '""')}"',
+        r'cloze,2,It makes a {{1}} of {{2}}.,Why,,,1=profit|2=$40,'
+            r'1=profit/loss|2=$40/$80/1\/2,',
+      ].join('\n');
+      final c = convertCsv(csvText);
+      expect(c.problems, isEmpty);
+      final items = itemsOf(c.pack);
+      expect(items[0]['correct'], [0, 1]);
+      expect(items[0]['figure'], jsonDecode(fig));
+      expect(items[1]['choices'], {
+        '1': ['profit', 'loss'],
+        '2': [r'$40', r'$80', '1/2'],
+      });
+      expect(items[1].containsKey('figure'), isFalse);
+      expect(check(c.pack).errors, isEmpty);
+      // ids stay when a figure is added later (same type and prompt).
+      final idsText = jsonEncode(c.idsJson);
+      final noFig = csvText.replaceFirst('"${fig.replaceAll('"', '""')}"', '');
+      final again = convertCsv(noFig, previousIds: idsText);
+      expect(itemsOf(again.pack).map((i) => i['id']), [
+        for (final i in items) i['id'],
+      ]);
+
+      final bad = convertCsv(
+        [
+          '#meta,id,x',
+          'type,prompt,explanation,options,correct,figure,steps',
+          'mcq,Q,Why,a|b,1,{not json,',
+          'series,Q,Why,,,,a|b|c',
+        ].join('\n'),
+      );
+      expect(bad.problems.join(), contains('"figure" must be a JSON object'));
+      expect(
+        convertCsv('#meta,id,x\ntype,prompt,choices\nmcq,Q,1=a/b\n').problems
+            .join(),
+        contains('"choices" is not used by type mcq'),
+      );
+    });
   });
 
   group('index and signing', () {
