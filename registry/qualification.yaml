@@ -121,3 +121,12 @@ games:
     title: "Match the following"
     types:
       match: {set: CS2, state: not_yet, since: 2026-12-18, evidence: "game still to build"}
+  exam_desk:
+    title: "Exam desk"
+    types:
+      multiple_choice: {set: CS3, state: testing, since: 2026-12-22, evidence: "new game, testing (owner, 22 Dec 2026)"}
+      number: {set: CS3, state: testing, since: 2026-12-22, evidence: "new game, testing (owner, 22 Dec 2026)"}
+      fill_gaps: {set: CS3, state: testing, since: 2026-12-22, evidence: "new game, testing (owner, 22 Dec 2026)"}
+      category: {set: CS3, state: testing, since: 2026-12-22, evidence: "new game, testing (owner, 22 Dec 2026)"}
+      series: {set: CS3, state: testing, since: 2026-12-22, evidence: "new game, testing (owner, 22 Dec 2026)"}
+      pairs: {set: CS3, state: testing, since: 2026-12-22, evidence: "new game, testing (owner, 22 Dec 2026)"}

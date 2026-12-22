@@ -6,6 +6,7 @@ Change it only with this script (it validates names and writes the date); do not
 
   qualification.py show [<game_id>] [--json]
   qualification.py set <game_id> <type|all> <state> [--set CS1] [--evidence TEXT] [--date YYYY-MM-DD]
+                     [--title TEXT]            a new game: --title adds it (with a type and --set)
   qualification.py table [--update-doc FILE]   markdown table; with --update-doc it replaces the block between
                                                the markers <!-- qualification-table:start --> and <!-- ...:end -->
   qualification.py check                       validate the file (names, states, sets); exit 1 on a problem
@@ -113,10 +114,19 @@ def overall(game: dict) -> str:
 
 
 def set_state(games: dict, game_id: str, type_: str, state: str, set_: str | None = None,
-              evidence: str | None = None, today: str | None = None) -> list[str]:
-    """Change one type (or `all` types) of a game; returns the types changed. Raises QualError on a bad name."""
+              evidence: str | None = None, today: str | None = None, title: str | None = None) -> list[str]:
+    """Change one type (or `all` types) of a game; returns the types changed. Raises QualError on a bad name.
+    A game not in the file yet is added when [title] is given (with a known type and a set)."""
+    if game_id not in games and title is not None:
+        if not ID_RE.match(game_id):
+            raise QualError(f"invalid game id {game_id!r} (snake_case expected)")
+        if not title.strip() or '"' in title or "\\" in title:
+            raise QualError("a title is plain text without quotes or backslashes")
+        if type_ not in TYPES or set_ is None:
+            raise QualError("a new game needs a known type and --set")
+        games[game_id] = {"title": title.strip(), "types": {}}
     if game_id not in games:
-        raise QualError(f"unknown game {game_id!r} (known: {', '.join(games)})")
+        raise QualError(f"unknown game {game_id!r} (known: {', '.join(games)}; a new game needs --title)")
     if state not in STATES:
         raise QualError(f"unknown state {state!r} (one of {', '.join(STATES)})")
     if set_ is not None and set_ not in SETS:
@@ -188,7 +198,7 @@ def main(argv=None) -> int:
     s = sub.add_parser("show"); s.add_argument("game", nargs="?"); s.add_argument("--json", action="store_true")
     s = sub.add_parser("set")
     s.add_argument("game"); s.add_argument("type"); s.add_argument("state")
-    s.add_argument("--set"); s.add_argument("--evidence"); s.add_argument("--date")
+    s.add_argument("--set"); s.add_argument("--evidence"); s.add_argument("--date"); s.add_argument("--title")
     s = sub.add_parser("table"); s.add_argument("--update-doc")
     sub.add_parser("check")
     a = ap.parse_args(argv)
@@ -209,7 +219,7 @@ def main(argv=None) -> int:
         elif a.cmd == "set":
             if a.date and not DATE_RE.match(a.date):
                 raise QualError(f"bad date {a.date!r} (YYYY-MM-DD)")
-            names = set_state(games, a.game, a.type, a.state, a.set, a.evidence, a.date)
+            names = set_state(games, a.game, a.type, a.state, a.set, a.evidence, a.date, a.title)
             bad = problems(games)
             if bad:
                 raise QualError("; ".join(bad))

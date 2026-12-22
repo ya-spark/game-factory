@@ -48,6 +48,21 @@ class QualificationTests(unittest.TestCase):
         q.set_state(g, "sudoku", "number", "not_yet", "CS1", today="2026-12-19")
         self.assertIn("number", g["sudoku"]["types"])
 
+    def test_new_game_needs_title_type_and_set(self):
+        g = self.games()
+        with self.assertRaises(q.QualError):
+            q.set_state(g, "new_game", "number", "testing", "CS3")
+        with self.assertRaises(q.QualError):
+            q.set_state(g, "new_game", "all", "testing", "CS3", title="New game")
+        with self.assertRaises(q.QualError):
+            q.set_state(g, "new_game", "number", "testing", title="New game")
+        with self.assertRaises(q.QualError):
+            q.set_state(g, "New-Game", "number", "testing", "CS3", title="New game")
+        q.set_state(g, "new_game", "number", "testing", "CS3", "new", "2026-12-22", title="New game")
+        self.assertEqual(g["new_game"]["title"], "New game")
+        self.assertEqual(g["new_game"]["types"]["number"]["state"], "testing")
+        self.assertEqual(q.parse(q.dump(g))["new_game"], g["new_game"])
+
     def test_cli_writes_file_and_date(self):
         with tempfile.TemporaryDirectory() as t:
             f = Path(t) / "q.yaml"
