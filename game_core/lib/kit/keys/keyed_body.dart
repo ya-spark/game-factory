@@ -18,7 +18,11 @@ class KeyedBody extends StatelessWidget {
     this.spaceGoesOn = false,
     this.shortcuts = const {},
     this.extraHints = const [],
+    this.focusNode,
   });
+
+  /// The keyboard's own focus node (see [GameKeyboard.focusNode]); null: it makes one.
+  final FocusNode? focusNode;
 
   /// Chips for the fixed keys of [shortcuts]: (key text, word).
   final List<(String, String)> extraHints;
@@ -46,6 +50,7 @@ class KeyedBody extends StatelessWidget {
       onRelease: onRelease,
       enabled: enabled,
       shortcuts: shortcuts,
+      focusNode: focusNode,
       child: !wide
           ? child
           : Column(

@@ -28,6 +28,8 @@ const Set<String> lessonDiagramKinds = {
   'probability_bar',
   'clock_face',
   'rate_table',
+  // exam figures (Exam desk), also usable in lessons
+  'data_table',
 };
 
 /// The coin and note values (in dollars) `coins_notes` can draw.
@@ -524,23 +526,41 @@ void _text(
   }
 }
 
-void _diagram(_Ctx c, String where, Object? d) {
+/// Checks one diagram object (`{kind, data, alt}`) with the lesson rules and adds what it finds to [issues]. The
+/// pack validator uses it for an item's `figure`: [altMin] and [altMax] are the alt text limits there, and
+/// [extraKeys] the fields the caller checks itself (`needed`).
+void checkDiagram(
+  List<ContentIssue> issues,
+  String where,
+  Object? d, {
+  int altMin = LessonLimits.altMin,
+  int altMax = LessonLimits.altMax,
+  Set<String> extraKeys = const {},
+}) => _diagram(
+  _Ctx(issues),
+  where,
+  d,
+  altMin: altMin,
+  altMax: altMax,
+  extraKeys: extraKeys,
+);
+
+void _diagram(
+  _Ctx c,
+  String where,
+  Object? d, {
+  int altMin = LessonLimits.altMin,
+  int altMax = LessonLimits.altMax,
+  Set<String> extraKeys = const {},
+}) {
   if (d == null) return;
   if (d is! Map) {
     c.err('lesson_diagram', where, 'diagram is an object');
     return;
   }
-  _only(c, where, d, const {'kind', 'data', 'alt'});
+  _only(c, where, d, {'kind', 'data', 'alt', ...extraKeys});
   final kind = d['kind'];
-  _text(
-    c,
-    where,
-    'alt',
-    d['alt'],
-    LessonLimits.altMin,
-    LessonLimits.altMax,
-    living: true,
-  );
+  _text(c, where, 'alt', d['alt'], altMin, altMax, living: true);
   if (kind is! String || !lessonDiagramKinds.contains(kind)) {
     c.err('lesson_diagram_kind', where, 'unknown diagram kind "$kind"');
     return;
@@ -1076,6 +1096,71 @@ void _diagramData(_Ctx c, String where, String kind, Map m) {
       if (m['factor'] != null) {
         _text(c, where, '$kind factor', m['factor'], 1, 8);
       }
+    case 'data_table':
+      allowed({'headers', 'rows', 'caption'});
+      final hs = m['headers'];
+      if (hs is! List ||
+          hs.length < DataTableLimits.columnsMin ||
+          hs.length > DataTableLimits.columnsMax) {
+        bad(
+          'headers is a list of ${DataTableLimits.columnsMin} to '
+          '${DataTableLimits.columnsMax} labels',
+        );
+        return;
+      }
+      for (final h in hs) {
+        _text(
+          c,
+          where,
+          '$kind header',
+          h,
+          1,
+          DataTableLimits.cellMax,
+          living: true,
+        );
+      }
+      final rs = m['rows'];
+      if (rs is! List ||
+          rs.length < DataTableLimits.rowsMin ||
+          rs.length > DataTableLimits.rowsMax) {
+        bad(
+          'rows is a list of ${DataTableLimits.rowsMin} to '
+          '${DataTableLimits.rowsMax} rows',
+        );
+      } else {
+        for (final r in rs) {
+          if (r is! List || r.length != hs.length) {
+            bad('every row has one cell per header');
+            continue;
+          }
+          for (final v in r) {
+            if (v is String) {
+              _text(
+                c,
+                where,
+                '$kind cell',
+                v,
+                1,
+                DataTableLimits.cellMax,
+                living: true,
+              );
+            } else if (v is! num || !v.isFinite) {
+              bad('a cell is a number or a short label');
+            }
+          }
+        }
+      }
+      if (m['caption'] != null) {
+        _text(
+          c,
+          where,
+          '$kind caption',
+          m['caption'],
+          1,
+          DataTableLimits.captionMax,
+          living: true,
+        );
+      }
   }
 }
 
@@ -1208,5 +1293,14 @@ const Map<String, Map<String, dynamic>> lessonDiagramSamples = {
     ],
     'rowLabels': ['Packs', 'Pens'],
     'factor': '× 2',
+  },
+  'data_table': {
+    'headers': ['Day', 'Rain (mm)', 'Top (°C)'],
+    'rows': [
+      ['Monday', 12, 21.5],
+      ['Tuesday', 0, 24],
+      ['Wednesday', 3.5, 19],
+    ],
+    'caption': 'Weather this week',
   },
 };

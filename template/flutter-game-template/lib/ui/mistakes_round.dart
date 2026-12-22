@@ -16,7 +16,7 @@ import 'theme/design_scope.dart';
 
 /// Everything "Today's review" could draw from, in round order: open mistakes first, then due
 /// items (when [spaced]), most overdue first. Quick quiz plays multiple choice only, so the quiz
-/// skips other item types; Flash review (Scout) plays any type.
+/// skips other item types; Flash review (Scout) plays any type except exam-only items (`isExamOnly`).
 List<PoolItem> reviewCandidates(
   ChildProgress progress,
   List<PoolItem> open, {
@@ -26,7 +26,7 @@ List<PoolItem> reviewCandidates(
 }) => progress.reviewItems(
   [
     for (final p in open)
-      if (flash || quickQuizPlays(p)) p,
+      if (flash ? !isExamOnly(p.item) : quickQuizPlays(p)) p,
   ],
   today: today,
   spaced: spaced,

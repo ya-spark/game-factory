@@ -3,6 +3,8 @@ library;
 
 import 'package:yaml/yaml.dart';
 
+import 'lesson.dart';
+
 /// The seven item types.
 enum ItemType {
   mcq,
@@ -128,6 +130,27 @@ class ContentItem {
   String? get imageAlt => json['image_alt'] as String?;
   String? get audio => json['audio'] as String?;
   String? topicOr(String packTopic) => json['topic'] as String? ?? packTopic;
+
+  /// The item's figure (`figure`: a diagram drawn in code, any kind of `lessonDiagramKinds`), or null.
+  LessonDiagram? get figure => LessonDiagram.from(json['figure']);
+
+  /// True when the question cannot be answered without its figure (`figure.needed`): only games that show figures
+  /// play it (see [isExamOnly]).
+  bool get figureNeeded {
+    final f = json['figure'];
+    return f is Map && f['needed'] == true;
+  }
+}
+
+/// Items only an exam-style game plays (a game with `MiniGame.examItems`): an `mcq` with more than one correct
+/// option, or an item whose figure is needed to answer it. Every other game and selector leaves them out.
+bool isExamOnly(ContentItem i) {
+  if (i.figureNeeded) return true;
+  if (i.json['type'] == 'mcq') {
+    final c = i.json['correct'];
+    return c is List && c.length > 1;
+  }
+  return false;
 }
 
 /// A validated pack. Build it with [ContentPack.fromJson] after validation.

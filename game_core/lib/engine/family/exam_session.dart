@@ -193,7 +193,8 @@ class ExamSession {
   /// Fewer open matching questions than this: the exam is not offered.
   static const int minQuestions = 10;
 
-  /// Open questions an exam could use for the chosen filters.
+  /// Open questions an exam could use for the chosen filters (never an exam-only item: this exam shows no
+  /// figures and one answer per question).
   static List<PoolItem> eligible(
     List<PoolItem> open, {
     required String subject,
@@ -204,7 +205,8 @@ class ExamSession {
       if (p.subject == subject &&
           p.year == year &&
           (topic == null || p.topic == topic) &&
-          types.contains(p.item.type))
+          types.contains(p.item.type) &&
+          !isExamOnly(p.item))
         p,
   ];
 

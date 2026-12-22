@@ -122,6 +122,8 @@ class LessonDiagramPainter extends CustomPainter {
           _clockFace(p, data);
         case 'rate_table':
           _rateTable(p, data);
+        case 'data_table':
+          _dataTable(p, data);
       }
     } catch (_) {
       failed = true;
@@ -1615,4 +1617,111 @@ void _rateTable(_P p, Map d) {
       );
     }
   }
+}
+
+/// A plain bordered table: a shaded header row, then the rows; an optional caption above. The font shrinks until
+/// every column fits (never below the minimum label size); a cell that still does not fit ends with an ellipsis.
+void _dataTable(_P p, Map d) {
+  final headers = (d['headers'] as List).map(_s).toList();
+  final n = headers.length;
+  if (n < 2) return;
+  final rows = [
+    for (final r in (d['rows'] as List).cast<List>())
+      if (r.length == n) [for (final v in r) v is num ? _fmt(v) : _s(v)],
+  ];
+  if (rows.isEmpty) return;
+  final caption = _s(d['caption']);
+  const pad = 8.0;
+  final lines = rows.length + 1;
+
+  TextPainter measure(
+    String t,
+    double size, {
+    bool bold = false,
+    double? maxW,
+  }) => TextPainter(
+    text: TextSpan(
+      text: t,
+      style: TextStyle(
+        color: p.ink.ink,
+        fontSize: size,
+        fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+    maxLines: 1,
+    ellipsis: maxW == null ? null : '…',
+  )..layout(maxWidth: maxW ?? double.infinity);
+
+  // The widest text of each column at [size].
+  List<double> widths(double size) => [
+    for (var c = 0; c < n; c++)
+      [
+        measure(headers[c], size, bold: true).width,
+        for (final r in rows) measure(r[c], size).width,
+      ].reduce(math.max),
+  ];
+
+  final avail = p.w - 4;
+  var size = math.min(18.0, math.max(p.minLabel, p.h / (lines + 1) * .45));
+  var cols = widths(size);
+  while (size > p.minLabel &&
+      cols.fold<double>(0, (a, b) => a + b + 2 * pad) > avail) {
+    size = math.max(p.minLabel, size - 1);
+    cols = widths(size);
+  }
+  final captionH = caption.isEmpty ? 0.0 : size * 1.6;
+  final rowH = math.min(size * 2.2, (p.h - 4 - captionH) / lines);
+  if (rowH < size) size = math.max(p.minLabel, rowH * .8);
+  // Spread spare width over the columns; squeeze them in proportion when there is none.
+  final natural = [for (final c in cols) c + 2 * pad];
+  final total = natural.fold<double>(0, (a, b) => a + b);
+  final cw = total <= avail
+      ? [for (final c in natural) c + (avail - total) / n]
+      : [for (final c in natural) c * avail / total];
+  final tableW = cw.fold<double>(0, (a, b) => a + b);
+  final left = (p.w - tableW) / 2;
+  final tableH = rowH * lines;
+  final top = math.max(2.0, (p.h - tableH - captionH) / 2) + captionH;
+  if (caption.isNotEmpty) {
+    final tp = measure(caption, size, bold: true, maxW: p.w);
+    tp.paint(
+      p.c,
+      Offset((p.w - tp.width) / 2, top - captionH + (captionH - tp.height) / 2),
+    );
+  }
+  p.c.drawRect(
+    Rect.fromLTWH(left, top, tableW, rowH),
+    p.fill(p.ink.accent.withValues(alpha: .16)),
+  );
+  for (var r = 0; r < lines; r++) {
+    var x = left;
+    for (var c = 0; c < n; c++) {
+      final rc = Rect.fromLTWH(x, top + r * rowH, cw[c], rowH);
+      final head = r == 0;
+      final tp = measure(
+        head ? headers[c] : rows[r - 1][c],
+        size,
+        bold: head,
+        maxW: math.max(1, cw[c] - 2 * pad),
+      );
+      tp.paint(p.c, rc.center - Offset(tp.width / 2, tp.height / 2));
+      x += cw[c];
+    }
+  }
+  final grid = p.line(p.ink.guide, 1);
+  for (var r = 1; r < lines; r++) {
+    final y = top + r * rowH;
+    p.c.drawLine(
+      Offset(left, y),
+      Offset(left + tableW, y),
+      r == 1 ? p.line(p.ink.ink, 2) : grid,
+    );
+  }
+  var x = left;
+  for (var c = 0; c < n - 1; c++) {
+    x += cw[c];
+    p.c.drawLine(Offset(x, top), Offset(x, top + tableH), grid);
+  }
+  p.c.drawRect(Rect.fromLTWH(left, top, tableW, tableH), p.line(p.ink.ink, 2));
 }

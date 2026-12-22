@@ -44,6 +44,35 @@ void main() {
     }
   }
 
+  test(
+    'data_table paints a full table (6 columns, 10 rows) without failing',
+    () {
+      const ink = LessonInk(
+        ink: Colors.black,
+        fill: Colors.grey,
+        accent: Colors.blue,
+        highlight: Colors.red,
+        guide: Colors.grey,
+      );
+      final big = {
+        'headers': ['Column one', 'B', 'C', 'D', 'E', 'Last column here'],
+        'rows': [
+          for (var r = 0; r < 10; r++)
+            [r, 'cell $r', 1.5 * r, 'a long label of text', -r, 99999],
+        ],
+        'caption': 'A big table',
+      };
+      for (final data in [lessonDiagramSamples['data_table']!, big]) {
+        for (final size in [const Size(300, 220), const Size(900, 320)]) {
+          final rec = PictureRecorder();
+          final painter = LessonDiagramPainter('data_table', data, ink, 12);
+          painter.paint(Canvas(rec), size);
+          expect(painter.failed, isFalse, reason: '$size');
+        }
+      }
+    },
+  );
+
   test('bad data draws nothing and does not throw', () {
     final rec = PictureRecorder();
     final canvas = Canvas(rec);

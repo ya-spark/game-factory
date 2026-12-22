@@ -22,5 +22,6 @@ List<String> mcqOptions(ContentItem item) => [
 
 String mcqPrompt(ContentItem item) => item.json['prompt'] as String;
 
-/// Items Quick quiz can play.
-bool quickQuizPlays(PoolItem p) => p.item.type == ItemType.mcq;
+/// Items Quick quiz can play: multiple choice, never an exam-only item ([isExamOnly]).
+bool quickQuizPlays(PoolItem p) =>
+    p.item.type == ItemType.mcq && !isExamOnly(p.item);

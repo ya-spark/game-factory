@@ -73,6 +73,7 @@ class MiniGame {
     this.coinPrice = 0,
     this.buildStandalone,
     this.starScores,
+    this.examItems = false,
   });
 
   final String id;
@@ -91,10 +92,16 @@ class MiniGame {
   /// A limit beyond format and size class (a value range, a letter count). Null: none.
   final bool Function(PoolItem item)? accepts;
 
+  /// True for an exam-style game (Exam desk) that plays exam-only items ([isExamOnly]: two correct options, a
+  /// figure that is needed). Every other game never gets them.
+  final bool examItems;
+
   /// Whether the game can play [p]: a format it supports, a size class it can show, and its own
-  /// limit. The matcher, the pool counts and the round all use this one rule.
+  /// limit. The matcher, the pool counts and the round all use this one rule. Exam-only items
+  /// ([isExamOnly]) only for a game with [examItems].
   bool canPlay(PoolItem p) =>
       itemTypes.contains(p.item.type) &&
+      (examItems || !isExamOnly(p.item)) &&
       (sizes == SizeAccept.any || p.item.sizeClass == SizeClass.short) &&
       (accepts?.call(p) ?? true);
   final Set<MiniGameMode> modes;
@@ -136,6 +143,7 @@ class MiniGame {
     coinPrice: coinPrice,
     buildStandalone: buildStandalone,
     starScores: starScores,
+    examItems: examItems,
   );
 }
 

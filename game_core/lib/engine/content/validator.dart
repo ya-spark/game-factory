@@ -3,6 +3,7 @@ library;
 
 import 'expression.dart';
 import 'format_limits.dart';
+import 'lesson_validator.dart' show checkDiagram;
 import 'models.dart';
 import 'numeric.dart';
 import 'skills.dart';
@@ -34,6 +35,7 @@ const _commonKeys = {
   'audio',
   'expression',
   'skill',
+  'figure',
 };
 const Map<ItemType, Set<String>> _typeKeys = {
   ItemType.mcq: {'prompt', 'options', 'correct'},
@@ -42,7 +44,7 @@ const Map<ItemType, Set<String>> _typeKeys = {
   ItemType.word: {'answer', 'hint', 'letters'},
   ItemType.category: {'prompt', 'categories', 'items'},
   ItemType.numeric: {'prompt', 'answer', 'tolerance', 'unit'},
-  ItemType.cloze: {'text', 'gaps'},
+  ItemType.cloze: {'text', 'gaps', 'choices'},
 };
 const _packKeys = {
   'id',
@@ -530,6 +532,7 @@ class _PackValidator {
     _unknownKeys(it, {..._commonKeys, ..._typeKeys[type]!}, w);
     _assets(it, w);
     _plainText(it, w);
+    _figure(it, w);
 
     switch (type) {
       case ItemType.mcq:
@@ -577,6 +580,28 @@ class _PackValidator {
       } else {
         _asset(it['audio'] as String, w);
       }
+    }
+  }
+
+  /// `figure`: a diagram with the lesson rules (`checkDiagram`), alt text 1 to [CommonLimits.imageAltMax]
+  /// characters, and `needed` (optional, true or false).
+  void _figure(Map it, String w) {
+    if (!it.containsKey('figure')) return;
+    final f = it['figure'];
+    if (f is! Map) {
+      _err('lesson_diagram', w, '"figure" must be a diagram object');
+      return;
+    }
+    checkDiagram(
+      issues,
+      w,
+      f,
+      altMin: 1,
+      altMax: CommonLimits.imageAltMax,
+      extraKeys: const {'needed'},
+    );
+    if (f.containsKey('needed') && f['needed'] is! bool) {
+      _err('schema', w, '"figure.needed" must be true or false');
     }
   }
 
@@ -643,8 +668,18 @@ class _PackValidator {
       _err('bad_correct', w, '"correct" lists an index twice');
       good = false;
     }
-    if (idx.length > 1) {
-      _limit(w, '"correct" must name exactly one option, not ${idx.length}');
+    // Exactly two correct options only with exactly four options (exam-only items); otherwise exactly one.
+    final optionCount = (it['options'] as List).length;
+    if (idx.length == 2 && optionCount != McqLimits.twoCorrectOptions) {
+      _limit(
+        w,
+        'two correct options need exactly ${McqLimits.twoCorrectOptions} options, not $optionCount',
+      );
+    } else if (idx.length > 2) {
+      _limit(
+        w,
+        '"correct" must name one option (or two of four), not ${idx.length}',
+      );
     }
     if (options.toSet().length != options.length) {
       _err('schema', w, 'two options have the same text');
@@ -943,6 +978,52 @@ class _PackValidator {
         for (final f in v) {
           _len(f as String, ClozeLimits.formMax, 'gap ${e.key} form "$f"', w);
         }
+      }
+    }
+    if (it.containsKey('choices')) _clozeChoices(it['choices'], gaps, w);
+  }
+
+  /// `choices` (optional): a drop-down list for every gap, 2 to 4 distinct choices of up to 20 characters, and
+  /// the gap's first accepted form is one of them.
+  void _clozeChoices(Object? choices, Map gaps, String w) {
+    if (choices is! Map) {
+      _err('cloze_gap', w, '"choices" must map each gap number to its choices');
+      return;
+    }
+    final gapKeys = gaps.keys.map((k) => '$k').toSet();
+    final keys = choices.keys.map((k) => '$k').toSet();
+    for (final g in gapKeys.difference(keys)) {
+      _err('cloze_gap', w, 'gap $g has no "choices" entry');
+    }
+    for (final g in keys.difference(gapKeys)) {
+      _err('cloze_gap', w, '"choices" lists "$g" but there is no such gap');
+    }
+    for (final e in choices.entries) {
+      final v = e.value;
+      if (v is! List || v.any((x) => !_text(x))) {
+        _err('cloze_gap', w, 'choices of gap ${e.key} must be a list of words');
+        continue;
+      }
+      _count(
+        v.length,
+        ClozeLimits.choicesMin,
+        ClozeLimits.choicesMax,
+        'gap ${e.key} choices',
+        w,
+      );
+      if (v.toSet().length != v.length) {
+        _limit(w, 'gap ${e.key} lists a choice twice');
+      }
+      for (final c in v) {
+        _len(c as String, ClozeLimits.choiceMax, 'gap ${e.key} choice "$c"', w);
+      }
+      final forms = gaps[e.key] ?? gaps[int.tryParse('${e.key}')];
+      if (forms is List && forms.isNotEmpty && !v.contains(forms.first)) {
+        _err(
+          'cloze_gap',
+          w,
+          'gap ${e.key}: the first accepted form "${forms.first}" is not one of its choices',
+        );
       }
     }
   }

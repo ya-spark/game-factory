@@ -295,7 +295,9 @@ abstract final class SkipCheck {
     bool guessable(PoolItem p) =>
         p.item.type == ItemType.mcq &&
         ((p.item.json['options'] as List?)?.length ?? 0) < 3;
-    final all = skillItems.toList()..sort((a, b) => a.id.compareTo(b.id));
+    // Exam-only items (two correct options, a needed figure) never go into a check.
+    final all = skillItems.where((p) => !isExamOnly(p.item)).toList()
+      ..sort((a, b) => a.id.compareTo(b.id));
     final good = [
       for (final p in all)
         if (!guessable(p)) p,

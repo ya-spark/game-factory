@@ -96,6 +96,8 @@ class QuizSession {
   static DateTime Function() clock = DateTime.now;
 
   /// Starts a round, or returns null when fewer than [minPool] matching items are open.
+  /// Exam-only items ([isExamOnly]) are left out unless [examItems] is true (pass the game's
+  /// `MiniGame.examItems`).
   static QuizSession? start({
     required List<PoolItem> open,
     required ChildProgress progress,
@@ -114,11 +116,13 @@ class QuizSession {
     int minPool = 4,
     int streakDays = 0,
     String? gameId,
+    bool examItems = false,
   }) {
     final matching = [
       for (final p in open)
         if (p.subject == subject &&
             p.year == year &&
+            (examItems || !isExamOnly(p.item)) &&
             (topic == null || p.topic == topic) &&
             (types == null || types.contains(p.item.type)) &&
             (accepts == null || accepts(p)) &&

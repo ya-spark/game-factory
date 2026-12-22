@@ -338,6 +338,7 @@ abstract final class NextStep {
       for (final p in open)
         if (p.skillKey == node.key &&
             p.item.type == ItemType.mcq &&
+            !isExamOnly(p.item) &&
             ((p.item.json['options'] as List?)?.length ?? 0) >= 3)
           p,
     ];

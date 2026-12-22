@@ -14,11 +14,13 @@ abstract final class CommonLimits {
   static const int imageAltMax = 120;
 }
 
-/// Limits of `mcq`: true or false is the 2-option case, and exactly one option is correct.
+/// Limits of `mcq`: true or false is the 2-option case, and one option is correct. Exactly two correct options
+/// are allowed only when the item has exactly [twoCorrectOptions] options (an exam-only item, see `isExamOnly`).
 abstract final class McqLimits {
   static const int optionsMin = 2;
   static const int optionsMax = 4;
   static const int optionMax = 150;
+  static const int twoCorrectOptions = 4;
 }
 
 abstract final class SeriesLimits {
@@ -62,6 +64,21 @@ abstract final class ClozeLimits {
   static const int formsMax = 6;
   static const int formMax = 20;
   static const int textMax = 200;
+
+  /// Optional `choices` (a drop-down per gap): 2 to 4 distinct choices of 1 to 20 characters.
+  static const int choicesMin = 2;
+  static const int choicesMax = 4;
+  static const int choiceMax = 20;
+}
+
+/// The `data_table` figure kind (a diagram): 2 to 6 columns, 1 to 10 rows, short cells.
+abstract final class DataTableLimits {
+  static const int columnsMin = 2;
+  static const int columnsMax = 6;
+  static const int rowsMin = 1;
+  static const int rowsMax = 10;
+  static const int cellMax = 24;
+  static const int captionMax = 60;
 }
 
 /// Thresholds of the `short` size class, the same in every app.

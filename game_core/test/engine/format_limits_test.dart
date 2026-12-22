@@ -109,9 +109,20 @@ void main() {
       expect(limited(opt(150)), isFalse);
       expect(limited(opt(151)), isTrue);
     });
-    test('exactly one correct', () {
-      expect(limited(run('mcq', (i) => i['correct'] = [0, 2])), isTrue);
+    test('one correct, or exactly two of exactly four options', () {
+      // The first mcq of the sample has four options: two correct is an exam-only item, allowed.
+      expect(limited(run('mcq', (i) => i['correct'] = [0, 2])), isFalse);
       expect(limited(run('mcq', (i) => i['correct'] = [2])), isFalse);
+      expect(limited(run('mcq', (i) => i['correct'] = [0, 1, 2])), isTrue);
+      expect(
+        limited(
+          run('mcq', (i) {
+            i['options'] = ['10', '11', '12'];
+            i['correct'] = [0, 2];
+          }),
+        ),
+        isTrue,
+      );
     });
   });
 
