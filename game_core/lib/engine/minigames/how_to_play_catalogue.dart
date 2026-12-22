@@ -220,6 +220,20 @@ abstract final class HowToPlayCatalogue {
         'Be honest. "Not yet" just means more practice.',
       ],
     ),
+    HowToPlay(
+      'exam_desk',
+      'Exam desk',
+      [
+        'A practice test of 20 questions. Answer them in any order with Back, Next and the question grid.',
+        'The first questions are the non-calculator part. Once you move past them they lock.',
+        'Flag a question to come back to it. Press Finish at the end to see your score and the worked answers.',
+      ],
+      [
+        'Read the whole question and look at the figure before you answer.',
+        'Check the end page for questions you have not answered yet.',
+        'You can hide the timer if it distracts you.',
+      ],
+    ),
   ];
 }
 
