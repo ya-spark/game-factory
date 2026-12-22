@@ -1,0 +1,18 @@
+name: game_exam_desk
+description: "Exam desk: a game in game-factory/games; apps and the web are containers that list it."
+publish_to: 'none'
+version: 1.0.0
+environment:
+  sdk: ^3.13.7
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Resolved by the container's dependency_overrides (git ref of game-factory). In this repo,
+  # pubspec_overrides.yaml points it at ../../game_core.
+  game_core: ^1.0.0
+  flutter_test:
+    sdk: flutter  # the testing library (lib/testing.dart) uses it
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
