@@ -23,6 +23,11 @@ enum GameAccess {
 /// both size classes (see `docs/FORMAT-CONSTRAINTS.md`).
 enum SizeAccept { any, shortOnly }
 
+/// How a round runs, for a game that has more than one way (Exam desk): [practice] (new questions, marked after
+/// every answer), [revise] (the same over completed questions) and [timed] (a test against the clock, marked at the
+/// end). Other games ignore it.
+enum PlayFlow { practice, revise, timed }
+
 /// What a minigame gets when it is built.
 class MiniGameContext {
   const MiniGameContext({
@@ -32,7 +37,15 @@ class MiniGameContext {
     this.onAnswered,
     this.onScore,
     this.onOpenLesson,
+    this.flow = PlayFlow.practice,
+    this.timeLimit,
   });
+
+  /// The play flow the container started the round in.
+  final PlayFlow flow;
+
+  /// The length of a [PlayFlow.timed] round; null: the game's own (Exam desk: 90 seconds per question).
+  final Duration? timeLimit;
 
   /// Set when the topic has a lesson: the quiz shows a "Lesson" button that calls it. Games that
   /// ask questions in play ignore it (only the Study quiz shows a lesson).

@@ -7,6 +7,7 @@
 ///  * One header row starting with `type`, then one row per item.
 ///  * Multi-value cells: `|` separates entries, `=` separates a pair, `/`
 ///    separates accepted alternatives; `\|`, `\=` and `\/` write the symbol.
+///  * `calculator` (any type): yes when the question needs a calculator.
 ///  * `figure` (any type) holds the item's figure as compact JSON
 ///    (`{"kind":...,"data":{...},"alt":...}`); `choices` (cloze) holds the
 ///    drop-down choices per gap like `gaps`: `1=profit/loss|2=$40/$80`.
@@ -45,6 +46,7 @@ const List<String> csvColumns = [
   'skill',
   'figure',
   'choices',
+  'calculator',
 ];
 
 const Set<String> _metaKeys = {
@@ -82,6 +84,7 @@ const Set<String> _commonColumns = {
   'audio',
   'preview',
   'figure',
+  'calculator',
 };
 
 class CsvConversion {
@@ -260,6 +263,16 @@ CsvConversion convertCsv(String csvText, {String? previousIds}) {
         item['figure'] = f;
       } else {
         problems.add('row $line: "figure" must be a JSON object');
+      }
+    }
+    if (cells.containsKey('calculator')) {
+      final c = cells['calculator']!.toLowerCase();
+      if (const {'yes', 'y', 'true', '1'}.contains(c)) {
+        item['calculator'] = true;
+      } else if (const {'no', 'n', 'false', '0'}.contains(c)) {
+        item['calculator'] = false;
+      } else {
+        problems.add('row $line: calculator must be yes or no');
       }
     }
     final flag = (cells['preview'] ?? '').toLowerCase();

@@ -131,6 +131,10 @@ class ContentItem {
   String? get audio => json['audio'] as String?;
   String? topicOr(String packTopic) => json['topic'] as String? ?? packTopic;
 
+  /// True when the question needs a calculator (`calculator`): a game with a calculator shows it on this question.
+  /// Other games ignore it.
+  bool get calculator => json['calculator'] == true;
+
   /// The item's figure (`figure`: a diagram drawn in code, any kind of `lessonDiagramKinds`), or null.
   LessonDiagram? get figure => LessonDiagram.from(json['figure']);
 

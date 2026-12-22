@@ -55,7 +55,13 @@ Future<void> pumpExamDesk(
   void Function(AnswerResult, QuizSession)? onAnswered,
   GameReadAloud? reader,
   int seed = 1,
+  PlayFlow flow = PlayFlow.practice,
+  Duration? timeLimit,
 }) async {
+  // The timed test's countdown reads the wall clock: follow the test's own.
+  final clock = QuizSession.clock;
+  QuizSession.clock = () => tester.binding.clock.now();
+  addTearDown(() => QuizSession.clock = clock);
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -67,6 +73,8 @@ Future<void> pumpExamDesk(
         onAnswered: onAnswered,
         reader: reader,
         seed: seed,
+        flow: flow,
+        timeLimit: timeLimit,
       ),
     ),
   );

@@ -122,38 +122,22 @@ void main() {
     ExamDeskTest test20() =>
         ExamDeskTest([for (var i = 1; i <= 20; i++) ContentItem(mcqItem(i))]);
 
-    test('20 questions: 6 non-calculator questions that lock once left', () {
-      final t = test20();
-      expect(t.nonCalcCount, 6);
-      expect(t.secondsLeft, 20 * 90);
-      expect(t.goTo(0), isTrue);
+    test('the calculator only on questions that need it', () {
+      final t = ExamDeskTest([
+        ContentItem(mcqItem(1)),
+        ContentItem({...mcqItem(2), 'calculator': true}),
+      ]);
       expect(t.calculatorAllowed(0), isFalse);
-      expect(t.calculatorAllowed(6), isTrue);
-      expect(t.leavesNonCalc(5), isFalse);
-      expect(t.leavesNonCalc(6), isTrue);
-      t.goTo(5);
-      expect(t.leavesNonCalc(6), isTrue);
-      t.goTo(6);
-      expect(t.nonCalcLocked, isTrue);
-      expect(t.isLocked(5), isTrue);
-      expect(t.goTo(5), isFalse);
-      expect(t.canGoBack, isFalse);
-      expect(t.firstOpen, 6);
-      expect(t.leavesNonCalc(t.total), isFalse);
+      expect(t.calculatorAllowed(1), isTrue);
     });
 
-    test('fewer than 10 questions: no non-calculator part', () {
+    test('the time limit: 90 seconds a question unless one is given', () {
+      expect(test20().limit, const Duration(minutes: 30));
+      expect(test20().secondsLeft, 20 * 90);
       final t = ExamDeskTest([
-        for (var i = 1; i <= 9; i++) ContentItem(mcqItem(i)),
-      ]);
-      expect(t.nonCalcCount, 0);
-      expect(t.calculatorAllowed(0), isTrue);
-      expect(t.leavesNonCalc(5), isFalse);
-      expect(
-        ExamDeskTest([for (var i = 1; i <= 10; i++) ContentItem(mcqItem(i))])
-            .nonCalcCount,
-        3,
-      );
+        ContentItem(mcqItem(1)),
+      ], timeLimit: const Duration(minutes: 5));
+      expect(t.secondsLeft, 300);
     });
 
     test('states: not read, not answered, answered; flags; counts', () {
@@ -171,23 +155,24 @@ void main() {
       expect(t.count(DeskQuestionState.answered), 1);
     });
 
-    test(
-      'the clock counts down, adds time to the question and ends at zero',
-      () {
-        final t = ExamDeskTest([
-          ContentItem(mcqItem(1)),
-        ], secondsPerQuestion: 3);
-        t.goTo(0);
-        expect(t.tick(1, onQuestion: 0), isFalse);
-        expect(t.tick(1, onQuestion: 0), isFalse);
-        expect(t.tick(1, onQuestion: 0), isTrue);
-        expect(t.timeUp, isTrue);
-        expect(t.canEdit(0), isFalse);
-        expect(t.goTo(0), isFalse);
-        expect(t.timeMsOf(0), 3000);
-        expect(t.tick(1), isFalse);
-      },
-    );
+    test('real time comes off the clock and the question; zero ends it', () {
+      final t = ExamDeskTest([
+        ContentItem(mcqItem(1)),
+      ], timeLimit: const Duration(seconds: 3));
+      t.goTo(0);
+      expect(
+        t.elapse(const Duration(milliseconds: 1500), onQuestion: 0),
+        isFalse,
+      );
+      expect(t.secondsLeft, 2);
+      // A long stretch away (a hidden tab) ends the test; only the time that was left counts.
+      expect(t.elapse(const Duration(minutes: 1), onQuestion: 0), isTrue);
+      expect(t.timeUp, isTrue);
+      expect(t.canEdit, isFalse);
+      expect(t.goTo(0), isFalse);
+      expect(t.timeMsOf(0), 3000);
+      expect(t.elapse(const Duration(seconds: 1)), isFalse);
+    });
 
     test('finish marks every question in order', () {
       final t = test20();
@@ -204,7 +189,7 @@ void main() {
       expect(r[2].expected, '12');
       expect(t.score, 1);
       expect(t.finished, isTrue);
-      expect(t.canEdit(10), isFalse);
+      expect(t.canEdit, isFalse);
     });
   });
 

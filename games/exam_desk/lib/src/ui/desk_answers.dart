@@ -15,7 +15,12 @@ class DeskAnswerView extends StatefulWidget {
     required this.enabled,
     required this.onChanged,
     required this.onTyping,
+    this.reveal = false,
   });
+
+  /// Practice and Revise after Submit: the student's picks are marked right or wrong and the right answer is shown.
+  /// Nothing can change.
+  final bool reveal;
 
   final DeskAnswer answer;
 
@@ -42,6 +47,7 @@ class _DeskAnswerViewState extends State<DeskAnswerView> {
   int? _selRight;
 
   DeskAnswer get _a => widget.answer;
+  bool get _enabled => widget.enabled && !widget.reveal;
   ContentItem get _item => _a.item;
 
   @override
@@ -53,8 +59,18 @@ class _DeskAnswerViewState extends State<DeskAnswerView> {
     super.dispose();
   }
 
+  /// The tick or cross of a marked part.
+  static Widget _mark(bool right, {double size = 20}) => Icon(
+    right ? Icons.check_circle : Icons.cancel,
+    size: size,
+    color: right ? DeskColors.right : DeskColors.wrong,
+  );
+
+  static Color _markColor(bool right) =>
+      right ? DeskColors.right : DeskColors.wrong;
+
   void _changed(VoidCallback f) {
-    if (!widget.enabled) return;
+    if (!_enabled) return;
     setState(f);
     widget.onChanged();
   }
@@ -91,7 +107,7 @@ class _DeskAnswerViewState extends State<DeskAnswerView> {
       child: TextField(
         key: key,
         controller: controller,
-        enabled: widget.enabled,
+        enabled: _enabled,
         keyboardType: type,
         inputFormatters: formatters,
         style: DeskText.answer,
@@ -115,7 +131,7 @@ class _DeskAnswerViewState extends State<DeskAnswerView> {
         ),
       ),
     );
-    if (!widget.enabled) return box;
+    if (!_enabled) return box;
     // The game's keys step aside while a box is used (they would eat letters and digits).
     return Listener(
       onPointerDown: (_) => widget.onTyping(true),
@@ -136,6 +152,9 @@ class _DeskAnswerViewState extends State<DeskAnswerView> {
     final short = opts.every((o) => textLength(o) <= 14);
     Widget option(int i) {
       final on = _a.picked.contains(i);
+      final right = mcqCorrectIndexes(_item).contains(i);
+      // Revealed: the right options and the wrong picks are marked.
+      final marked = widget.reveal && (right || on);
       final icon = two
           ? (on ? Icons.check_box : Icons.check_box_outline_blank)
           : (on ? Icons.radio_button_checked : Icons.radio_button_unchecked);
@@ -144,11 +163,15 @@ class _DeskAnswerViewState extends State<DeskAnswerView> {
         button: true,
         checked: on,
         inMutuallyExclusiveGroup: !two,
-        label: opts[i],
+        label: !marked
+            ? opts[i]
+            : right
+            ? '${opts[i]}, right answer'
+            : '${opts[i]}, your answer, not right',
         excludeSemantics: true,
         child: InkWell(
           borderRadius: BorderRadius.circular(8),
-          onTap: widget.enabled
+          onTap: _enabled
               ? () => _changed(() {
                   if (!_a.pick(i)) {
                     ScaffoldMessenger.maybeOf(context)
@@ -165,7 +188,9 @@ class _DeskAnswerViewState extends State<DeskAnswerView> {
           child: Container(
             constraints: const BoxConstraints(minHeight: 48),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: deskBox(selected: on),
+            decoration: marked
+                ? deskBox(border: _markColor(right), width: 2.5)
+                : deskBox(selected: on),
             child: Row(
               mainAxisSize: short ? MainAxisSize.min : MainAxisSize.max,
               children: [
@@ -176,6 +201,7 @@ class _DeskAnswerViewState extends State<DeskAnswerView> {
                 ),
                 const SizedBox(width: 10),
                 Flexible(child: Text(opts[i], style: DeskText.answer)),
+                if (marked) ...[const SizedBox(width: 10), _mark(right)],
               ],
             ),
           ),
@@ -231,6 +257,7 @@ class _DeskAnswerViewState extends State<DeskAnswerView> {
           onChanged: (v) => _a.text = v,
         ),
         if (unit != null) Text(unit, style: DeskText.answer),
+        if (widget.reveal) _mark(_a.correct, size: 26),
       ],
     );
   }
@@ -251,7 +278,34 @@ class _DeskAnswerViewState extends State<DeskAnswerView> {
       }
       final g = p.gap!;
       final list = choices?[g];
-      if (list != null) {
+      if (widget.reveal) {
+        final given = (_a.gaps[g] ?? '').trim();
+        final right = clozeFormMatches(
+          given,
+          clozeAccepted(_item)[g] ?? const [],
+        );
+        children.add(
+          Container(
+            key: ExamDeskIds.clozeGap(g),
+            margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: deskBox(border: _markColor(right), width: 2.5),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    given.isEmpty ? '____' : given,
+                    style: DeskText.answer,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                _mark(right),
+              ],
+            ),
+          ),
+        );
+      } else if (list != null) {
         children.add(
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -264,7 +318,7 @@ class _DeskAnswerViewState extends State<DeskAnswerView> {
                 hint: const Text('Select', style: DeskText.small),
                 underline: const SizedBox.shrink(),
                 style: DeskText.answer,
-                onChanged: widget.enabled
+                onChanged: _enabled
                     ? (v) => _changed(() {
                         if (v != null) _a.gaps[g] = v;
                       })
@@ -357,22 +411,29 @@ class _DeskAnswerViewState extends State<DeskAnswerView> {
                     button: true,
                     checked: _a.rows[r] == cats[c],
                     inMutuallyExclusiveGroup: true,
-                    label: '${rows[r].$1}: ${cats[c]}',
+                    label: !widget.reveal
+                        ? '${rows[r].$1}: ${cats[c]}'
+                        : '${rows[r].$1}: ${cats[c]}'
+                              '${rows[r].$2 == cats[c] ? ', right answer' : (_a.rows[r] == cats[c] ? ', your answer, not right' : '')}',
                     excludeSemantics: true,
                     child: InkWell(
-                      onTap: widget.enabled
+                      onTap: _enabled
                           ? () => _changed(() => _a.rows[r] = cats[c])
                           : null,
                       child: SizedBox(
                         height: 48,
-                        child: Icon(
-                          _a.rows[r] == cats[c]
-                              ? Icons.radio_button_checked
-                              : Icons.radio_button_unchecked,
-                          color: _a.rows[r] == cats[c]
-                              ? DeskColors.select
-                              : DeskColors.muted,
-                        ),
+                        child:
+                            widget.reveal &&
+                                (rows[r].$2 == cats[c] || _a.rows[r] == cats[c])
+                            ? _mark(rows[r].$2 == cats[c], size: 26)
+                            : Icon(
+                                _a.rows[r] == cats[c]
+                                    ? Icons.radio_button_checked
+                                    : Icons.radio_button_unchecked,
+                                color: _a.rows[r] == cats[c]
+                                    ? DeskColors.select
+                                    : DeskColors.muted,
+                              ),
                       ),
                     ),
                   ),
@@ -412,13 +473,13 @@ class _DeskAnswerViewState extends State<DeskAnswerView> {
       label: text,
       excludeSemantics: true,
       child: GestureDetector(
-        onTap: widget.enabled
+        onTap: _enabled
             ? () => setState(() => _selStep = sel ? null : step)
             : null,
         child: card,
       ),
     );
-    if (!widget.enabled) return tappable;
+    if (!_enabled) return tappable;
     return Draggable<int>(
       data: step,
       feedback: Material(
@@ -440,54 +501,58 @@ class _DeskAnswerViewState extends State<DeskAnswerView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Drag each card to its place, or tap a card and then a place.',
-          style: DeskText.small,
-        ),
-        const SizedBox(height: 8),
-        DragTarget<int>(
-          onWillAcceptWithDetails: (_) => widget.enabled,
-          onAcceptWithDetails: (d) => _changed(() {
-            final at = _a.slots.indexOf(d.data);
-            if (at >= 0) _a.clearSlot(at);
-          }),
-          builder: (context, cand, _) => GestureDetector(
-            onTap: () {
-              // A card picked from a place goes back to the tray.
-              final s = _selStep;
-              if (s == null) return;
-              final at = _a.slots.indexOf(s);
-              _changed(() {
-                if (at >= 0) _a.clearSlot(at);
-                _selStep = null;
-              });
-            },
-            child: Container(
-              width: double.infinity,
-              constraints: const BoxConstraints(minHeight: 64),
-              padding: const EdgeInsets.all(10),
-              decoration: deskBox(
-                fill: cand.isNotEmpty
-                    ? DeskColors.selectSoft
-                    : const Color(0xFFE6E9EE),
-              ),
-              child: tray.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'All cards are placed.',
-                        style: DeskText.small,
+        if (!widget.reveal) ...[
+          const Text(
+            'Drag each card to its place, or tap a card and then a place.',
+            style: DeskText.small,
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (!widget.reveal)
+          DragTarget<int>(
+            onWillAcceptWithDetails: (_) => _enabled,
+            onAcceptWithDetails: (d) => _changed(() {
+              final at = _a.slots.indexOf(d.data);
+              if (at >= 0) _a.clearSlot(at);
+            }),
+            builder: (context, cand, _) => GestureDetector(
+              onTap: () {
+                if (!_enabled) return;
+                // A card picked from a place goes back to the tray.
+                final s = _selStep;
+                if (s == null) return;
+                final at = _a.slots.indexOf(s);
+                _changed(() {
+                  if (at >= 0) _a.clearSlot(at);
+                  _selStep = null;
+                });
+              },
+              child: Container(
+                width: double.infinity,
+                constraints: const BoxConstraints(minHeight: 64),
+                padding: const EdgeInsets.all(10),
+                decoration: deskBox(
+                  fill: cand.isNotEmpty
+                      ? DeskColors.selectSoft
+                      : const Color(0xFFE6E9EE),
+                ),
+                child: tray.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'All cards are placed.',
+                          style: DeskText.small,
+                        ),
+                      )
+                    : Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final s in tray) _stepCard(s, inSlot: false),
+                        ],
                       ),
-                    )
-                  : Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final s in tray) _stepCard(s, inSlot: false),
-                      ],
-                    ),
+              ),
             ),
           ),
-        ),
         const SizedBox(height: 12),
         for (var i = 0; i < n; i++)
           Padding(
@@ -502,6 +567,10 @@ class _DeskAnswerViewState extends State<DeskAnswerView> {
                   ),
                 ),
                 Expanded(child: _slot(i)),
+                if (widget.reveal) ...[
+                  const SizedBox(width: 8),
+                  _mark(_a.slots[i] == i),
+                ],
               ],
             ),
           ),
@@ -512,7 +581,7 @@ class _DeskAnswerViewState extends State<DeskAnswerView> {
   Widget _slot(int i) {
     final step = _a.slots[i];
     return DragTarget<int>(
-      onWillAcceptWithDetails: (_) => widget.enabled,
+      onWillAcceptWithDetails: (_) => _enabled,
       onAcceptWithDetails: (d) => _changed(() => _a.place(d.data, i)),
       builder: (context, cand, _) {
         final hover = cand.isNotEmpty;
@@ -522,7 +591,7 @@ class _DeskAnswerViewState extends State<DeskAnswerView> {
           label: 'Place ${i + 1}${step == null ? ', empty' : ''}',
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: widget.enabled
+            onTap: _enabled
                 ? () {
                     final s = _selStep;
                     if (s != null) {
@@ -541,6 +610,8 @@ class _DeskAnswerViewState extends State<DeskAnswerView> {
               decoration: deskBox(
                 selected: hover || (_selStep != null && step == null),
                 fill: hover ? DeskColors.selectSoft : DeskColors.card,
+                border: widget.reveal ? _markColor(step == i) : null,
+                width: widget.reveal ? 2.5 : 1.5,
               ),
               child: step == null
                   ? const Center(
@@ -583,8 +654,11 @@ class _DeskAnswerViewState extends State<DeskAnswerView> {
       required int? linkedLeft,
       required VoidCallback onTap,
       required int? number,
+      bool? right,
     }) {
-      final color = linkedLeft == null
+      final color = right != null
+          ? _markColor(right)
+          : linkedLeft == null
           ? null
           : DeskColors.links[linkedLeft % DeskColors.links.length];
       return Padding(
@@ -593,13 +667,15 @@ class _DeskAnswerViewState extends State<DeskAnswerView> {
           key: key,
           button: true,
           selected: selected,
-          label: linkedLeft == null
-              ? text
-              : '$text, joined to ${linkedLeft + 1}',
+          label:
+              (linkedLeft == null
+                  ? text
+                  : '$text, joined to ${linkedLeft + 1}') +
+              (right == null ? '' : (right ? ', right' : ', not right')),
           excludeSemantics: true,
           child: InkWell(
             borderRadius: BorderRadius.circular(8),
-            onTap: widget.enabled ? onTap : null,
+            onTap: _enabled ? onTap : null,
             child: Container(
               constraints: const BoxConstraints(minHeight: 48),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -618,6 +694,10 @@ class _DeskAnswerViewState extends State<DeskAnswerView> {
                     const SizedBox(width: 8),
                   ],
                   Expanded(child: Text(text, style: DeskText.answer)),
+                  if (right != null) ...[
+                    const SizedBox(width: 4),
+                    _mark(right),
+                  ],
                 ],
               ),
             ),
@@ -657,11 +737,13 @@ class _DeskAnswerViewState extends State<DeskAnswerView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Tap an item on the left, then its match on the right. Tap the same pair again to undo it.',
-          style: DeskText.small,
-        ),
-        const SizedBox(height: 8),
+        if (!widget.reveal) ...[
+          const Text(
+            'Tap an item on the left, then its match on the right. Tap the same pair again to undo it.',
+            style: DeskText.small,
+          ),
+          const SizedBox(height: 8),
+        ],
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -676,6 +758,7 @@ class _DeskAnswerViewState extends State<DeskAnswerView> {
                       linkedLeft: _a.links.containsKey(i) ? i : null,
                       onTap: () => tapLeft(i),
                       number: i,
+                      right: widget.reveal ? _a.links[i] == i : null,
                     ),
                 ],
               ),
@@ -692,6 +775,7 @@ class _DeskAnswerViewState extends State<DeskAnswerView> {
                       linkedLeft: joinedTo[j],
                       onTap: () => tapRight(j),
                       number: joinedTo[j],
+                      right: widget.reveal ? joinedTo[j] == j : null,
                     ),
                 ],
               ),

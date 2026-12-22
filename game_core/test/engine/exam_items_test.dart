@@ -419,4 +419,26 @@ void main() {
       expect(exam.items.length, 11);
     });
   });
+
+  test('calculator: an optional boolean on any item, from the CSV too', () {
+    final ok = run('mcq', (i) => i['calculator'] = true);
+    expect(ok.errors, isEmpty);
+    expect(codes(run('mcq', (i) => i['calculator'] = 'yes')), {'schema'});
+    expect(ContentItem({'calculator': true}).calculator, isTrue);
+    expect(ContentItem({}).calculator, isFalse);
+    final csv = convertCsv(
+      '#meta,id,p\n'
+      'type,prompt,answer,explanation,calculator\n'
+      'numeric,What is 3.75 × 12.4?,46.5,Because.,yes\n'
+      'numeric,What is 2 + 2?,4,Because.,\n',
+    );
+    expect(csv.problems, isEmpty);
+    final items = (csv.pack['items'] as List).cast<Map<String, dynamic>>();
+    expect(items[0]['calculator'], isTrue);
+    expect(items[1].containsKey('calculator'), isFalse);
+    expect(
+      convertCsv('#meta,id,p\ntype,calculator\nnumeric,maybe\n').problems,
+      contains('row 3: calculator must be yes or no'),
+    );
+  });
 }

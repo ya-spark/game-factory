@@ -36,6 +36,7 @@ const _commonKeys = {
   'expression',
   'skill',
   'figure',
+  'calculator',
 };
 const Map<ItemType, Set<String>> _typeKeys = {
   ItemType.mcq: {'prompt', 'options', 'correct'},
@@ -533,6 +534,9 @@ class _PackValidator {
     _assets(it, w);
     _plainText(it, w);
     _figure(it, w);
+    if (it.containsKey('calculator') && it['calculator'] is! bool) {
+      _err('schema', w, '"calculator" must be true or false');
+    }
 
     switch (type) {
       case ItemType.mcq:

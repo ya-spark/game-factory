@@ -1,5 +1,5 @@
 /// Pure-Dart rules of Exam desk (no Flutter, hard rule 3): the answers of each question type, marking, the
-/// test (order, states, flags, the non-calculator part, the clock) and its report. Spec: `docs/SPEC.md`.
+/// test (order, states, flags, the clock) and its report. Spec: `docs/SPEC.md`.
 library;
 
 import 'dart:math';
@@ -8,17 +8,11 @@ import 'package:game_core/engine/engine.dart';
 
 const String examDeskId = 'exam_desk';
 
-/// Seconds on the countdown per question.
+/// Seconds on the countdown per question, when the container gives no time limit.
 const int examSecondsPerQuestion = 90;
 
 /// The question text scales the zoom button cycles through.
 const List<double> examTextScales = [1.0, 1.25, 1.5];
-
-/// A test with at least this many questions starts with a non-calculator part.
-const int examNonCalcMinQuestions = 10;
-
-/// The share of the questions in the non-calculator part (rounded).
-const double examNonCalcShare = 0.3;
 
 /// The item types Exam desk plays.
 const Set<ItemType> examDeskTypes = {
@@ -429,80 +423,52 @@ class DeskResult {
   final int timeMs;
 }
 
-/// One practice test: the questions in order, the answers, the flags, the non-calculator part and the clock.
+/// One timed test: the questions in order, the answers, the flags and the countdown. The countdown is wall clock
+/// time: the screen reports every stretch of real time with [elapse], it never pauses.
 class ExamDeskTest {
-  ExamDeskTest(
-    List<ContentItem> items, {
-    int seed = 0,
-    this.secondsPerQuestion = examSecondsPerQuestion,
-  }) : items = List.unmodifiable(items) {
+  ExamDeskTest(List<ContentItem> items, {int seed = 0, Duration? timeLimit})
+    : items = List.unmodifiable(items),
+      limit =
+          timeLimit ??
+          Duration(seconds: items.length * examSecondsPerQuestion) {
     final r = Random(seed);
     answers = [for (final i in this.items) DeskAnswer(i, random: r)];
     _timeMs = List<int>.filled(this.items.length, 0);
-    secondsLeft = this.items.length * secondsPerQuestion;
   }
 
   final List<ContentItem> items;
-  final int secondsPerQuestion;
+
+  /// How long the test lasts.
+  final Duration limit;
   late final List<DeskAnswer> answers;
   late final List<int> _timeMs;
   final Set<int> flagged = {};
   final Set<int> _opened = {};
 
   int _current = 0;
-  bool _nonCalcLocked = false;
+  Duration _used = Duration.zero;
   bool _finished = false;
-
-  /// Seconds left on the countdown.
-  late int secondsLeft;
 
   int get total => items.length;
   int get current => _current;
   bool get finished => _finished;
-  bool get timeUp => secondsLeft <= 0;
+  bool get timeUp => _used >= limit;
 
-  /// How many questions open the test without a calculator (0: no such part).
-  int get nonCalcCount => total >= examNonCalcMinQuestions
-      ? (total * examNonCalcShare).round().clamp(1, total - 1)
-      : 0;
+  /// Seconds left on the countdown (a started second counts as left).
+  int get secondsLeft => max(0, ((limit - _used).inMilliseconds / 1000).ceil());
 
-  /// True once the student has left the non-calculator part (its questions are locked).
-  bool get nonCalcLocked => _nonCalcLocked;
+  /// The calculator may be used on question [i]: only when the item needs one.
+  bool calculatorAllowed(int i) => items[i].calculator;
 
-  bool isLocked(int i) => _nonCalcLocked && i < nonCalcCount;
-
-  /// The calculator may be used on question [i].
-  bool calculatorAllowed(int i) => i >= nonCalcCount;
-
-  /// True when moving from the current question to [target] (a question index, or [total] for the end page)
-  /// leaves the non-calculator part: the student must confirm, and its questions lock.
-  bool leavesNonCalc(int target) =>
-      !_nonCalcLocked &&
-      nonCalcCount > 0 &&
-      _current < nonCalcCount &&
-      target >= nonCalcCount;
-
-  /// Opens question [i] (marks it read). Returns false when it is locked, out of range or the test is over.
-  /// Moving past the non-calculator part locks it: ask first with [leavesNonCalc].
+  /// Opens question [i] (marks it read). Returns false when it is out of range or the test is over.
   bool goTo(int i) {
-    if (_finished || timeUp || i < 0 || i >= total || isLocked(i)) {
-      return false;
-    }
-    if (leavesNonCalc(i)) _nonCalcLocked = true;
+    if (_finished || timeUp || i < 0 || i >= total) return false;
     _current = i;
     _opened.add(i);
     return true;
   }
 
-  /// Moves on to the end page from the last question (locks the non-calculator part when it is left).
-  void toEnd() {
-    if (leavesNonCalc(total)) _nonCalcLocked = true;
-  }
-
-  /// The first question that is not locked (where Back from the end page and the tiles start).
-  int get firstOpen => _nonCalcLocked ? nonCalcCount : 0;
-
-  bool get canGoBack => _current > firstOpen;
+  bool get canGoBack => _current > 0;
   bool get atLast => _current == total - 1;
 
   DeskQuestionState stateOf(int i) {
@@ -521,17 +487,19 @@ class ExamDeskTest {
     if (!flagged.remove(i)) flagged.add(i);
   }
 
-  /// Answers can change while the test runs and the question is not locked.
-  bool canEdit(int i) => !_finished && !timeUp && !isLocked(i);
+  /// Answers can change while the test runs.
+  bool get canEdit => !_finished && !timeUp;
 
-  /// [seconds] passed; [onQuestion] is the question on screen (null: the end page). Returns true when the time
-  /// has just run out.
-  bool tick(int seconds, {int? onQuestion}) {
-    if (_finished || timeUp) return false;
+  /// [d] of real time passed; [onQuestion] is the question that was on screen (null: the end page). Returns true
+  /// when the time has just run out.
+  bool elapse(Duration d, {int? onQuestion}) {
+    if (_finished || timeUp || d <= Duration.zero) return false;
+    final left = limit - _used;
+    final step = d < left ? d : left;
     if (onQuestion != null && onQuestion >= 0 && onQuestion < total) {
-      _timeMs[onQuestion] += seconds * 1000;
+      _timeMs[onQuestion] += step.inMilliseconds;
     }
-    secondsLeft = max(0, secondsLeft - seconds);
+    _used += step;
     return timeUp;
   }
 

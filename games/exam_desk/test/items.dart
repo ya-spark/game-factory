@@ -17,6 +17,9 @@ Map<String, dynamic> mcqItem(int n, {Map<String, dynamic>? figure}) => {
   'figure': ?figure,
 };
 
+/// A multiple choice question that needs a calculator.
+Map<String, dynamic> calcItem(int n) => {...mcqItem(n), 'calculator': true};
+
 Map<String, dynamic> twoItem(int n) => {
   ..._base(n, 'mcq'),
   'prompt': 'Which two numbers are square numbers?',

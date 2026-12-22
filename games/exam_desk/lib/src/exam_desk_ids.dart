@@ -32,7 +32,6 @@ abstract final class ExamDeskIds {
   static const figure = Key('exam_desk.figure');
   static const figureDialog = Key('exam_desk.figure.dialog');
   static const figureClose = Key('exam_desk.figure.close');
-  static const lockedNote = Key('exam_desk.locked_note');
   static Key option(int i) => Key('exam_desk.option.$i');
   static const twoNote = Key('exam_desk.two_note');
   static const numericField = Key('exam_desk.numeric');
@@ -56,9 +55,11 @@ abstract final class ExamDeskIds {
   static const navigatorDialog = Key('exam_desk.navigator.dialog');
   static const navigatorClose = Key('exam_desk.navigator.close');
   static Key navTile(int i) => Key('exam_desk.navigator.tile.$i');
-  static const leaveDialog = Key('exam_desk.leave_part.dialog');
-  static const leaveConfirm = Key('exam_desk.leave_part.confirm');
-  static const leaveCancel = Key('exam_desk.leave_part.cancel');
+  // Practice and Revise: Submit, the feedback under the answers, and the endless run's "N of last 10"
+  static const submit = Key('exam_desk.submit');
+  static const feedback = Key('exam_desk.feedback');
+  static const feedbackTitle = Key('exam_desk.feedback.title');
+  static const lastTen = Key('exam_desk.last_ten');
 
   // calculator
   static const calcPanel = Key('exam_desk.calc');
@@ -68,7 +69,6 @@ abstract final class ExamDeskIds {
 
   // end page
   static const endPage = Key('exam_desk.end');
-  static const timeUpNote = Key('exam_desk.end.time_up');
   static Key endFilter(String name) => Key('exam_desk.end.filter.$name');
   static Key endTile(int i) => Key('exam_desk.end.tile.$i');
   static const endBack = Key('exam_desk.end.back');
@@ -79,6 +79,7 @@ abstract final class ExamDeskIds {
 
   // results and review
   static const results = Key('exam_desk.results');
+  static const timeUpNote = Key('exam_desk.results.time_up');
   static const score = Key('exam_desk.score');
   static const reviewOpen = Key('exam_desk.review.open');
   static const review = Key('exam_desk.review');

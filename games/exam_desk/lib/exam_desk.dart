@@ -1,6 +1,7 @@
-/// Exam desk: a calm practice test, one question per screen, answered in any order and marked at Finish.
+/// Exam desk: exam-style questions, one per screen, in three flows (Practice, Revise, Timed test).
 /// A container lists [examDeskGame] in its registry (it plays exam-only items: start its session with
-/// `QuizSession.start(examItems: examDeskGame.examItems, ...)`) and provides a `GameHost` above it.
+/// `QuizSession.start(examItems: examDeskGame.examItems, ...)`), passes `MiniGameContext.flow` and `timeLimit`,
+/// and provides a `GameHost` above it.
 /// Spec: `docs/SPEC.md`.
 library;
 

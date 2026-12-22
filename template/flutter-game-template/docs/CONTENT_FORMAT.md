@@ -85,6 +85,7 @@ subject and year is rejected. This is a first draft for the owner to review.
 | `explanation` | Required, never empty. |
 | `image` / `image_alt` | Optional image path (relative to the project root, for example `assets/content/cat.png`). `image_alt` is required with an image. |
 | `audio` | Optional recorded file. When absent the app reads the text aloud with Android text-to-speech (wired in a later issue). |
+| `calculator` | Optional boolean: the question needs a calculator. A game with a calculator (Exam desk) shows it on these questions only; other games ignore it. CSV `yes` or `no`. |
 
 Every image and audio file must exist and be listed in `assets/LICENSES.md`.
 
@@ -97,7 +98,7 @@ comments.
 
 Columns: `type, seq, difficulty, topic, prompt, explanation, image, image_alt, audio, preview,
 options, correct, steps, pairs, answer, hint, letters, categories, items, tolerance, unit,
-expression, gaps, skill, figure, choices`.
+expression, gaps, skill, figure, choices, calculator`.
 
 - `seq` is optional (default: row order). `preview` is `yes` for items in the free preview.
 - In a multi-value cell, `|` separates entries, `=` separates a pair, `/` separates accepted

@@ -64,6 +64,7 @@ void main() {
       await pumpExamDesk(
         t,
         s,
+        flow: PlayFlow.timed,
         onAnswered: (r, _) => log.add(r),
         onExit: () => exited = true,
       );
@@ -193,61 +194,33 @@ void main() {
     },
   );
 
-  testWidgets(
-    'non-calculator part: no calculator, confirm to leave, then locked',
-    (t) async {
-      final s = examDeskSession([for (var i = 1; i <= 20; i++) mcqItem(i)]);
-      await pumpExamDesk(t, s, size: laptop);
-      await start(t);
-      expect(progress(t), 'Question 1 of 20');
-      expect(
-        t.widget<IconButton>(find.byKey(ExamDeskIds.calculator)).onPressed,
-        isNull,
-      );
-      for (var i = 0; i < 5; i++) {
-        await tap(t, ExamDeskIds.next);
-      }
-      expect(progress(t), 'Question 6 of 20');
-      await tap(t, ExamDeskIds.next);
-      expect(find.byKey(ExamDeskIds.leaveDialog), findsOneWidget);
-      await tap(t, ExamDeskIds.leaveCancel);
-      await t.pumpAndSettle();
-      expect(progress(t), 'Question 6 of 20');
-      await tap(t, ExamDeskIds.next);
-      await tap(t, ExamDeskIds.leaveConfirm);
-      await t.pumpAndSettle();
-      expect(progress(t), 'Question 7 of 20');
-      // Back is off on the first open question; the old ones are locked in the navigator.
-      expect(
-        t.widget<OutlinedButton>(find.byKey(ExamDeskIds.back)).onPressed,
-        isNull,
-      );
-      await tap(t, ExamDeskIds.navigator);
-      expect(find.byIcon(Icons.lock), findsWidgets);
-      await tap(t, ExamDeskIds.navTile(0));
-      await t.pump();
-      expect(find.byKey(ExamDeskIds.navigatorDialog), findsOneWidget);
-      await tap(t, ExamDeskIds.navigatorClose);
-      await t.pumpAndSettle();
-      expect(progress(t), 'Question 7 of 20');
-      // The calculator works here.
-      await tap(t, ExamDeskIds.calculator);
-      expect(find.byKey(ExamDeskIds.calcPanel), findsOneWidget);
-      for (final k in ['1', '2', 'multiply', '3', 'equals']) {
-        await tap(t, ExamDeskIds.calcKey(k));
-      }
-      expect(t.widget<Text>(find.byKey(ExamDeskIds.calcDisplay)).data, '36');
-      await tap(t, ExamDeskIds.calcClose);
-      expect(find.byKey(ExamDeskIds.calcPanel), findsNothing);
-    },
-  );
+  testWidgets('the calculator shows only on questions that need it', (t) async {
+    final s = examDeskSession([mcqItem(1), calcItem(2), mcqItem(3)]);
+    await pumpExamDesk(t, s, size: laptop, flow: PlayFlow.timed);
+    await start(t);
+    expect(find.byKey(ExamDeskIds.calculator), findsNothing);
+    await tap(t, ExamDeskIds.next);
+    await tap(t, ExamDeskIds.calculator);
+    for (final k in ['1', '2', 'multiply', '3', 'equals']) {
+      await tap(t, ExamDeskIds.calcKey(k));
+    }
+    expect(t.widget<Text>(find.byKey(ExamDeskIds.calcDisplay)).data, '36');
+    await tap(t, ExamDeskIds.next);
+    expect(find.byKey(ExamDeskIds.calculator), findsNothing);
+    expect(find.byKey(ExamDeskIds.calcPanel), findsNothing);
+  });
 
   testWidgets(
-    'the clock: hide time, and at zero the answers lock on the end page',
+    'the clock: hide time, and at zero the test closes and is marked at once',
     (t) async {
       final s = examDeskSession([mcqItem(1), mcqItem(2)]);
       final log = <AnswerResult>[];
-      await pumpExamDesk(t, s, onAnswered: (r, _) => log.add(r));
+      await pumpExamDesk(
+        t,
+        s,
+        flow: PlayFlow.timed,
+        onAnswered: (r, _) => log.add(r),
+      );
       await start(t);
       expect(t.widget<Text>(find.byKey(ExamDeskIds.timer)).data, '03:00');
       await t.pump(const Duration(seconds: 1));
@@ -256,20 +229,46 @@ void main() {
       expect(t.widget<Text>(find.byKey(ExamDeskIds.timer)).data, '');
       await tap(t, ExamDeskIds.hideTime);
       await tap(t, ExamDeskIds.option(2));
+      // A dialog is open when the time runs out: it closes too.
+      await tap(t, ExamDeskIds.navigator);
       await t.pump(const Duration(seconds: 180));
-      expect(find.byKey(ExamDeskIds.endPage), findsOneWidget);
-      expect(find.byKey(ExamDeskIds.timeUpNote), findsOneWidget);
-      expect(
-        t.widget<OutlinedButton>(find.byKey(ExamDeskIds.endBack)).onPressed,
-        isNull,
-      );
-      await tap(t, ExamDeskIds.finish);
       await t.pumpAndSettle();
+      expect(find.byKey(ExamDeskIds.navigatorDialog), findsNothing);
+      expect(find.byKey(ExamDeskIds.endPage), findsNothing);
+      expect(find.byKey(ExamDeskIds.results), findsOneWidget);
+      expect(find.byKey(ExamDeskIds.timeUpNote), findsOneWidget);
       expect(log.map((r) => r.correct), [true, false]);
-      expect(log[1].timedOut, isTrue);
+      expect(log.map((r) => r.timedOut), [false, true]);
       expect(log[1].chosen, isNull);
     },
   );
+
+  testWidgets('the clock runs on while the app is hidden', (t) async {
+    final s = examDeskSession([mcqItem(1), mcqItem(2)]);
+    final log = <AnswerResult>[];
+    var now = DateTime(2027);
+    await pumpExamDesk(
+      t,
+      s,
+      flow: PlayFlow.timed,
+      timeLimit: const Duration(minutes: 10),
+      onAnswered: (r, _) => log.add(r),
+    );
+    QuizSession.clock = () => now;
+    await start(t);
+    expect(t.widget<Text>(find.byKey(ExamDeskIds.timer)).data, '10:00');
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    now = now.add(const Duration(minutes: 4));
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pump();
+    expect(t.widget<Text>(find.byKey(ExamDeskIds.timer)).data, '06:00');
+    now = now.add(const Duration(hours: 1));
+    await t.pump(const Duration(seconds: 1));
+    await t.pumpAndSettle();
+    expect(find.byKey(ExamDeskIds.timeUpNote), findsOneWidget);
+    expect(log.length, 2);
+    expect(log.every((r) => r.timedOut), isTrue);
+  });
 
   testWidgets('results in the web flow: shared results, then the review', (
     t,
@@ -283,7 +282,12 @@ void main() {
       MaterialApp(
         home: RoundFlowScope(
           flow: flow,
-          child: ExamDeskScreen(session: s, onExit: () {}, seed: 1),
+          child: ExamDeskScreen(
+            session: s,
+            onExit: () {},
+            seed: 1,
+            flow: PlayFlow.timed,
+          ),
         ),
       ),
     );
@@ -314,6 +318,7 @@ void main() {
         s,
         size: laptop,
         reader: reader,
+        flow: PlayFlow.timed,
         onExit: () => exited = true,
       );
       await t.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -355,7 +360,7 @@ void main() {
     'typing in a box keeps the keys: digits go in the box, not to the game',
     (t) async {
       final s = examDeskSession([numericItem(1), mcqItem(2)]);
-      await pumpExamDesk(t, s, size: laptop);
+      await pumpExamDesk(t, s, size: laptop, flow: PlayFlow.timed);
       await start(t);
       await t.tap(find.byKey(ExamDeskIds.numericField));
       await t.pump();
@@ -375,7 +380,7 @@ void main() {
     'no key tips on a phone; the compact bar folds zoom and read aloud',
     (t) async {
       final s = examDeskSession(sampleItems());
-      await pumpExamDesk(t, s, reader: FakeReader());
+      await pumpExamDesk(t, s, reader: FakeReader(), flow: PlayFlow.timed);
       await start(t);
       expect(find.text('Next'), findsOneWidget);
       expect(find.byKey(ExamDeskIds.zoom), findsNothing);
@@ -397,8 +402,16 @@ void main() {
       'every question style fits at ${size.width.toInt()}x${size.height.toInt()} '
       '(largest text, calculator open), and the page never scrolls',
       (t) async {
-        final s = examDeskSession(sampleItems());
-        await pumpExamDesk(t, s, size: size, reader: FakeReader());
+        final s = examDeskSession([
+          for (final j in sampleItems()) {...j, 'calculator': true},
+        ]);
+        await pumpExamDesk(
+          t,
+          s,
+          size: size,
+          reader: FakeReader(),
+          flow: PlayFlow.timed,
+        );
         noOverflow(t, 'intro');
         await start(t);
         if (find.byKey(ExamDeskIds.zoom).evaluate().isNotEmpty) {
