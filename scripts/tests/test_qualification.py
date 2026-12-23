@@ -17,60 +17,60 @@ class QualificationTests(unittest.TestCase):
         self.assertEqual(q.parse(q.dump(g)), g)
         self.assertEqual((q.ROOT / "registry" / "qualification.yaml").read_text(), q.dump(g))
 
-    def test_initial_state(self):
+    def test_current_state(self):
         g = self.games()
-        self.assertEqual(q.overall(g["door_runner"]), "testing")
-        others = [k for k, v in g.items() if k != "door_runner" and q.overall(v) != "not_yet"]
-        self.assertEqual(others, [])
+        self.assertEqual(q.overall(g["door_runner"]), "prod")
+        in_dev = [k for k, v in g.items() if q.overall(v) == "dev"]
+        self.assertEqual(in_dev, ["flash_review", "exam_desk"])
         self.assertIn("match_the_following", g)
         for gid in (p.name for p in (q.ROOT / "games").iterdir() if p.is_dir()):
             self.assertIn(gid, g, f"game package {gid} has no qualification entry")
 
     def test_overall_is_weakest(self):
         g = self.games()
-        q.set_state(g, "balloon_pop", "multiple_choice", "qualified", today="2026-12-19")
-        self.assertEqual(q.overall(g["balloon_pop"]), "not_yet")
-        q.set_state(g, "balloon_pop", "number", "testing", today="2026-12-19")
-        self.assertEqual(q.overall(g["balloon_pop"]), "testing")
-        q.set_state(g, "balloon_pop", "all", "qualified", evidence="ok", today="2026-12-19")
-        self.assertEqual(q.overall(g["balloon_pop"]), "qualified")
+        q.set_state(g, "balloon_pop", "multiple_choice", "prod", today="2026-12-19")
+        self.assertEqual(q.overall(g["balloon_pop"]), "backlog")
+        q.set_state(g, "balloon_pop", "number", "dev", today="2026-12-19")
+        self.assertEqual(q.overall(g["balloon_pop"]), "dev")
+        q.set_state(g, "balloon_pop", "all", "prod", evidence="ok", today="2026-12-19")
+        self.assertEqual(q.overall(g["balloon_pop"]), "prod")
         self.assertEqual(g["balloon_pop"]["types"]["number"]["since"], "2026-12-19")
 
     def test_bad_names_are_refused(self):
         g = self.games()
-        for args in (("nope", "all", "testing"), ("door_runner", "all", "done"), ("door_runner", "word", "testing"),
-                     ("door_runner", "series", "testing", "CS9"), ("sudoku", "all", "qualified")):
+        for args in (("nope", "all", "dev"), ("door_runner", "all", "done"), ("door_runner", "word", "dev"),
+                     ("door_runner", "series", "dev", "CS9"), ("sudoku", "all", "prod")):
             with self.assertRaises(q.QualError, msg=args):
                 q.set_state(g, *args)
 
     def test_new_type_needs_set(self):
         g = self.games()
-        q.set_state(g, "sudoku", "number", "not_yet", "CS1", today="2026-12-19")
+        q.set_state(g, "sudoku", "number", "backlog", "CS1", today="2026-12-19")
         self.assertIn("number", g["sudoku"]["types"])
 
     def test_new_game_needs_title_type_and_set(self):
         g = self.games()
         with self.assertRaises(q.QualError):
-            q.set_state(g, "new_game", "number", "testing", "CS3")
+            q.set_state(g, "new_game", "number", "dev", "CS3")
         with self.assertRaises(q.QualError):
-            q.set_state(g, "new_game", "all", "testing", "CS3", title="New game")
+            q.set_state(g, "new_game", "all", "dev", "CS3", title="New game")
         with self.assertRaises(q.QualError):
-            q.set_state(g, "new_game", "number", "testing", title="New game")
+            q.set_state(g, "new_game", "number", "dev", title="New game")
         with self.assertRaises(q.QualError):
-            q.set_state(g, "New-Game", "number", "testing", "CS3", title="New game")
-        q.set_state(g, "new_game", "number", "testing", "CS3", "new", "2026-12-22", title="New game")
+            q.set_state(g, "New-Game", "number", "dev", "CS3", title="New game")
+        q.set_state(g, "new_game", "number", "dev", "CS3", "new", "2026-12-22", title="New game")
         self.assertEqual(g["new_game"]["title"], "New game")
-        self.assertEqual(g["new_game"]["types"]["number"]["state"], "testing")
+        self.assertEqual(g["new_game"]["types"]["number"]["state"], "dev")
         self.assertEqual(q.parse(q.dump(g))["new_game"], g["new_game"])
 
     def test_cli_writes_file_and_date(self):
         with tempfile.TemporaryDirectory() as t:
             f = Path(t) / "q.yaml"
             f.write_text(q.FILE.read_text())
-            self.assertEqual(q.main(["--file", str(f), "set", "door_runner", "all", "qualified", "--date", "2026-12-20",
+            self.assertEqual(q.main(["--file", str(f), "set", "door_runner", "all", "prod", "--date", "2026-12-20",
                                      "--evidence", "owner said yes"]), 0)
             g = q.load(f)
-            self.assertEqual(q.overall(g["door_runner"]), "qualified")
+            self.assertEqual(q.overall(g["door_runner"]), "prod")
             self.assertEqual(g["door_runner"]["types"]["series"]["since"], "2026-12-20")
             self.assertEqual(q.main(["--file", str(f), "set", "door_runner", "all", "bogus"]), 1)
             self.assertEqual(q.main(["--file", str(f), "check"]), 0)
@@ -78,7 +78,7 @@ class QualificationTests(unittest.TestCase):
     def test_table_and_doc_update(self):
         g = self.games()
         tb = q.table(g)
-        self.assertIn("| Door runner | multiple choice (CS1), series (CS1) | testing |", tb)
+        self.assertIn("| Door runner | multiple choice (CS1), series (CS1) | prod |", tb)
         self.assertIn("| Ball sort,", tb)
         with tempfile.TemporaryDirectory() as t:
             d = Path(t) / "d.md"

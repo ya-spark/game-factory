@@ -1,6 +1,6 @@
 # Exam desk (game package `game_exam_desk`)
 
-Status: BUILT, testing (22 Dec 2026; three flows added). The game lives once in `game-factory/games/exam_desk/` (SH1); containers list it.
+Status: BUILT, in dev (22 Dec 2026; three flows added). The game lives once in `game-factory/games/exam_desk/` (SH1); containers list it.
 Rules in `lib/src/rules/` (pure Dart), the screens in `lib/src/desk_practice_screen.dart` (Practice, Revise) and
 `lib/src/desk_timed_screen.dart`, the answer area in
 `lib/src/ui/desk_answers.dart`, the calculator in `lib/src/ui/desk_calculator_panel.dart`, test IDs in
@@ -21,7 +21,7 @@ drawn in code).
 - Practice: an endless run when the container sets `session.refill` (the game tops it up with `session.extend()` and
   follows `session.queueEpoch` / `replaceQueue`), else the session's questions. Revise: the session's questions
   (completed work, chosen by the container). Timed test: the session's questions.
-- Qualification: multiple choice, number, fill the gaps, category, series and pairs at CS3, state testing.
+- Qualification: multiple choice, number, fill the gaps, category, series and pairs at CS3, state dev.
 
 ## Flows
 ### Practice

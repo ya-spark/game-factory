@@ -108,4 +108,4 @@ status changes without a new one. `next` skips a game whose next stage is `block
 
 ## qualification.py
 
-Game qualification state for the question constraint sets (`registry/qualification.yaml`, one row per game and type: set, state, date, evidence). Change it only with the script: `python3 scripts/qualification.py set <game> <type|all> <testing|qualified|not_yet> [--set CS1] [--evidence TEXT]` (a game not in the file yet: add `--title "Name"` with a type and `--set`); `show [game]`, `table [--update-doc FILE]`, `check`. Test: `python3 -m unittest scripts.tests.test_qualification`.
+Game qualification state for the question constraint sets (`registry/qualification.yaml`, one row per game and type: set, state, date, evidence). Change it only with the script: `python3 scripts/qualification.py set <game> <type|all> <backlog|dev|prod> [--set CS1] [--evidence TEXT]` (a game not in the file yet: add `--title "Name"` with a type and `--set`); `show [game]`, `table [--update-doc FILE]`, `check`. Test: `python3 -m unittest scripts.tests.test_qualification`.

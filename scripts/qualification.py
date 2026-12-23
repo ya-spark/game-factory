@@ -11,7 +11,7 @@ Change it only with this script (it validates names and writes the date); do not
                                                the markers <!-- qualification-table:start --> and <!-- ...:end -->
   qualification.py check                       validate the file (names, states, sets); exit 1 on a problem
 
-States, weakest first: not_yet < testing < qualified. A game's overall state is the weakest over its types.
+States, weakest first: backlog < dev < prod. A game's overall state is the weakest over its types.
 """
 from __future__ import annotations
 
@@ -24,17 +24,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FILE = ROOT / "registry" / "qualification.yaml"
-STATES = ["not_yet", "testing", "qualified"]
+STATES = ["backlog", "dev", "prod"]
 SETS = ["CS1", "CS2", "CS3"]
 TYPES = ["multiple_choice", "series", "pairs", "match", "category", "number", "word", "fill_gaps"]
 NONE = "none"  # a game with no question link
 ID_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 MARK_START, MARK_END = "<!-- qualification-table:start -->", "<!-- qualification-table:end -->"
-HEADER = """# Game qualification: the single source of which games are qualified for the question constraint sets
+HEADER = """# Game qualification: the single source of which games are in prod, dev or backlog
 # (docs/FORMAT-CONSTRAINTS.md section 7 to 8). One entry per game and per question type it plays.
 # Change it only with `python3 scripts/qualification.py set ...` (validates names, writes the date); do not hand-edit.
-# state: not_yet (old rules) < testing (sets declared, being checked) < qualified (all checks passed, owner said yes).
+# state: backlog (old rules) < dev (sets declared, being checked) < prod (all checks passed, owner said yes; players see it).
 # A game's overall state is the weakest state over its types. Type `none` = the game has no question link.
 # Read by games-web/scripts/make_catalog.py (catalog.json `state`) and by the generated table in game-studio.
 games:
@@ -110,7 +110,7 @@ def problems(games: dict) -> list[str]:
 
 def overall(game: dict) -> str:
     """The weakest state over the game's types."""
-    return min((t["state"] for t in game["types"].values()), key=STATES.index, default="not_yet")
+    return min((t["state"] for t in game["types"].values()), key=STATES.index, default="backlog")
 
 
 def set_state(games: dict, game_id: str, type_: str, state: str, set_: str | None = None,
@@ -138,14 +138,14 @@ def set_state(games: dict, game_id: str, type_: str, state: str, set_: str | Non
         names = [type_]
     elif type_ in TYPES and set_ is not None:
         names = [type_]  # a new type for this game needs its set
-        g["types"][type_] = {"set": set_, "state": "not_yet", "since": today or date.today().isoformat(), "evidence": ""}
+        g["types"][type_] = {"set": set_, "state": "backlog", "since": today or date.today().isoformat(), "evidence": ""}
     else:
         raise QualError(f"game {game_id!r} has no type {type_!r} (has: {', '.join(g['types'])}; "
                         f"to add a type pass a known type and --set)")
     for n in names:
         t = g["types"][n]
-        if n == NONE and state != "not_yet":
-            raise QualError(f"{game_id} has no question link: it stays not_yet until a question type is added")
+        if n == NONE and state != "backlog":
+            raise QualError(f"{game_id} has no question link: it stays backlog until a question type is added")
         if set_ is not None and n != NONE:
             t["set"] = set_
         t["state"] = state
@@ -162,7 +162,7 @@ def _label(ty: str) -> str:
 def table(games: dict) -> str:
     """Markdown table: one row per game with questions; the games without a question link share one row."""
     lines = ["| Game | Types (set) | State | Note |", "|---|---|---|---|"]
-    none_titles, none_state, none_note = [], "not_yet", ""
+    none_titles, none_state, none_note = [], "backlog", ""
     for gid, g in games.items():
         if list(g["types"]) == [NONE]:
             none_titles.append(g["title"])
