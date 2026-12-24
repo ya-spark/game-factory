@@ -76,6 +76,8 @@ abstract final class TestIds {
   static const gameOverView = Key('game.over.view');
   static const gamePauseResume = Key('game.pause.resume');
   static const gamePauseQuit = Key('game.pause.quit');
+  static const tvPauseHold = Key('game.pause.hold');
+  static Key tvPausePowerUp(String name) => Key('game.pause.powerup.$name');
   // On-screen controls (Buttons scheme)
   static const gameCtlLeft = Key('game.ctl.left');
   static const gameCtlRight = Key('game.ctl.right');

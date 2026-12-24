@@ -286,3 +286,15 @@ Added for "More games": `url_launcher` 6.3.3 (exact pin, so a plugin update neve
 ## Button keys (B-09, 2026-11-22)
 - Every button prints its shortcut key, for example "Next (Enter / Space)"; the key works. Rule: Enter and Space go forward, Esc leaves or closes (pauses in play), 1 to 4 choose, Backspace takes back, H hints, P pauses where Space is an action, L leaves a round.
 - Pause screen: Resume prints "(Esc / Space)", Exit "(L)" (L only while paused); game over: Play again "(Enter / Space)", Home "(Esc)", Continue "(R)"; power-up buttons print their key in the caption (Sweep (1), Slow (2), Boom (3)); the refill sheet: Buy with coins "(1)", Watch ad "(2)", Esc closes; versus: Start and Play again "(Enter / Space)", Leave "(Esc / L)", L leaves. The one-player / versus choice already printed its keys. The on-screen control pad (move, rotate, drop) mirrors the arrow keys and is not labelled. Not keyed: Share, Remove ads, shop.
+
+## TV (25 December 2026)
+
+When the container puts `TvMode` above the game (`game_core/kit/layout/tv_mode.dart`; Fire TV and Android TV):
+
+- Layout 960x540: the well fills the height; score, best, level, goal, hold and combo on its left; next pieces, power-ups and
+  one line of remote hints on its right.
+- Remote: Left/Right move, Up rotates, Down soft-drops, Select drops, Back or Play/Pause pauses.
+- Pause screen: Resume, Hold piece, each power-up with its count, Exit; chosen with the arrows and Select.
+- An empty power-up is bought at once with coins (from prisms); there is no refill sheet, ad or coin sale.
+- Game over: Continue (when left), Play again and Home in one row, chosen with the arrows; Select is ignored for the first
+  0.9 s so a drop does not restart the game. No Share.

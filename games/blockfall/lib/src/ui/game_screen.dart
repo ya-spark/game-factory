@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flame/game.dart';
@@ -10,6 +11,7 @@ import '../host/ad_service.dart';
 import 'package:game_core/kit/audio/audio.dart' hide ambienceTracks;
 import 'package:game_core/kit/keys/keys.dart';
 import 'package:game_core/kit/layout/game_frame.dart';
+import 'package:game_core/kit/layout/tv_mode.dart';
 import 'package:game_core/kit/layout/window_class.dart';
 
 import '../core/audio/blockfall_audio.dart';
@@ -86,6 +88,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   bool _warned = false;
   BlockfallServices? _runFlagOwner;
 
+  /// TV: a remote and a 960x540 screen (see docs/SPEC.md, "TV").
+  bool _tv = false;
+
+  /// TV: the highlighted button of the pause screen.
+  int _pauseChoice = 0;
+
   @override
   void initState() {
     super.initState();
@@ -102,6 +110,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _s = BlockfallServicesScope.of(context);
+    _tv = TvMode.of(context);
     if (!_started) {
       _started = true;
       _init();
@@ -224,7 +233,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   void _pause() {
     final f = _flame;
     if (f == null || f.rules.isGameOver || _dialogOpen) return;
-    setState(() => _paused = true);
+    setState(() {
+      _paused = true;
+      _pauseChoice = 0;
+    });
     _audio.pauseAmbience();
     _syncPause();
     _autosave();
@@ -376,108 +388,150 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     final flame = _flame!;
     final game = flame.rules;
     final best = max(s.profile.data.bestScore, game.score);
+    // TV: the arrows move between the buttons. Select is also "drop", so it is ignored for a moment: a press meant
+    // for the last piece must not restart the game.
+    final choices = [if (game.canRevive) 'revive', 'retry', 'home'];
+    var choice = 0;
+    var armed = !_tv;
+    final arm = _tv
+        ? Timer(const Duration(milliseconds: 900), () => armed = true)
+        : null;
+    bool picked(String id) => _tv && choices[choice] == id;
     final action = await showDialog<String>(
       context: context,
       barrierDismissible: false,
       barrierColor: Colors.transparent,
-      builder: (ctx) => GameKeyboard(
-        // Enter or Space plays again, Esc goes Home, R continues (B-09).
-        onInput: (i) {
-          if (i.repeat) return;
-          if (i.action == GameAction.action || i.action == GameAction.pause) {
-            Navigator.pop(ctx, 'retry');
-          } else if (i.action == GameAction.exit) {
-            Navigator.pop(ctx, 'home');
-          }
-        },
-        shortcuts: {
-          if (game.canRevive)
-            LogicalKeyboardKey.keyR: () => Navigator.pop(ctx, 'revive'),
-        },
-        child: GameOverPanel(
-          key: TestIds.gameOverDialog,
-          panelKey: TestIds.gameOverPanel,
-          viewKey: TestIds.gameOverView,
-          title: 'Game over',
-          shareButton: GameOverButton(
-            key: TestIds.gameOverShare,
-            kind: GameOverButtonKind.ghost,
-            icon: Icons.share,
-            semanticLabel: 'Share',
-            fontSize: _kSmallFont,
-            padding: _kSmallPadding,
-            onPressed: () async {
-              final png = await captureShareCard(
-                ctx,
-                ShareCardData(
-                  gameName: s.config.displayName,
-                  headline: 'Score',
-                  big: '${game.score}',
-                  best: best,
-                  theme: flame.theme,
-                ),
-              );
-              await s.share.shareScore(score: game.score, image: png);
-            },
-          ),
-          details: [
-            ValueNode(
-              key: TestIds.gameOverScore,
-              value: '${game.score}',
-              child: Text(
-                'Score ${game.score}',
-                style: const TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w900,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, redraw) => GameKeyboard(
+          // Enter or Space plays again, Esc goes Home, R continues (B-09).
+          onInput: (i) {
+            if (i.repeat) return;
+            if (_tv) {
+              switch (i.action) {
+                case GameAction.left || GameAction.up:
+                  redraw(() => choice = max(0, choice - 1));
+                case GameAction.right || GameAction.down:
+                  redraw(() => choice = min(choices.length - 1, choice + 1));
+                case GameAction.action || GameAction.pause:
+                  if (armed) Navigator.pop(ctx, choices[choice]);
+                case GameAction.exit:
+                  Navigator.pop(ctx, 'home');
+                default:
+                  break;
+              }
+            } else if (i.action == GameAction.action ||
+                i.action == GameAction.pause) {
+              Navigator.pop(ctx, 'retry');
+            } else if (i.action == GameAction.exit) {
+              Navigator.pop(ctx, 'home');
+            }
+          },
+          shortcuts: {
+            if (game.canRevive)
+              LogicalKeyboardKey.keyR: () => Navigator.pop(ctx, 'revive'),
+          },
+          child: GameOverPanel(
+            key: TestIds.gameOverDialog,
+            panelKey: TestIds.gameOverPanel,
+            viewKey: TestIds.gameOverView,
+            title: 'Game over',
+            shareButton: _tv
+                ? null
+                : GameOverButton(
+                    key: TestIds.gameOverShare,
+                    kind: GameOverButtonKind.ghost,
+                    icon: Icons.share,
+                    semanticLabel: 'Share',
+                    fontSize: _kSmallFont,
+                    padding: _kSmallPadding,
+                    onPressed: () async {
+                      final png = await captureShareCard(
+                        ctx,
+                        ShareCardData(
+                          gameName: s.config.displayName,
+                          headline: 'Score',
+                          big: '${game.score}',
+                          best: best,
+                          theme: flame.theme,
+                        ),
+                      );
+                      await s.share.shareScore(score: game.score, image: png);
+                    },
+                  ),
+            details: [
+              ValueNode(
+                key: TestIds.gameOverScore,
+                value: '${game.score}',
+                child: Text(
+                  'Score ${game.score}',
+                  style: const TextStyle(
+                    fontSize: 30,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
               ),
-            ),
-            Text('Best $best'),
-            if (!s.profile.data.adsRemoved)
-              RemoveAdsPill(
-                key: TestIds.gameOverRemoveAds,
-                onPressed: () =>
-                    Navigator.of(ctx).pushNamed(BlockfallRoutes.shop),
-              ),
-            if (game.score >= best && game.score > 0)
-              const Text('New best!', style: TextStyle(color: kGold)),
-          ],
-          leadButton: game.canRevive
-              ? GameOverButton(
+              Text('Best $best'),
+              if (!s.profile.data.adsRemoved)
+                RemoveAdsPill(
+                  key: TestIds.gameOverRemoveAds,
+                  onPressed: () =>
+                      Navigator.of(ctx).pushNamed(BlockfallRoutes.shop),
+                ),
+              if (game.score >= best && game.score > 0)
+                const Text('New best!', style: TextStyle(color: kGold)),
+            ],
+            leadButton: game.canRevive && !_tv
+                ? GameOverButton(
+                    key: TestIds.gameOverRevive,
+                    kind: GameOverButtonKind.primary,
+                    icon: Icons.smart_display,
+                    label:
+                        '$kContinueLabel · ${game.revivesRemaining} left (R)',
+                    fontSize: _kLargeFont,
+                    padding: _kLargePadding,
+                    onPressed: () => Navigator.pop(ctx, 'revive'),
+                  )
+                : null,
+            // TV: Continue joins the row, first and highlighted.
+            buttons: [
+              if (game.canRevive && _tv)
+                GameOverButton(
                   key: TestIds.gameOverRevive,
+                  selected: picked('revive'),
                   kind: GameOverButtonKind.primary,
-                  icon: Icons.smart_display,
-                  label: '$kContinueLabel · ${game.revivesRemaining} left (R)',
-                  fontSize: _kLargeFont,
-                  padding: _kLargePadding,
+                  label: '$kContinueLabel (${game.revivesRemaining})',
+                  fontSize: _kSmallFont,
+                  padding: _kSmallPadding,
                   onPressed: () => Navigator.pop(ctx, 'revive'),
-                )
-              : null,
-          buttons: [
-            GameOverButton(
-              key: TestIds.gameOverRetry,
-              kind: game.canRevive
-                  ? GameOverButtonKind.secondary
-                  : GameOverButtonKind.primary,
-              icon: Icons.replay,
-              label: 'Play again (Enter / Space)',
-              fontSize: game.canRevive ? _kSmallFont : _kLargeFont,
-              padding: game.canRevive ? _kSmallPadding : _kLargePadding,
-              onPressed: () => Navigator.pop(ctx, 'retry'),
-            ),
-            GameOverButton(
-              key: TestIds.gameOverHome,
-              kind: GameOverButtonKind.ghost,
-              icon: Icons.home,
-              label: 'Home (Esc)',
-              fontSize: _kSmallFont,
-              padding: _kSmallPadding,
-              onPressed: () => Navigator.pop(ctx, 'home'),
-            ),
-          ],
+                ),
+              GameOverButton(
+                key: TestIds.gameOverRetry,
+                selected: picked('retry'),
+                kind: game.canRevive
+                    ? GameOverButtonKind.secondary
+                    : GameOverButtonKind.primary,
+                icon: Icons.replay,
+                label: _tv ? 'Play again' : 'Play again (Enter / Space)',
+                fontSize: game.canRevive ? _kSmallFont : _kLargeFont,
+                padding: game.canRevive ? _kSmallPadding : _kLargePadding,
+                onPressed: () => Navigator.pop(ctx, 'retry'),
+              ),
+              GameOverButton(
+                key: TestIds.gameOverHome,
+                selected: picked('home'),
+                kind: GameOverButtonKind.ghost,
+                icon: Icons.home,
+                label: _tv ? 'Home' : 'Home (Esc)',
+                fontSize: _kSmallFont,
+                padding: _kSmallPadding,
+                onPressed: () => Navigator.pop(ctx, 'home'),
+              ),
+            ],
+          ),
         ),
       ),
     );
+    arm?.cancel();
     _dialogOpen = false;
     if (!mounted) return;
     switch (action) {
@@ -538,7 +592,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         _snack('${PowerUpButton.title(t)} is used up for this game');
         return;
       }
-      await _openRefill(t);
+      if (_tv) {
+        await _buyWithCoins(t);
+      } else {
+        await _openRefill(t);
+      }
       return;
     }
     final r = f.usePowerUp(t);
@@ -546,6 +604,47 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       _snack('Max ${PowerUpRules.maxUsesPerTypePerGame} uses per game');
     }
     _persistStock();
+  }
+
+  /// TV: no ads and no coin sales, so an empty power-up is bought with coins won from prisms.
+  Future<void> _buyWithCoins(PowerUpType t) async {
+    final f = _flame!;
+    if (await _s!.profile.spendCoins(t.price)) {
+      f.rules.addStock(t);
+      f.usePowerUp(t);
+      _persistStock();
+      if (mounted) f.refresh();
+    } else {
+      _snack(
+        'No ${PowerUpButton.title(t)} left. It costs ${t.price} coins from prisms.',
+      );
+    }
+  }
+
+  /// TV pause screen: a remote has no Q or number keys, so hold and the power-ups are picked here.
+  List<(Key, String, VoidCallback)> _pauseChoices() {
+    final rules = _flame!.rules;
+    return [
+      (TestIds.gamePauseResume, 'Resume', _resume),
+      (
+        TestIds.tvPauseHold,
+        'Hold piece',
+        () {
+          _resume();
+          _flame!.hold();
+        },
+      ),
+      for (final t in PowerUpType.values)
+        (
+          TestIds.tvPausePowerUp(t.name),
+          '${PowerUpButton.title(t)} (${rules.stock(t)})',
+          () {
+            _resume();
+            _onPowerUp(t);
+          },
+        ),
+      (TestIds.gamePauseQuit, 'Exit', _leave),
+    ];
   }
 
   Future<void> _openRefill(PowerUpType t) async {
@@ -669,6 +768,24 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       }
       return;
     }
+    if (_tv && _paused && !f.rules.isGameOver) {
+      final choices = _pauseChoices();
+      switch (i.action) {
+        case GameAction.up || GameAction.left:
+          setState(() => _pauseChoice = max(0, _pauseChoice - 1));
+          return;
+        case GameAction.down || GameAction.right:
+          setState(
+            () => _pauseChoice = min(choices.length - 1, _pauseChoice + 1),
+          );
+          return;
+        case GameAction.action:
+          if (!i.repeat) choices[_pauseChoice].$3();
+          return;
+        default:
+          break;
+      }
+    }
     final pausing = i.action == GameAction.pause || i.action == GameAction.exit;
     if (pausing) {
       if (i.repeat) return;
@@ -748,16 +865,17 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     )
                   : GameFrame(
                       // Centered; no ad beside the well while a game is played.
-                      showAds: _paused || _choosing,
+                      showAds: !_tv && (_paused || _choosing),
                       phoneBanner: null,
-                      maxWidth: 640,
+                      maxWidth: _tv ? 960 : 640,
                       padding: EdgeInsets.zero,
                       child: Stack(
                         children: [
                           ValueListenableBuilder<int>(
                             valueListenable: flame.revision,
-                            builder: (context, _, _) =>
-                                _buildPlay(context, flame),
+                            builder: (context, _, _) => _tv
+                                ? _buildTvPlay(flame)
+                                : _buildPlay(context, flame),
                           ),
                           if (_paused) _buildPauseOverlay(),
                           if (_choosing) _buildModeChoice(),
@@ -859,6 +977,189 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                 GameAction.pick3,
                 GameAction.pause,
               ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// TV: the well fills the height; numbers on the left, next pieces and power-ups on the right.
+  Widget _buildTvPlay(BlockfallFlameGame flame) {
+    final s = _s!;
+    final rules = flame.rules;
+    const box = 84.0;
+    const height = 72.0;
+    const cell = box / 5.2;
+    final hold = rules.holdPiece;
+    final next = rules.next;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 20),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 10,
+              children: [
+                Semantics(
+                  key: TestIds.gameTheme,
+                  identifier: 'game.theme',
+                  value: flame.theme.id,
+                  child: const SizedBox.shrink(),
+                ),
+                ScorePill(score: rules.score),
+                ListenableBuilder(
+                  listenable: s.profile,
+                  builder: (context, _) => _BestChip(
+                    best: max(s.profile.data.bestScore, rules.score),
+                  ),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: 8,
+                  children: [
+                    ValueNode(
+                      key: TestIds.gameLevel,
+                      value: '${rules.level}',
+                      label: 'Level',
+                      child: StatPanel(
+                        label: 'LEVEL',
+                        value: rules.level,
+                        width: box,
+                        height: height,
+                      ),
+                    ),
+                    ValueNode(
+                      key: TestIds.gameGoal,
+                      value: '${rules.goal}',
+                      label: 'Goal',
+                      child: StatPanel(
+                        label: 'GOAL',
+                        value: rules.goal,
+                        width: box,
+                        height: height,
+                      ),
+                    ),
+                  ],
+                ),
+                ValueNode(
+                  key: TestIds.gameHoldPiece,
+                  value: hold?.type.displayName ?? 'empty',
+                  label: 'Hold',
+                  child: HudBox(
+                    label: 'HOLD',
+                    width: box,
+                    height: height,
+                    child: hold == null
+                        ? const SizedBox.shrink()
+                        : PiecePreview(
+                            theme: flame.theme,
+                            spec: hold,
+                            cell: cell,
+                            dim: !rules.canHold,
+                          ),
+                  ),
+                ),
+                _StreakBar(
+                  streak: s.profile.displayStreak,
+                  showStreak: s.config.streaksEnabled,
+                  combo: rules.combo,
+                  prismCoins: rules.coinsFromPrisms,
+                  rushSeconds: rules.rushRemaining.ceil(),
+                ),
+              ],
+            ),
+          ),
+          AspectRatio(
+            aspectRatio: 0.52,
+            child: SizedBox(
+              key: TestIds.gameWell,
+              child: GameWidget<BlockfallFlameGame>(
+                key: TestIds.gameWidget,
+                game: flame,
+                autofocus: false,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 8,
+              children: [
+                for (var i = 0; i < next.length; i++)
+                  ValueNode(
+                    key: TestIds.gameNext(i),
+                    value: next[i].type.displayName,
+                    label: 'Next ${i + 1}',
+                    child: HudBox(
+                      label: i == 0 ? 'NEXT' : '',
+                      width: box,
+                      height: height,
+                      child: PiecePreview(
+                        theme: flame.theme,
+                        spec: next[i],
+                        cell: cell * (i == 0 ? 1 : 0.8),
+                      ),
+                    ),
+                  ),
+                _buildPowerUps(flame),
+                const Text(
+                  'Select: drop   Up: rotate\nBack: hold and power-ups',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70, fontSize: 14),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTvPause() {
+    final choices = _pauseChoices();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 8,
+      children: [
+        const Text(
+          'PAUSED',
+          style: TextStyle(
+            fontSize: 30,
+            letterSpacing: 6,
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
+          ),
+        ),
+        for (var i = 0; i < choices.length; i++)
+          GestureDetector(
+            key: choices[i].$1,
+            onTap: choices[i].$3,
+            child: Semantics(
+              button: true,
+              selected: i == _pauseChoice,
+              child: Container(
+                width: 300,
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(vertical: 9),
+                decoration: BoxDecoration(
+                  color: i == _pauseChoice
+                      ? Colors.white
+                      : const Color(0x33FFFFFF),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  choices[i].$2,
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: i == _pauseChoice
+                        ? const Color(0xFF0A1822)
+                        : Colors.white,
+                  ),
+                ),
+              ),
             ),
           ),
       ],
@@ -1035,7 +1336,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       for (final t in PowerUpType.values)
         PowerUpButton(
           type: t,
-          keyName: '${PowerUpType.values.indexOf(t) + 1}',
+          keyName: _tv ? null : '${PowerUpType.values.indexOf(t) + 1}',
           stock: f.rules.stock(t),
           active: t == PowerUpType.slow && f.rules.slowActive,
           caption: t == PowerUpType.slow && f.rules.slowActive
@@ -1097,7 +1398,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       color: const Color(0xE60A1822),
       child: Stack(
         alignment: Alignment.center,
-        children: [_buildPauseButtons()],
+        children: [_tv ? _buildTvPause() : _buildPauseButtons()],
       ),
     ),
   );

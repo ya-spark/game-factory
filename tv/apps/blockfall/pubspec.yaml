@@ -1,0 +1,29 @@
+name: blockfall_tv
+description: "Block Fall for TV: the shared game inside a TV container."
+publish_to: 'none'
+version: 0.1.0
+environment:
+  sdk: ^3.13.7
+
+dependencies:
+  flutter:
+    sdk: flutter
+  game_blockfall:
+    path: ../../../games/blockfall
+  game_core:
+    path: ../../../game_core
+  tv_shell:
+    path: ../../shell
+
+dependency_overrides:
+  game_core:
+    path: ../../../game_core
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  shared_preferences: ^2.5.6
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

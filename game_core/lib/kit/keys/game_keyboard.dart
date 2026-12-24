@@ -1,11 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../layout/tv_mode.dart';
+
 import 'game_action.dart';
 import 'game_key_map.dart';
 import 'game_keys_scope.dart';
 import 'key_ids.dart';
 import 'key_labels.dart';
+
+/// A TV remote's own keys as the keyboard keys the games know: Select is Enter, Back is Esc, Play/Pause is Space.
+LogicalKeyboardKey tvKey(LogicalKeyboardKey key) => switch (key) {
+  LogicalKeyboardKey.select => LogicalKeyboardKey.enter,
+  LogicalKeyboardKey.goBack => LogicalKeyboardKey.escape,
+  LogicalKeyboardKey.mediaPlayPause => LogicalKeyboardKey.space,
+  _ => key,
+};
 
 /// Turns key presses into [GameInput]s for a game, through the player's [GameKeyMap]. Wrap the
 /// play area in it. It takes the focus, gets it back after a tap on a button, and lets
@@ -87,14 +97,17 @@ class _GameKeyboardState extends State<GameKeyboard> {
     if (hw.isControlPressed || hw.isAltPressed || hw.isMetaPressed) {
       return KeyEventResult.ignored;
     }
-    final extra = widget.shortcuts[event.logicalKey];
+    final key = TvMode.of(context)
+        ? tvKey(event.logicalKey)
+        : event.logicalKey;
+    final extra = widget.shortcuts[key];
     if (extra != null) {
       if (event is KeyDownEvent) extra();
       return KeyEventResult.handled;
     }
     final map = GameKeysScope.read(context);
     final input = map.resolve(
-      event.logicalKey,
+      key,
       twoPlayer: widget.twoPlayer,
       repeat: event is KeyRepeatEvent,
     );
