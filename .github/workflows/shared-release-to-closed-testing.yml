@@ -22,6 +22,10 @@ on:
         description: Also build an installable release APK (same signing and R8 settings as the bundle)
         type: boolean
         default: false
+      working_directory:
+        description: Folder of the Flutter app, for a repo that holds several (default the repo root). A tag then reads <folder name>-v<version>.
+        type: string
+        default: "."
 
 permissions:
   contents: read
@@ -30,6 +34,9 @@ jobs:
   release:
     runs-on: ubuntu-latest
     environment: internal # no reviewers here: tag pushes must run unattended
+    defaults:
+      run:
+        working-directory: ${{ inputs.working_directory }}
     env:
       PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -44,8 +51,10 @@ jobs:
         shell: bash
         run: |
           version=$(awk '/^version:/{print $2}' pubspec.yaml | cut -d+ -f1)
-          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
-            echo "::error title=Tag mismatch::Tag ${GITHUB_REF_NAME} does not match pubspec.yaml version v${version}. Bump the version in pubspec.yaml, merge it, then tag that commit."
+          prefix=""
+          if [ "${{ inputs.working_directory }}" != "." ]; then prefix="$(basename "${{ inputs.working_directory }}")-"; fi
+          if [ "${GITHUB_REF_NAME}" != "${prefix}v${version}" ]; then
+            echo "::error title=Tag mismatch::Tag ${GITHUB_REF_NAME} does not match pubspec.yaml version ${prefix}v${version}. Bump the version in pubspec.yaml, merge it, then tag that commit."
             exit 1
           fi
 
@@ -73,7 +82,7 @@ jobs:
             echo "::error title=AdMob placeholders::app.config.yaml admob.release still has PLACEHOLDER values. Create the AdMob app + ad units and fill them in (docs/PLAY_SETUP.md)."
             exit 1
           fi
-          bash scripts/ad_safety_check.sh
+          if [ "${{ inputs.working_directory }}" = "." ] || [ -f scripts/ad_safety_check.sh ]; then bash scripts/ad_safety_check.sh; fi
 
       - uses: actions/setup-java@v4
         with:
@@ -148,7 +157,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.AAB_NAME }}
-          path: ${{ env.AAB_PATH }}
+          path: ${{ inputs.working_directory }}/${{ env.AAB_PATH }}
           retention-days: 30
 
       - name: Build test APK (release, same settings as the bundle)
@@ -163,7 +172,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.AAB_NAME }}-test-apk
-          path: build/*.apk
+          path: ${{ inputs.working_directory }}/build/*.apk
           retention-days: 7
 
       - name: Upload to Google Play
@@ -172,10 +181,10 @@ jobs:
         with:
           serviceAccountJsonPlainText: ${{ env.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: ${{ env.PACKAGE_NAME }} # read from app.config.yaml
-          releaseFiles: ${{ env.AAB_PATH }}
+          releaseFiles: ${{ inputs.working_directory }}/${{ env.AAB_PATH }}
           releaseName: ${{ env.RELEASE_NAME }} # Play label = "<pubspec version name> (<version code>)"
           # Release notes shown to testers: store/google-play/whatsnew/whatsnew-en-US (500 characters at most). Edit it before each release.
-          whatsNewDirectory: store/google-play/whatsnew
+          whatsNewDirectory: ${{ inputs.working_directory }}/store/google-play/whatsnew
           track: ${{ inputs.track || 'alpha' }}
           # Closed testing (alpha), the default for tag pushes and manual runs, goes live to testers at once
           # (owner, 2026-11-09), and so does an explicitly chosen internal track. Beta stays a draft.

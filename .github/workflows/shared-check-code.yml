@@ -13,6 +13,10 @@ on:
         description: Also run the optional Android emulator integration test (needs KVM, often fails on GitHub runners)
         type: boolean
         default: false
+      working_directory:
+        description: Folder of the Flutter app, for a repo that holds several (default the repo root)
+        type: string
+        default: "."
 
 permissions:
   contents: read
@@ -21,6 +25,9 @@ jobs:
   check:
     name: analyze, format, tests, safety checks
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working_directory }}
     steps:
       - uses: actions/checkout@v4
       - name: Read the Flutter pin (game-factory/.flutter-version)
@@ -41,32 +48,37 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - name: Engine lock (the engine files match engine.lock; change them in game-factory)
-        if: ${{ hashFiles('scripts/engine_lock.py') != '' }}
+        if: ${{ hashFiles(format('{0}/scripts/engine_lock.py', inputs.working_directory)) != '' }}
         run: python3 scripts/engine_lock.py check
       - name: Ad safety (no real ad IDs in debug, no test IDs in release)
+        if: ${{ inputs.working_directory == '.' || hashFiles(format('{0}/scripts/ad_safety_check.sh', inputs.working_directory)) != '' }}
         run: bash scripts/ad_safety_check.sh
       - name: Profile check (audience rules)
-        if: ${{ hashFiles('scripts/profile_check.sh') != '' }}
+        if: ${{ hashFiles(format('{0}/scripts/profile_check.sh', inputs.working_directory)) != '' }}
         run: bash scripts/profile_check.sh
       - name: Profile check self-test (script must fail on violations)
-        if: ${{ hashFiles('scripts/test_profile_check.sh') != '' }}
+        if: ${{ hashFiles(format('{0}/scripts/test_profile_check.sh', inputs.working_directory)) != '' }}
         run: bash scripts/test_profile_check.sh
       - name: Game art data is up to date (gen_game_art.py --check)
-        if: ${{ hashFiles('scripts/gen_game_art.py') != '' }}
+        if: ${{ hashFiles(format('{0}/scripts/gen_game_art.py', inputs.working_directory)) != '' }}
         run: python3 scripts/gen_game_art.py --check
       - name: Network rules (INTERNET, no cleartext, https host; warns while signing is off)
-        if: ${{ hashFiles('scripts/network_safety_check.sh') != '' }}
+        if: ${{ hashFiles(format('{0}/scripts/network_safety_check.sh', inputs.working_directory)) != '' }}
         run: bash scripts/network_safety_check.sh
       - name: Naming rule (no trademarked names)
-        if: ${{ hashFiles('scripts/naming_check.sh') != '' }}
+        if: ${{ hashFiles(format('{0}/scripts/naming_check.sh', inputs.working_directory)) != '' }}
         run: bash scripts/naming_check.sh
       - name: Assets license check
+        if: ${{ inputs.working_directory == '.' || hashFiles(format('{0}/scripts/check_asset_licenses.sh', inputs.working_directory)) != '' }}
         run: bash scripts/check_asset_licenses.sh
       - name: No secrets committed
+        if: ${{ inputs.working_directory == '.' || hashFiles(format('{0}/scripts/no_secrets_check.sh', inputs.working_directory)) != '' }}
         run: bash scripts/no_secrets_check.sh
       - name: Play promote script tests
+        if: ${{ inputs.working_directory == '.' || hashFiles(format('{0}/scripts/test_play_promote.py', inputs.working_directory)) != '' }}
         run: python3 scripts/test_play_promote.py
       - name: Play status script tests
+        if: ${{ inputs.working_directory == '.' || hashFiles(format('{0}/scripts/test_play_status.py', inputs.working_directory)) != '' }}
         run: python3 scripts/test_play_status.py
 
   # OPTIONAL, manual only (Actions tab -> check-code -> Run workflow, tick emulator_test). The Android emulator needs
@@ -79,6 +91,9 @@ jobs:
     runs-on: ubuntu-latest
     continue-on-error: true
     timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: ${{ inputs.working_directory }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -112,3 +127,4 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: flutter test integration_test
+          working-directory: ${{ inputs.working_directory }}
