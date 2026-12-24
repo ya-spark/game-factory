@@ -7,7 +7,22 @@ class PuzzleLayout {
     this.height, {
     this.gridSize = 8,
     this.traySlots = 3,
+    this.side = false,
   }) {
+    if (side) {
+      // TV: the board fills the height in the middle; the three pieces stand in a column on its right.
+      cellSize = min(
+        (height - 2 * sideMargin) / gridSize,
+        width / 2 / gridSize,
+      );
+      boardTop = (height - cellSize * gridSize) / 2;
+      boardLeft = (width - cellSize * gridSize) / 2;
+      trayTop = boardTop;
+      trayHeight = cellSize * gridSize;
+      slotWidth = cellSize * 4;
+      trayCellSize = cellSize * 0.5;
+      return;
+    }
     final margin = width * 0.04;
     final topPad = min(height * 0.06, 60);
     // Vertical budget in cells: board, gap, piece tray, and the free strip under the
@@ -52,6 +67,10 @@ class PuzzleLayout {
   final double height;
   final int gridSize;
   final int traySlots;
+  final bool side;
+
+  /// Space above and below the board in the [side] layout (5% of a TV's height).
+  static const double sideMargin = 27;
 
   late final double cellSize;
   late final double boardLeft;
@@ -64,15 +83,22 @@ class PuzzleLayout {
   double get boardSizePx => cellSize * gridSize;
 
   /// Center of a tray slot.
-  (double, double) trayCenter(int slot) => (
-    boardLeft + slotWidth * (slot + 0.5),
-    trayTop + (trayHeight - cellSize * bottomGapCells) / 2,
-  );
+  (double, double) trayCenter(int slot) => side
+      ? (
+          boardLeft + boardSizePx + slotWidth / 2,
+          trayTop + trayHeight * (slot + 0.5) / traySlots,
+        )
+      : (
+          boardLeft + slotWidth * (slot + 0.5),
+          trayTop + (trayHeight - cellSize * bottomGapCells) / 2,
+        );
 
   /// Which tray slot a point is in, or null. Generous on purpose: a press anywhere from just
   /// above the tray down to the bottom of the screen, across the full width, picks the slot
   /// under it (thumbs press below the piece, not on it).
   int? traySlotAt(double x, double y) {
+    // The side tray is used with a remote only.
+    if (side) return null;
     if (y < trayTop - cellSize * 0.25 || y > height) return null;
     final i = ((x - boardLeft) / slotWidth).floor().clamp(0, traySlots - 1);
     return i;

@@ -62,6 +62,12 @@ class BlockPuzzleGame extends FlameGame {
   /// True once a key has been used: the piece under the keyboard is drawn as a ghost on the board.
   bool kbActive = false;
 
+  /// TV: a tray piece is being chosen, so no ghost is drawn on the board yet.
+  bool kbChoosing = false;
+
+  /// TV: the tray stands beside the board (see [PuzzleLayout.side]). Set before the game is loaded.
+  bool sideTray = false;
+
   /// The tray slot chosen with the keyboard, and the board cell its top-left corner is over.
   int kbSlot = 0;
   (int, int) kbCell = (3, 3);
@@ -278,7 +284,7 @@ class PuzzleView extends PositionComponent
   void onGameResize(Vector2 size) {
     super.onGameResize(size);
     this.size = size;
-    layout = PuzzleLayout(size.x, size.y);
+    layout = PuzzleLayout(size.x, size.y, side: game.sideTray);
   }
 
   void cancelDrag() => _dragSlot = null;
@@ -449,7 +455,23 @@ class PuzzleView extends PositionComponent
 
     // Keyboard piece: a ghost on the board with an outline, red-edged when it does not fit.
     final kp = game.kbActive && slot == null ? game.kbPiece : null;
-    if (kp != null && !game.state.isGameOver) {
+    if (kp != null && game.kbChoosing && !game.state.isGameOver) {
+      final tc = layout.trayCenter(game.kbSlot);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset(tc.$1, tc.$2),
+            width: cs * 3,
+            height: layout.trayHeight / 3 - 6,
+          ),
+          const Radius.circular(14),
+        ),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4
+          ..color = const Color(0xFFFFFFFF),
+      );
+    } else if (kp != null && !game.state.isGameOver) {
       final (r, c) = game.kbCell;
       final fits = game.state.board.canPlace(kp, r, c);
       final ghost = Paint()
@@ -469,11 +491,13 @@ class PuzzleView extends PositionComponent
         canvas.drawRect(rect.deflate(1), edge);
       }
       final tc = layout.trayCenter(game.kbSlot);
-      canvas.drawCircle(
-        Offset(tc.$1, tc.$2 + kp.height * cs / 2 + 8),
-        4,
-        Paint()..color = const Color(0xFFFFFFFF),
-      );
+      if (!game.sideTray) {
+        canvas.drawCircle(
+          Offset(tc.$1, tc.$2 + kp.height * cs / 2 + 8),
+          4,
+          Paint()..color = const Color(0xFFFFFFFF),
+        );
+      }
     }
 
     // Boost targeting: Blast previews its 3x3 area under the finger, Hammer one cell.

@@ -10,6 +10,7 @@ abstract final class TestIds {
   static const homeShop = Key('home.shop');
   static const gamePauseResume = Key('game.pause.resume');
   static const gamePauseQuit = Key('game.pause.quit');
+  static Key tvPauseBoost(String key) => Key('game.pause.boost.$key');
   static const resumeDialog = Key('home.resume.dialog');
   static const resumeGame = Key('home.resume.resume');
   static const resumeNewGame = Key('home.resume.new');

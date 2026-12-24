@@ -226,3 +226,16 @@ Code: `lib/game/layout.dart` and `lib/game/flame/block_puzzle_game.dart`. `cell`
 ## Button keys (B-09, 2026-11-22)
 - Every button prints its shortcut key, for example "Next (Enter / Space)"; the key works. Rule: Enter and Space go forward, Esc leaves or closes (pauses in play), 1 to 4 choose, Backspace takes back, H hints, P pauses where Space is an action, L leaves a round.
 - Pause dialog (Back, Space, Esc): Resume prints "(Enter / Space / Esc)", Exit "(L)"; both keys work inside the dialog (it has its own keyboard). Game over: Play again "(Enter / Space)", Home "(Esc)", Continue "(R)", Show best move "(B)"; the back arrow prints Esc; boost buttons print 4 to 8 at the lower left and those keys press them (Blast and Hammer then wait for a tap on the board). The hint row says "↑ ↓ up / down". Not keyed: Share, Remove ads, boost refill sheet, shop.
+
+## TV (25 December 2026)
+
+When the container puts `TvMode` above the game (Fire TV and Android TV), at 960x540:
+
+- The board fills the height; the three tray pieces stand in a column on its right; score, best, streak and the remote hints
+  are on its left.
+- Remote: the arrows choose a tray piece and Select picks it up; the arrows then move it and Select places it. Back puts it
+  down again; Back with nothing in hand opens the pause screen.
+- Pause screen: Resume, each boost with its count, Exit. Blast and Hammer are aimed with the arrows and used with Select.
+  An empty boost is bought with coins (from gems) when picked; there are no ads or coin sales.
+- Game over: Continue (when left), Play again and Home in one row, chosen with the arrows; Select is ignored for the first
+  0.9 s. No Share and no best-move hint.
