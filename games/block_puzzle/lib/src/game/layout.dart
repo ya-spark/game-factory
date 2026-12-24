@@ -7,25 +7,22 @@ class PuzzleLayout {
     this.height, {
     this.gridSize = 8,
     this.traySlots = 3,
-    this.sideTray = false,
+    this.side = false,
   }) {
-    if (sideTray) {
-      // A TV: wide and low. The board takes the height, the pieces stand in a column on its right.
-      const pad = 8.0, gapCells = 0.8, columnCells = 3.6;
+    if (side) {
+      // TV: the board fills the height in the middle; the three pieces stand in a column on its right.
       cellSize = min(
-        (height - pad * 2) / gridSize,
-        width / (gridSize + 2 * (gapCells + columnCells)),
+        (height - 2 * sideMargin) / gridSize,
+        width / 2 / gridSize,
       );
       boardTop = (height - cellSize * gridSize) / 2;
       boardLeft = (width - cellSize * gridSize) / 2;
       trayTop = boardTop;
       trayHeight = cellSize * gridSize;
-      slotWidth = cellSize * columnCells;
-      trayCellSize = min(cellSize * 0.62, trayHeight / traySlots / 5.4);
-      _trayX = boardLeft + cellSize * (gridSize + gapCells) + slotWidth / 2;
+      slotWidth = cellSize * 4;
+      trayCellSize = cellSize * 0.5;
       return;
     }
-    _trayX = 0;
     final margin = width * 0.04;
     final topPad = min(height * 0.06, 60);
     // Vertical budget in cells: board, gap, piece tray, and the free strip under the
@@ -70,10 +67,10 @@ class PuzzleLayout {
   final double height;
   final int gridSize;
   final int traySlots;
+  final bool side;
 
-  /// The pieces stand beside the board instead of under it (TV; there is no dragging there).
-  final bool sideTray;
-  late final double _trayX;
+  /// Space above and below the board in the [side] layout (5% of a TV's height).
+  static const double sideMargin = 27;
 
   late final double cellSize;
   late final double boardLeft;
@@ -86,8 +83,11 @@ class PuzzleLayout {
   double get boardSizePx => cellSize * gridSize;
 
   /// Center of a tray slot.
-  (double, double) trayCenter(int slot) => sideTray
-      ? (_trayX, trayTop + trayHeight / traySlots * (slot + 0.5))
+  (double, double) trayCenter(int slot) => side
+      ? (
+          boardLeft + boardSizePx + slotWidth / 2,
+          trayTop + trayHeight * (slot + 0.5) / traySlots,
+        )
       : (
           boardLeft + slotWidth * (slot + 0.5),
           trayTop + (trayHeight - cellSize * bottomGapCells) / 2,
@@ -97,6 +97,8 @@ class PuzzleLayout {
   /// above the tray down to the bottom of the screen, across the full width, picks the slot
   /// under it (thumbs press below the piece, not on it).
   int? traySlotAt(double x, double y) {
+    // The side tray is used with a remote only.
+    if (side) return null;
     if (y < trayTop - cellSize * 0.25 || y > height) return null;
     final i = ((x - boardLeft) / slotWidth).floor().clamp(0, traySlots - 1);
     return i;

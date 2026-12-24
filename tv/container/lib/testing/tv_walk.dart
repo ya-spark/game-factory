@@ -245,21 +245,26 @@ class TvWalk {
           .byWidgetPredicate(
             (w) =>
                 w is Text &&
-                RegExp(r'^(Leave|Exit|Quit)\b').hasMatch(w.data ?? ''),
+                RegExp(r'^(Leave|Exit|Quit|Home)\b').hasMatch(w.data ?? ''),
           )
           .hitTestable();
       if (out.evaluate().isNotEmpty) {
         await shot('$name-leave');
-        await choose(
-          find
-              .ancestor(
-                of: out.last,
-                matching: find.byWidgetPredicate(
-                  (w) => w is ButtonStyleButton || w is InkWell,
-                ),
-              )
-              .first,
+        final button = find.ancestor(
+          of: out.last,
+          matching: find.byWidgetPredicate(
+            (w) => w is ButtonStyleButton || w is InkWell,
+          ),
         );
+        if (button.evaluate().isNotEmpty) {
+          await choose(button.first);
+        } else {
+          // A game that moves its own highlight (Block Fall, Block Puzzle, Wingy): the way out is the last choice.
+          for (var n = 0; n < 12; n++) {
+            await press(TvWalk.arrows[1], then: 100);
+          }
+          await press(ok, then: 1200);
+        }
       } else {
         await press(back, then: 700);
       }

@@ -4,7 +4,6 @@ import 'dart:ui';
 import 'package:flame/components.dart';
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
-import 'package:game_core/kit/remote/remote_control.dart';
 
 import '../layout.dart';
 import '../rules/boosts.dart';
@@ -61,29 +60,13 @@ class BlockPuzzleGame extends FlameGame {
   // ---- keyboard play (docs/SPEC.md, Keyboard): pick a tray piece, move it over the board, place it ----
 
   /// True once a key has been used: the piece under the keyboard is drawn as a ghost on the board.
-  bool kbActive = RemoteControl.on;
+  bool kbActive = false;
 
-  /// TV remote: the arrows choose a tray piece instead of moving it (right from the last column goes there).
-  bool kbTray = false;
+  /// TV: a tray piece is being chosen, so no ghost is drawn on the board yet.
+  bool kbChoosing = false;
 
-  /// The next filled tray slot after (1) or before (-1) the chosen one.
-  void kbStep(int d) {
-    var i = kbSlot + d;
-    while (i >= 0 && i < GameState.traySlots && state.tray[i] == null) {
-      i += d;
-    }
-    if (i >= 0 && i < GameState.traySlots) kbSelect(i);
-  }
-
-  /// True while the keyboard piece touches the last column of the board.
-  bool get kbAtRight => kbCell.$2 >= state.board.size - (kbPiece?.width ?? 1);
-
-  /// Goes to the tray or back to the board.
-  void kbUseTray(bool on) {
-    kbTray = on;
-    if (kbPiece == null) kbSelect(_firstSlot());
-    onChanged?.call();
-  }
+  /// TV: the tray stands beside the board (see [PuzzleLayout.side]). Set before the game is loaded.
+  bool sideTray = false;
 
   /// The tray slot chosen with the keyboard, and the board cell its top-left corner is over.
   int kbSlot = 0;
@@ -301,7 +284,7 @@ class PuzzleView extends PositionComponent
   void onGameResize(Vector2 size) {
     super.onGameResize(size);
     this.size = size;
-    layout = PuzzleLayout(size.x, size.y, sideTray: RemoteControl.on);
+    layout = PuzzleLayout(size.x, size.y, side: game.sideTray);
   }
 
   void cancelDrag() => _dragSlot = null;
@@ -472,7 +455,23 @@ class PuzzleView extends PositionComponent
 
     // Keyboard piece: a ghost on the board with an outline, red-edged when it does not fit.
     final kp = game.kbActive && slot == null ? game.kbPiece : null;
-    if (kp != null && !game.state.isGameOver) {
+    if (kp != null && game.kbChoosing && !game.state.isGameOver) {
+      final tc = layout.trayCenter(game.kbSlot);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset(tc.$1, tc.$2),
+            width: cs * 3,
+            height: layout.trayHeight / 3 - 6,
+          ),
+          const Radius.circular(14),
+        ),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4
+          ..color = const Color(0xFFFFFFFF),
+      );
+    } else if (kp != null && !game.state.isGameOver) {
       final (r, c) = game.kbCell;
       final fits = game.state.board.canPlace(kp, r, c);
       final ghost = Paint()
@@ -492,27 +491,11 @@ class PuzzleView extends PositionComponent
         canvas.drawRect(rect.deflate(1), edge);
       }
       final tc = layout.trayCenter(game.kbSlot);
-      canvas.drawCircle(
-        layout.sideTray
-            ? Offset(tc.$1 - layout.slotWidth / 2, tc.$2)
-            : Offset(tc.$1, tc.$2 + kp.height * cs / 2 + 8),
-        layout.sideTray ? 6 : 4,
-        Paint()..color = const Color(0xFFFFFFFF),
-      );
-      if (game.kbTray) {
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(
-              center: Offset(tc.$1, tc.$2),
-              width: kp.width * layout.trayCellSize + 24,
-              height: kp.height * layout.trayCellSize + 24,
-            ),
-            const Radius.circular(12),
-          ),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 4
-            ..color = const Color(0xFFFFD54F),
+      if (!game.sideTray) {
+        canvas.drawCircle(
+          Offset(tc.$1, tc.$2 + kp.height * cs / 2 + 8),
+          4,
+          Paint()..color = const Color(0xFFFFFFFF),
         );
       }
     }

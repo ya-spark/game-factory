@@ -332,7 +332,7 @@ class WingyRun {
       p.x -= dx;
       p.age += dt;
     }
-    pairs.removeWhere((p) => p.right < -max(WingyWorld.spireWidth, viewMargin));
+    pairs.removeWhere((p) => p.right < -WingyWorld.spireWidth);
     _spawnPairs();
 
     // World bounds.
@@ -492,13 +492,8 @@ class WingyRun {
     _nextPairX += shift;
   }
 
-  /// World units shown on each side of the world (a wide TV): obstacles come in and go out at the edge of the screen,
-  /// not in the middle of it. The run itself does not change.
-  double viewMargin = 0;
-
   void _spawnPairs() {
-    while (_nextPairX - WingyWorld.spireWidth / 2 <=
-        WingyWorld.width + max(60, viewMargin)) {
+    while (_nextPairX - WingyWorld.spireWidth / 2 <= WingyWorld.width + 60) {
       pairs.add(_generator.next(x: _nextPairX, score: score));
       _nextPairX += WingyWorld.pairSpacing;
     }

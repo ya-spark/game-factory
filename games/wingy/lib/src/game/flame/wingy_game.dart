@@ -2,11 +2,9 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:flame/game.dart';
-import 'package:game_core/kit/remote/remote_control.dart';
 
 import '../../core/skins/flyer_skins.dart';
 import '../rules/wingy_run.dart';
-import '../rules/world.dart';
 import 'wingy_painter.dart';
 
 /// Flame view of Wingy. All rules live in [WingyRun] (pure Dart); this class advances the
@@ -87,12 +85,6 @@ class WingyGame extends FlameGame {
   void update(double dt) {
     super.update(dt);
     final step = min(dt, 0.1);
-    if (RemoteControl.on && size.y > 0) {
-      run.viewMargin = max(
-        0,
-        (size.x / size.y * WingyWorld.height - WingyWorld.width) / 2,
-      );
-    }
     if (countdown > 0) {
       countdown -= step;
       if (countdown <= 0) {

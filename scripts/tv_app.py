@@ -5,7 +5,7 @@
         --seed-color "#FF7A45" --games block_puzzle,sudoku --res <android res folder> --out <dir>
 
 What a TV app does not have, compared with a phone app: ads, a coin shop, a leaderboard, sharing, notifications and touch.
-What it has instead: menus and games played with a remote (`tv_container/`), the TV launcher entry and its banner.
+What it has instead: menus and games played with a remote (`tv/container/`), the TV launcher entry and its banner.
 
 --games takes ids from games/, in menu order, each with optional marks: `tug_of_war:harder:3-6` is the harder version, for school
 years 3 to 6 only. `quick_quiz` is the shell's own quiz. --years 0-6 makes a learning app; --content is then the folder of the content
@@ -175,7 +175,7 @@ def generate_tv(app_id: str, name: str, package: str, color: str, out: Path, *, 
         ".dart_tool", "build", "local.properties", "README.md", "pubspec.lock"))
     shutil.copytree(res, out / "android" / "app" / "src" / "main" / "res", dirs_exist_ok=True)
     packages = sorted(g["id"] for g in game_list if g["id"] != "quick_quiz")
-    deps = [("game_core", "game_core"), ("tv_container", "tv_container")] + [(f"game_{g}", f"games/{g}") for g in packages]
+    deps = [("game_core", "game_core"), ("tv_container", "tv/container")] + [(f"game_{g}", f"games/{g}") for g in packages]
     marks = {
         "__APP_ID__": app_id, "__DISPLAY_NAME__": name, "__PACKAGE__": package, "__VERSION__": version,
         "__DEPS__\n": "".join(ng._git_dep(n, p, ref) for n, p in deps) + "\n",

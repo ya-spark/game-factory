@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:game_core/kit/remote/remote_control.dart';
 
 import '../host/services.dart';
 import '../game/rules/boosts.dart';
@@ -268,12 +267,9 @@ class TargetChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            forRemote('Tap a cell', 'Choose a cell'),
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-            ),
+          const Text(
+            'Tap a cell',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
           ),
           const SizedBox(width: 8),
           TextButton(

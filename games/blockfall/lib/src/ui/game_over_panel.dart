@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:game_core/kit/kit.dart';
 
 /// Game-over overlay: a clear dark panel (rounded card, about 90 % opaque, thin light border,
 /// soft shadow) so text and buttons never mix with the game background. Order top to bottom:
@@ -135,9 +134,7 @@ class _GameOverPanelState extends State<GameOverPanel>
         children: [
           Row(
             children: [
-              // Sharing and looking behind the panel are touch extras: a TV leaves them out.
-              if (widget.shareButton != null && !RemoteControl.on)
-                widget.shareButton!,
+              if (widget.shareButton != null) widget.shareButton!,
               const Spacer(),
               // Room for the eye button, which sits on top of the faded card.
               const SizedBox(width: 44, height: 44),
@@ -249,7 +246,7 @@ class _GameOverPanelState extends State<GameOverPanel>
                           ),
                         ),
                       ),
-                    if (showCard && !RemoteControl.on)
+                    if (showCard)
                       Positioned(
                         top: 8,
                         right: 8,
@@ -308,6 +305,7 @@ class GameOverButton extends StatelessWidget {
     this.kind = GameOverButtonKind.secondary,
     this.fontSize = 16,
     this.padding = const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+    this.selected = false,
   }) : assert(label != null || icon != null);
 
   /// Null for an icon-only button (then [semanticLabel] names it).
@@ -318,6 +316,9 @@ class GameOverButton extends StatelessWidget {
   final GameOverButtonKind kind;
   final double fontSize;
   final EdgeInsets padding;
+
+  /// TV: highlighted as the button Select will press.
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -339,7 +340,7 @@ class GameOverButton extends StatelessWidget {
       ),
     };
     final enabled = onPressed != null;
-    final button = Semantics(
+    return Semantics(
       label: semanticLabel,
       child: Opacity(
         opacity: enabled ? 1 : 0.55,
@@ -351,9 +352,14 @@ class GameOverButton extends StatelessWidget {
               colors: colors,
             ),
             borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: border, width: 2),
-            boxShadow: const [
-              BoxShadow(
+            border: Border.all(
+              color: selected ? Colors.white : border,
+              width: selected ? 5 : 2,
+            ),
+            boxShadow: [
+              if (selected)
+                const BoxShadow(color: Color(0xFFFFFFFF), blurRadius: 14),
+              const BoxShadow(
                 color: Color(0x73000000),
                 blurRadius: 8,
                 offset: Offset(0, 4),
@@ -396,8 +402,5 @@ class GameOverButton extends StatelessWidget {
         ),
       ),
     );
-    return kind == GameOverButtonKind.primary
-        ? RemoteFirst(child: button)
-        : button;
   }
 }

@@ -9,7 +9,7 @@ Usage:
       [--profile puzzle|craft|mind] [--audience child|teen|adult] [--ci on|off] [--repo owner/name] \
       [--design <design app_id>] [--games game_a,game_b] [--ref <game-factory commit>]
 
-With --tv it makes an Android TV app instead (scripts/tv_app.py, template/flutter-tv-template, tv_container/): the same games for a
+With --tv it makes an Android TV app instead (scripts/tv_app.py, template/flutter-tv-template, tv/container/): the same games for a
 remote, without ads, coins shop or touch. That option takes --games, --res, --years, --content, --app-version, --local.
 
 Python 3 standard library only. Never writes secrets: admob.release and play_games values
