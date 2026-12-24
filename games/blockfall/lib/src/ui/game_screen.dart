@@ -160,6 +160,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       return;
     }
     if (widget.offerVersus &&
+        !_tv &&
         widget.game == null &&
         WindowClass.ofContext(context) != WindowClass.compact) {
       _choosing = true;

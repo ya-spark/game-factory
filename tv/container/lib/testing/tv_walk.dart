@@ -256,7 +256,7 @@ class TvWalk {
             (w) => w is ButtonStyleButton || w is InkWell,
           ),
         );
-        if (button.evaluate().isNotEmpty) {
+        if (RemoteControl.buttonsActive && button.evaluate().isNotEmpty) {
           await choose(button.first);
         } else {
           // A game that moves its own highlight (Block Fall, Block Puzzle, Wingy): the way out is the last choice.
