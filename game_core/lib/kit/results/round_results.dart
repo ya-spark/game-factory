@@ -148,6 +148,7 @@ class _RoundResultsState extends State<RoundResults>
 
   @override
   void dispose() {
+    _flow?.resultsClosed();
     _arm?.cancel();
     _reveal.dispose();
     _primary.dispose();

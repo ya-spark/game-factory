@@ -40,6 +40,10 @@ abstract class RoundFlow extends ChangeNotifier {
   /// 19 Dec 2026). A game calls [startAtOnceIfAsked] once when it appears.
   bool get startAtOnce => false;
 
+  /// The results screen left the screen (a new round, or the player left): a container may then hide what it shows
+  /// only between rounds.
+  void resultsClosed() {}
+
   /// Starts another round of this game.
   void playAgain();
 
