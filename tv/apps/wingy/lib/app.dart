@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:game_core/kit/layout/controls_help.dart';
 import 'package:game_wingy/wingy.dart';
 import 'package:tv_shell/tv_shell.dart';
 
@@ -67,6 +68,11 @@ class _Home extends StatelessWidget {
               'plays itself',
               game: SelfPlayingGame(run: WingyRun()),
             ),
+          ),
+          TvItem(
+            key: ControlsHelpIds.open,
+            label: 'Controls',
+            onSelect: () => showControls(context, wingyControls),
           ),
         ],
       ),

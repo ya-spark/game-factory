@@ -298,3 +298,9 @@ When the container puts `TvMode` above the game (`game_core/kit/layout/tv_mode.d
 - An empty power-up is bought at once with coins (from prisms); there is no refill sheet, ad or coin sale.
 - Game over: Continue (when left), Play again and Home in one row, chosen with the arrows; Select is ignored for the first
   0.9 s so a drop does not restart the game. No Share.
+
+## Controls screen (25 December 2026)
+
+The pause screen (and the TV home) has a Controls button that lists this device's own controls only: remote buttons on a TV,
+keys where keyboard tips show, gestures on a phone (`src/game/controls.dart`, `showControls` in `game_core`).
+On a TV there are no touch buttons and no key hint bar; Wingy also leaves out its blur glows there.

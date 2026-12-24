@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:game_core/kit/layout/controls_help.dart';
 import 'package:game_block_puzzle/block_puzzle.dart';
 import 'package:tv_shell/tv_shell.dart';
 
@@ -57,6 +58,11 @@ class _Home extends StatelessWidget {
                 MaterialPageRoute<void>(builder: (_) => const GameScreen()),
               );
             },
+          ),
+          TvItem(
+            key: ControlsHelpIds.open,
+            label: 'Controls',
+            onSelect: () => showControls(context, blockPuzzleControls),
           ),
         ],
       ),

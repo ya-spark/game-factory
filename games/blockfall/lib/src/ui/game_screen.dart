@@ -10,6 +10,10 @@ import '../host/ad_service.dart';
 
 import 'package:game_core/kit/audio/audio.dart' hide ambienceTracks;
 import 'package:game_core/kit/keys/keys.dart';
+import 'package:game_core/kit/layout/controls_help.dart';
+
+import '../game/controls.dart';
+
 import 'package:game_core/kit/layout/game_frame.dart';
 import 'package:game_core/kit/layout/tv_mode.dart';
 import 'package:game_core/kit/layout/window_class.dart';
@@ -644,6 +648,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             _onPowerUp(t);
           },
         ),
+      (
+        ControlsHelpIds.open,
+        'Controls',
+        () => showControls(context, blockfallControls),
+      ),
       (TestIds.gamePauseQuit, 'Exit', _leave),
     ];
   }
@@ -1425,6 +1434,16 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           icon: const Icon(Icons.play_arrow),
           label: Text(withKey('Resume', 'Esc / Space')),
           onPressed: _resume,
+        ),
+      ),
+      SizedBox(
+        width: 240,
+        height: 52,
+        child: OutlinedButton.icon(
+          key: ControlsHelpIds.open,
+          icon: const Icon(Icons.help_outline),
+          label: const Text('Controls'),
+          onPressed: () => showControls(context, blockfallControls),
         ),
       ),
       SizedBox(

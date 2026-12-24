@@ -64,6 +64,7 @@ class TvProfile extends ChangeNotifier implements BlockfallProfileStore {
     if (mapEquals(stock, _data.powerUps)) return Future.value();
     return _commit(_data.copyWith(powerUps: stock));
   }
+
   @override
   Future<void> setControls(ControlScheme v) =>
       _commit(_data.copyWith(controls: v));

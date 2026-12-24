@@ -5,6 +5,10 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:game_core/kit/keys/keys.dart';
+import 'package:game_core/kit/layout/controls_help.dart';
+
+import '../game/controls.dart';
+
 import 'package:game_core/kit/layout/tv_choices.dart';
 import 'package:game_core/kit/layout/tv_mode.dart';
 
@@ -238,6 +242,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           title: const Text('Paused'),
           actions: [
             TextButton(
+              key: ControlsHelpIds.open,
+              onPressed: () => showControls(ctx, blockPuzzleControls),
+              child: const Text('Controls'),
+            ),
+            TextButton(
               key: TestIds.gamePauseQuit,
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(withKey('Exit', 'L')),
@@ -273,8 +282,14 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           '${def.name} (${s.profile.itemCount(def.key)})',
           def.key,
         ),
+      (ControlsHelpIds.open, 'Controls', 'controls'),
       (TestIds.gamePauseQuit, 'Exit', 'exit'),
     ]);
+    if (picked == 'controls' && mounted) {
+      await showControls(context, blockPuzzleControls);
+      if (mounted) await _tvPause(game);
+      return;
+    }
     _pauseOpen = false;
     if (!mounted) return;
     if (picked == 'exit') {

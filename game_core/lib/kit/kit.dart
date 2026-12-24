@@ -26,3 +26,4 @@ export 'results/round_results.dart';
 export 'toast/game_toast.dart';
 export 'layout/tv_mode.dart';
 export 'layout/tv_choices.dart';
+export 'layout/controls_help.dart';
