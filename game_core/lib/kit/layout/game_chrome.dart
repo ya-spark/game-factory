@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../keys/key_labels.dart';
+import '../remote/remote_control.dart';
 
 /// The small controls over a game, instead of a title bar: exit on the left, the game's name,
 /// and a pause button while a round is on. Keys come from the game (hard rule 4).
@@ -36,6 +37,24 @@ class GameTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A TV remote has no pointer: Back pauses or leaves, so the bar is only the name and what the game adds.
+    if (RemoteControl.on) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: Theme.of(context).textTheme.titleMedium,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            ...trailing,
+          ],
+        ),
+      );
+    }
     return Row(
       children: [
         KeyedIconButton(
@@ -77,7 +96,11 @@ class PauseOverlay extends StatelessWidget {
     this.leaveKey,
     this.resumeKeyName = 'Esc / Space',
     this.leaveKeyName = 'L',
+    this.remoteOptions = const [],
   });
+
+  /// TV remote only: the game's extra actions, between Resume and Leave.
+  final List<RemoteOption> remoteOptions;
 
   /// The keys printed on the buttons (B-09). The game must wire them: Esc or Space resumes, L leaves.
   final String resumeKeyName;
@@ -96,6 +119,19 @@ class PauseOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (RemoteControl.on) {
+      return Positioned.fill(
+        child: ColoredBox(
+          key: overlayKey,
+          color: theme.colorScheme.scrim.withValues(alpha: 0.75),
+          child: RemotePause(
+            onResume: onResume,
+            onLeave: onLeave,
+            options: remoteOptions,
+          ),
+        ),
+      );
+    }
     return Positioned.fill(
       child: ColoredBox(
         key: overlayKey,

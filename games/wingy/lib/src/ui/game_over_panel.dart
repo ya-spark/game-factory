@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:game_core/kit/kit.dart';
 
 /// Game-over overlay: a clear dark panel (rounded card, about 90 % opaque, thin light border,
 /// soft shadow) so text and buttons never mix with the game background. Order top to bottom:
@@ -134,7 +135,9 @@ class _GameOverPanelState extends State<GameOverPanel>
         children: [
           Row(
             children: [
-              if (widget.shareButton != null) widget.shareButton!,
+              // Sharing and looking behind the panel are touch extras: a TV leaves them out.
+              if (widget.shareButton != null && !RemoteControl.on)
+                widget.shareButton!,
               const Spacer(),
               // Room for the eye button, which sits on top of the faded card.
               const SizedBox(width: 44, height: 44),
@@ -246,7 +249,7 @@ class _GameOverPanelState extends State<GameOverPanel>
                           ),
                         ),
                       ),
-                    if (showCard)
+                    if (showCard && !RemoteControl.on)
                       Positioned(
                         top: 8,
                         right: 8,
@@ -336,7 +339,7 @@ class GameOverButton extends StatelessWidget {
       ),
     };
     final enabled = onPressed != null;
-    return Semantics(
+    final button = Semantics(
       label: semanticLabel,
       child: Opacity(
         opacity: enabled ? 1 : 0.55,
@@ -393,5 +396,8 @@ class GameOverButton extends StatelessWidget {
         ),
       ),
     );
+    return kind == GameOverButtonKind.primary
+        ? RemoteFirst(child: button)
+        : button;
   }
 }

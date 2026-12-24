@@ -10,6 +10,7 @@ import 'package:game_core/kit/layout/game_frame.dart';
 import 'package:game_core/kit/results/round_flow.dart';
 import 'package:game_core/kit/results/round_results.dart';
 import 'package:game_core/kit/layout/window_class.dart';
+import 'package:game_core/kit/remote/remote_control.dart';
 
 import 'door_runner_ids.dart';
 import 'door_runner_race_screen.dart';
@@ -526,6 +527,8 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
 
   /// Keys of the start and results screens (B-16, B-09): Enter or Space starts (or is Done), 2 races, Esc or L leaves.
   Widget _menuKeys(Widget child) => GameKeyboard(
+    remoteButtons: true,
+    remoteStep: _phase,
     onInput: (i) {
       if (i.repeat) return;
       final goOn =
@@ -548,6 +551,7 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
 
   bool _twoShown(BuildContext context) =>
       widget.offerTwoPlayers &&
+      !RemoteControl.on &&
       WindowClass.ofContext(context) != WindowClass.compact;
 
   Widget _backdrop({required Widget child}) => DecoratedBox(
@@ -576,21 +580,22 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
         padding: EdgeInsets.zero,
         child: Column(
           children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: KeyedSubtree(
-                  key: DoorRunnerIds.exit,
-                  child: DrRoundButton(
-                    icon: Icons.close,
-                    tooltip: 'Leave Door runner',
-                    keyName: 'Esc',
-                    onPressed: widget.onExit,
+            if (!RemoteControl.on)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: KeyedSubtree(
+                    key: DoorRunnerIds.exit,
+                    child: DrRoundButton(
+                      icon: Icons.close,
+                      tooltip: 'Leave Door runner',
+                      keyName: 'Esc',
+                      onPressed: widget.onExit,
+                    ),
                   ),
                 ),
               ),
-            ),
             Expanded(
               child: Center(
                 child: SingleChildScrollView(
@@ -665,8 +670,7 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
               ),
             ),
           ),
-          if (widget.offerTwoPlayers &&
-              WindowClass.ofContext(context) != WindowClass.compact) ...[
+          if (_twoShown(context)) ...[
             const SizedBox(height: 10),
             SizedBox(
               width: 300,

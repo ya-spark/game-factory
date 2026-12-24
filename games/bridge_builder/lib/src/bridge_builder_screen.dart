@@ -424,6 +424,13 @@ class _BridgeBuilderScreenState extends State<BridgeBuilderScreen>
             _keyed = true;
             _cursor = (_cursor + (a == GameAction.left ? -1 : 1)) % n;
           });
+        } else if (RemoteControl.on &&
+            (a == GameAction.up || a == GameAction.down)) {
+          if (a == GameAction.up) {
+            if (board.removeLast()) setState(() => _keyed = true);
+          } else if (board.tokens.length >= 3) {
+            _checkNow();
+          }
         } else if (go || a == GameAction.up) {
           setState(() => _keyed = true);
           _cursorEnter(_cursor);
@@ -500,12 +507,17 @@ class _BridgeBuilderScreenState extends State<BridgeBuilderScreen>
               GameAction.left,
               GameAction.right,
               GameAction.action,
+              if (RemoteControl.on) ...[GameAction.up, GameAction.down],
               GameAction.exit,
             ],
   };
 
   Map<GameAction, String> get _hintWords => {
     GameAction.left: 'choose tile',
+    if (RemoteControl.on) ...{
+      GameAction.up: 'take back',
+      GameAction.down: 'lay plank',
+    },
     GameAction.action: _phase == _Phase.play && _result == null
         ? 'place'
         : (_phase == _Phase.play
@@ -540,6 +552,8 @@ class _BridgeBuilderScreenState extends State<BridgeBuilderScreen>
           onKeyEvent: _rawKey,
           child: GameKeyboard(
             onInput: _onInput,
+            remoteButtons: _phase != _Phase.play,
+            remoteStep: _phase,
             shortcuts: {
               LogicalKeyboardKey.keyL: widget.onExit,
               LogicalKeyboardKey.keyP: _togglePause,
@@ -556,7 +570,8 @@ class _BridgeBuilderScreenState extends State<BridgeBuilderScreen>
               child: LayoutBuilder(
                 builder: (context, box) {
                   // Key hints need room: on a short window the play area keeps the height.
-                  final showHints = wide && box.maxHeight >= 520;
+                  final showHints =
+                      RemoteControl.on || (wide && box.maxHeight >= 520);
                   return Column(
                     children: [
                       // No title bar (owner, 2026-11-21): the host shows the name. Exit, pause and
@@ -569,7 +584,7 @@ class _BridgeBuilderScreenState extends State<BridgeBuilderScreen>
                               _Phase.play => _play(context),
                               _Phase.results => _results(context),
                             },
-                            _overlayButtons(context),
+                            if (!RemoteControl.on) _overlayButtons(context),
                             if (_paused)
                               PauseOverlay(
                                 overlayKey: GameIds.mgPaused(_g),
@@ -577,6 +592,20 @@ class _BridgeBuilderScreenState extends State<BridgeBuilderScreen>
                                 onResume: _togglePause,
                                 onLeave: widget.onExit,
                                 leaveKey: GameIds.mgLeave(_g),
+                                remoteOptions: [
+                                  RemoteOption(
+                                    'Clear the bridge',
+                                    _clear,
+                                    icon: Icons.clear,
+                                    enabled: !(_board?.isEmpty ?? true),
+                                  ),
+                                  if (_reader != null)
+                                    RemoteOption(
+                                      'Read it to me',
+                                      _read,
+                                      icon: Icons.volume_up,
+                                    ),
+                                ],
                               ),
                           ],
                         ),
@@ -678,7 +707,6 @@ class _BridgeBuilderScreenState extends State<BridgeBuilderScreen>
   }
 
   Widget _hints(BuildContext context) {
-    final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Wrap(
@@ -772,7 +800,9 @@ class _BridgeBuilderScreenState extends State<BridgeBuilderScreen>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'Start (${_keyName(GameAction.action)})',
+                          plainOnRemote(
+                            'Start (${_keyName(GameAction.action)})',
+                          ),
                           key: BridgeBuilderIds.mgStartKeys(_g),
                           style: theme.textTheme.headlineSmall?.copyWith(
                             color: theme.colorScheme.onPrimary,
@@ -1055,10 +1085,19 @@ class _BridgeBuilderScreenState extends State<BridgeBuilderScreen>
     final text = _wrongNote
         ? 'Not yet. The planks fell back. Try again!'
         : (_selTile != null
-              ? 'Now tap a slot to put the tile in.'
+              ? forRemote(
+                  'Now tap a slot to put the tile in.',
+                  'Now choose a slot and press OK.',
+                )
               : (_round == 0 && _board!.isEmpty
-                    ? 'Tap a tile, then a slot (or press a tile number, then Enter).'
-                    : 'Drag a tile into a slot, or tap a tile and then a slot.'));
+                    ? forRemote(
+                        'Tap a tile, then a slot (or press a tile number, then Enter).',
+                        'Choose a tile and press OK, then a slot.',
+                      )
+                    : forRemote(
+                        'Drag a tile into a slot, or tap a tile and then a slot.',
+                        'Choose a tile and press OK, then a slot.',
+                      )));
     return Semantics(
       liveRegion: true,
       child: Text(

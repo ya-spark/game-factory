@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:game_core/kit/keys/key_labels.dart';
+import 'package:game_core/kit/remote/remote_control.dart';
 
 import '../door_runner_ids.dart';
 import 'door_runner_style.dart';
@@ -87,6 +88,12 @@ class DoorRunnerPauseOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (RemoteControl.on) {
+      return ColoredBox(
+        color: const Color(0xCC0B0626),
+        child: RemotePause(onResume: onResume, onLeave: onQuit),
+      );
+    }
     return Container(
       color: const Color(0xB30B0626),
       alignment: Alignment.center,

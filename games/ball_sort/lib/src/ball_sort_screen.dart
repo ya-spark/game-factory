@@ -243,26 +243,28 @@ class _BallSortScreenState extends State<BallSortScreen> {
       }
     },
     if (_phase == _Phase.play) ...{
-      LogicalKeyboardKey.backspace: () {
-        final g = _game!;
-        if (g.canUndo) {
-          setState(() {
-            g.undo();
-            _selected = null;
-          });
-        }
-      },
-      LogicalKeyboardKey.keyT: () {
-        final g = _game!;
-        if (g.state.canAddTube) {
-          setState(() {
-            g.addTube();
-            _selected = null;
-          });
-        }
-      },
+      LogicalKeyboardKey.backspace: _undoKey,
+      LogicalKeyboardKey.keyT: _tubeKey,
     },
   };
+
+  void _undoKey() {
+    final g = _game!;
+    if (!g.canUndo) return;
+    setState(() {
+      g.undo();
+      _selected = null;
+    });
+  }
+
+  void _tubeKey() {
+    final g = _game!;
+    if (!g.state.canAddTube) return;
+    setState(() {
+      g.addTube();
+      _selected = null;
+    });
+  }
 
   List<GameAction> get _hints => switch (_phase) {
     _Phase.play => const [
@@ -293,25 +295,48 @@ class _BallSortScreenState extends State<BallSortScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Ball sort'),
-        leadingWidth: KeyedBackButton.width,
-        leading: KeyedBackButton(
-          key: MindIds.calmControl(_g, 'back'),
-          onPressed: () {
-            if (widget.daily != null) {
-              _leaveDaily();
-            } else if (_phase == _Phase.play) {
-              setState(() => _phase = _Phase.menu);
-            } else {
-              Navigator.of(context).maybePop();
-            }
-          },
-        ),
-      ),
+      appBar: RemoteControl.on
+          ? null
+          : AppBar(
+              title: const Text('Ball sort'),
+              leadingWidth: KeyedBackButton.width,
+              leading: KeyedBackButton(
+                key: MindIds.calmControl(_g, 'back'),
+                onPressed: () {
+                  if (widget.daily != null) {
+                    _leaveDaily();
+                  } else if (_phase == _Phase.play) {
+                    setState(() => _phase = _Phase.menu);
+                  } else {
+                    Navigator.of(context).maybePop();
+                  }
+                },
+              ),
+            ),
       body: SafeArea(
         child: KeyedBody(
           onInput: _onKey,
+          remoteButtons: _phase != _Phase.play,
+          remoteStep: _phase,
+          remoteMenu: () => [
+            RemoteOption(
+              'Undo',
+              _undoKey,
+              icon: Icons.undo,
+              enabled: _game!.canUndo,
+            ),
+            RemoteOption(
+              'Add a tube',
+              _tubeKey,
+              icon: Icons.add,
+              enabled: _game!.state.canAddTube,
+            ),
+            RemoteOption(
+              'Restart',
+              () => _start(_game!.level),
+              icon: Icons.replay,
+            ),
+          ],
           spaceGoesOn: _phase != _Phase.play,
           hints: _hints,
           shortcuts: _shortcuts,
@@ -403,7 +428,8 @@ class _BallSortScreenState extends State<BallSortScreen> {
   Widget _play(BuildContext context) {
     final g = _game!;
     final scheme = Theme.of(context).colorScheme;
-    return SingleChildScrollView(
+    return ScrollOrFit(
+      width: 520,
       padding: const EdgeInsets.all(12),
       child: Center(
         child: ConstrainedBox(
@@ -435,42 +461,43 @@ class _BallSortScreenState extends State<BallSortScreen> {
                   ),
                 ),
               const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [
-                  OutlinedButton(
-                    key: MindIds.calmControl(_g, 'undo'),
-                    onPressed: g.canUndo
-                        ? () => setState(() {
-                            g.undo();
-                            _selected = null;
-                          })
-                        : null,
-                    child: Text(withKey('Undo', 'Backspace')),
-                  ),
-                  OutlinedButton(
-                    key: MindIds.calmControl(_g, 'addtube'),
-                    onPressed: g.state.canAddTube
-                        ? () => setState(() {
-                            g.addTube();
-                            _selected = null;
-                          })
-                        : null,
-                    child: Text(
-                      g.state.added
-                          ? 'Tube added'
-                          : withKey('Add a tube (once)', 'T'),
+              if (!RemoteControl.on)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    OutlinedButton(
+                      key: MindIds.calmControl(_g, 'undo'),
+                      onPressed: g.canUndo
+                          ? () => setState(() {
+                              g.undo();
+                              _selected = null;
+                            })
+                          : null,
+                      child: Text(withKey('Undo', 'Backspace')),
                     ),
-                  ),
-                  OutlinedButton(
-                    key: MindIds.calmControl(_g, 'restart'),
-                    onPressed: () => _start(g.level),
-                    child: Text(withKey('Restart level', 'R')),
-                  ),
-                ],
-              ),
+                    OutlinedButton(
+                      key: MindIds.calmControl(_g, 'addtube'),
+                      onPressed: g.state.canAddTube
+                          ? () => setState(() {
+                              g.addTube();
+                              _selected = null;
+                            })
+                          : null,
+                      child: Text(
+                        g.state.added
+                            ? 'Tube added'
+                            : withKey('Add a tube (once)', 'T'),
+                      ),
+                    ),
+                    OutlinedButton(
+                      key: MindIds.calmControl(_g, 'restart'),
+                      onPressed: () => _start(g.level),
+                      child: Text(withKey('Restart level', 'R')),
+                    ),
+                  ],
+                ),
             ],
           ),
         ),

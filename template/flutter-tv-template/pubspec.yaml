@@ -1,0 +1,23 @@
+name: __APP_ID___tv
+description: "__DISPLAY_NAME__ for Android TV: the shared games of game-factory in the shared TV shell."
+publish_to: 'none'
+# The version name only (x.y.z). The build number is the release workflow's run number.
+version: __VERSION__
+environment:
+  sdk: ^3.13.7
+
+dependencies:
+  flutter:
+    sdk: flutter
+  shared_preferences: ^2.5.6
+__DEPS__
+dependency_overrides:
+__OVERRIDES__
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+__ASSETS__

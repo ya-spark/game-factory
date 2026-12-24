@@ -6,6 +6,7 @@ import 'game_key_map.dart';
 import 'game_keys_scope.dart';
 import 'key_ids.dart';
 import 'key_labels.dart';
+import '../remote/remote_control.dart';
 
 /// Turns key presses into [GameInput]s for a game, through the player's [GameKeyMap]. Wrap the
 /// play area in it. It takes the focus, gets it back after a tap on a button, and lets
@@ -22,9 +23,23 @@ class GameKeyboard extends StatefulWidget {
     this.enabled = true,
     this.focusNode,
     this.shortcuts = const {},
+    this.remoteButtons = false,
+    this.remoteStep,
+    this.remoteMenu,
   });
 
   final Widget child;
+
+  /// TV remote only ([RemoteControl.on]): the screen is made of buttons right now (a menu, results), so the arrows move
+  /// between them and OK presses one, instead of going to [onInput]. Back still arrives as the exit action.
+  final bool remoteButtons;
+
+  /// See [RemoteButtons.step].
+  final Object? remoteStep;
+
+  /// TV remote only: what Back offers during play, for the actions that have no key on a remote (hint, undo...). Back
+  /// then opens a menu with Resume, these and Leave; Leave is what the exit action does. Null: Back leaves directly.
+  final List<RemoteOption> Function()? remoteMenu;
 
   /// Fixed keys for a screen's own buttons that are not in the map (Backspace, H, L...): a key down
   /// (not a repeat) calls the callback, before the map is asked. Shown on the button with [withKey].
@@ -59,6 +74,19 @@ class _GameKeyboardState extends State<GameKeyboard> {
   }
 
   @override
+  void didUpdateWidget(GameKeyboard old) {
+    super.didUpdateWidget(old);
+    // TV remote: the buttons are gone and play begins, so the keys are the game's again.
+    if (RemoteControl.on && old.remoteButtons && !widget.remoteButtons) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.enabled && !RemoteControl.buttonsActive) {
+          _node.requestFocus();
+        }
+      });
+    }
+  }
+
+  @override
   void dispose() {
     FocusManager.instance.removeListener(_onFocusChange);
     _own?.dispose();
@@ -76,6 +104,8 @@ class _GameKeyboardState extends State<GameKeyboard> {
 
   void _reclaim() {
     if (!mounted || !widget.enabled) return;
+    // A TV remote is on a screen of buttons: they keep the focus.
+    if (RemoteControl.on && RemoteControl.buttonsActive) return;
     final pf = FocusManager.instance.primaryFocus;
     final onTop = ModalRoute.of(context)?.isCurrent ?? true;
     if (onTop && (pf == null || pf is FocusScopeNode)) _node.requestFocus();
@@ -99,12 +129,41 @@ class _GameKeyboardState extends State<GameKeyboard> {
       repeat: event is KeyRepeatEvent,
     );
     if (input == null) return KeyEventResult.ignored;
+    final menu = widget.remoteMenu;
+    if (RemoteControl.on &&
+        menu != null &&
+        !widget.remoteButtons &&
+        input.action == GameAction.exit) {
+      if (event is KeyDownEvent) _openRemoteMenu(menu(), input);
+      return KeyEventResult.handled;
+    }
+    // On a screen of buttons a remote only presses the focused one; a key before the focus is there does nothing.
+    if (RemoteControl.on &&
+        widget.remoteButtons &&
+        input.action != GameAction.exit) {
+      return KeyEventResult.handled;
+    }
     if (event is KeyUpEvent) {
       widget.onRelease?.call(input);
     } else {
       widget.onInput(input);
     }
     return KeyEventResult.handled;
+  }
+
+  void _openRemoteMenu(List<RemoteOption> options, GameInput exit) {
+    showRemoteMenu(
+      context,
+      title: 'Menu',
+      columns: options.length > 3 ? 2 : 1,
+      options: [
+        RemoteOption('Resume', () {}, icon: Icons.play_arrow_rounded),
+        ...options,
+        RemoteOption('Leave', () {
+          if (mounted) widget.onInput(exit);
+        }, icon: Icons.logout_rounded),
+      ],
+    );
   }
 
   @override
@@ -119,7 +178,13 @@ class _GameKeyboardState extends State<GameKeyboard> {
         focusNode: _node,
         autofocus: true,
         onKeyEvent: _onKey,
-        child: widget.child,
+        child: RemoteControl.on
+            ? RemoteButtons(
+                enabled: widget.remoteButtons,
+                step: widget.remoteStep,
+                child: widget.child,
+              )
+            : widget.child,
       ),
     );
   }
@@ -165,8 +230,49 @@ class KeyHints extends StatelessWidget {
     _ => 'answer',
   };
 
+  /// The hints on a TV: only what a remote has.
+  Widget _remote(BuildContext context) {
+    bool has(GameAction a) => actions.contains(a);
+    final up = has(GameAction.up), down = has(GameAction.down);
+    final pairUpDown = up && down && words[GameAction.down] == null;
+    final style = (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
+        .merge(this.style)
+        .copyWith(fontSize: 14);
+    final shown = <(String, String)>[
+      if (has(GameAction.left) || has(GameAction.right))
+        ('← →', words[GameAction.left] ?? 'move'),
+      if (pairUpDown)
+        ('↑ ↓', words[GameAction.up] ?? 'up / down')
+      else ...[
+        if (up) ('↑', words[GameAction.up] ?? _word(GameAction.up)),
+        if (down) ('↓', words[GameAction.down] ?? _word(GameAction.down)),
+      ],
+      if (has(GameAction.action))
+        ('OK', words[GameAction.action] ?? _word(GameAction.action)),
+      ('Back', spaceGoesOn ? 'leave' : 'menu'),
+    ];
+    return Wrap(
+      key: KeyIds.hints,
+      spacing: 18,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final (k, w) in shown)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              KeyCap(label: k),
+              const SizedBox(width: 6),
+              Text(w, style: style),
+            ],
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (RemoteControl.on) return _remote(context);
     final map = GameKeysScope.of(context);
     final theme = Theme.of(context);
     final base =

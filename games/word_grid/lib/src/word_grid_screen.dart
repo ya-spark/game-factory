@@ -386,22 +386,36 @@ class _WordGridScreenState extends State<WordGridScreen>
     return Scaffold(
       key: GameIds.mgScreen(_g),
       backgroundColor: JuiceColors.night2,
-      appBar: AppBar(
-        backgroundColor: JuiceColors.night,
-        foregroundColor: Colors.white,
-        title: const Text('Word search and crossword'),
-        leadingWidth: KeyedBackButton.width,
-        leading: KeyedBackButton(
-          key: GameIds.mgExit(_g),
-          tooltip: 'Leave Word search and crossword',
-          icon: Icons.close,
-          onPressed: widget.onExit,
-        ),
-      ),
+      appBar: RemoteControl.on
+          ? null
+          : AppBar(
+              backgroundColor: JuiceColors.night,
+              foregroundColor: Colors.white,
+              title: const Text('Word search and crossword'),
+              leadingWidth: KeyedBackButton.width,
+              leading: KeyedBackButton(
+                key: GameIds.mgExit(_g),
+                tooltip: 'Leave Word search and crossword',
+                icon: Icons.close,
+                onPressed: widget.onExit,
+              ),
+            ),
       body: JuiceStage(
         child: SafeArea(
           child: KeyedBody(
             onInput: _onKey,
+            remoteButtons: _phase != _Phase.play,
+            remoteStep: _phase,
+            // Back first lets go of the first letter or the open clue, as Escape does.
+            remoteMenu:
+                _phase != _Phase.play ||
+                    _grid == null ||
+                    _anchor != null ||
+                    _clue != null
+                ? null
+                : () => [
+                    RemoteOption('Finish round', _finish, icon: Icons.flag),
+                  ],
             shortcuts: _shortcuts,
             extraHints: _phase == _Phase.play && _grid != null
                 ? [
@@ -450,8 +464,12 @@ class _WordGridScreenState extends State<WordGridScreen>
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    'Word search: tap the first and last letter of a hidden word, '
-                    'or drag across it. Crossword: tap a clue, then tap its letters in order.',
+                    forRemote(
+                      'Word search: tap the first and last letter of a hidden word, '
+                          'or drag across it. Crossword: tap a clue, then tap its letters in order.',
+                      'Word search: press OK on the first and on the last letter of a hidden word. '
+                          'Crossword: choose a clue, then its letters in order.',
+                    ),
                     style: theme.textTheme.bodyLarge?.copyWith(
                       color: Colors.white,
                     ),
@@ -618,7 +636,7 @@ class _WordGridScreenState extends State<WordGridScreen>
     final g = _grid!;
     final theme = Theme.of(context);
     final search = g.kind == GridKind.wordSearch;
-    return SingleChildScrollView(
+    return ScrollOrFit(
       padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -688,12 +706,13 @@ class _WordGridScreenState extends State<WordGridScreen>
           if (search) _wordList(context) else _clueList(context),
           if (!search && _clue != null) _letterBank(context),
           const SizedBox(height: 8),
-          TextButton(
-            key: WordGridIds.mgGiveUp(_g),
-            style: TextButton.styleFrom(foregroundColor: Colors.white70),
-            onPressed: _finish,
-            child: Text(withKey('Finish round', 'E')),
-          ),
+          if (!RemoteControl.on)
+            TextButton(
+              key: WordGridIds.mgGiveUp(_g),
+              style: TextButton.styleFrom(foregroundColor: Colors.white70),
+              onPressed: _finish,
+              child: Text(withKey('Finish round', 'E')),
+            ),
         ],
       ),
     );
@@ -942,7 +961,12 @@ class _WordGridScreenState extends State<WordGridScreen>
           child: Semantics(
             liveRegion: true,
             child: Text(
-              typed.isEmpty ? 'Tap the letters in order' : typed,
+              typed.isEmpty
+                  ? forRemote(
+                      'Tap the letters in order',
+                      'Choose the letters in order',
+                    )
+                  : typed,
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                 color: Colors.white,
                 fontWeight: FontWeight.w800,

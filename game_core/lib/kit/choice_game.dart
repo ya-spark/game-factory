@@ -17,6 +17,7 @@ import 'keys/keys.dart';
 import 'layout/game_chrome.dart';
 import 'layout/game_frame.dart';
 import 'layout/window_class.dart';
+import 'remote/remote_control.dart';
 import 'results/round_flow.dart';
 import 'results/round_results.dart';
 
@@ -64,7 +65,7 @@ class ChoiceLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (index > 3) return child;
+    if (index > 3 || RemoteControl.on) return child;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -419,9 +420,12 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
     final wide = keyHintsFit(context);
     return Scaffold(
       key: GameIds.mgScreen(_g),
-      body: SafeArea(
+      body: _TvStage(
         child: GameKeyboard(
           onInput: _onInput,
+          // A TV remote moves over the answers and buttons of every state.
+          remoteButtons: true,
+          remoteStep: (_phase, _s.index, _result != null, _paused),
           // L leaves from anywhere (B-09: the Leave buttons show it).
           shortcuts: {
             if (_phase == _Phase.intro) ...widget.introShortcuts,
@@ -432,28 +436,37 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
             showAds: _phase != _Phase.play,
             // The start and results screens draw their own phone banner.
             phoneBanner: null,
+            // On a TV the stage is the whole screen.
+            maxWidth: RemoteControl.on ? double.infinity : 780,
+            padding: RemoteControl.on
+                ? EdgeInsets.zero
+                : const EdgeInsets.all(12),
             child: Column(
               children: [
                 // No title bar: exit and pause are small controls over the game (R2).
-                GameTopBar(
-                  title: widget.title,
-                  onExit: widget.onExit,
-                  exitKey: GameIds.mgExit(_g),
-                  onPause: _phase == _Phase.play && _result == null
-                      ? _togglePause
-                      : null,
-                  pauseKey: GameIds.mgPause(_g),
-                  paused: _paused,
-                ),
+                if (!RemoteControl.on)
+                  GameTopBar(
+                    title: widget.title,
+                    onExit: widget.onExit,
+                    exitKey: GameIds.mgExit(_g),
+                    onPause: _phase == _Phase.play && _result == null
+                        ? _togglePause
+                        : null,
+                    pauseKey: GameIds.mgPause(_g),
+                    paused: _paused,
+                  ),
                 Expanded(
-                  child: JuiceStage(
+                  child: _PhoneStage(
                     child: Stack(
                       children: [
-                        switch (_phase) {
-                          _Phase.intro => _intro(context),
-                          _Phase.play => _play(context),
-                          _Phase.results => _results(context),
-                        },
+                        ExcludeFocus(
+                          excluding: _paused && RemoteControl.on,
+                          child: switch (_phase) {
+                            _Phase.intro => _intro(context),
+                            _Phase.play => _play(context),
+                            _Phase.results => _results(context),
+                          },
+                        ),
                         if (_paused)
                           PauseOverlay(
                             overlayKey: GameIds.mgPaused(_g),
@@ -470,6 +483,9 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: KeyHints(
+                      style: RemoteControl.on
+                          ? const TextStyle(color: Colors.white)
+                          : null,
                       actions: _hintActions,
                       spaceGoesOn: _phase != _Phase.play || _result != null,
                       extra: [
@@ -633,7 +649,8 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
   }
 
   Widget _play(BuildContext context) {
-    final p = _item ?? (_result != null ? _s.items[_s.index - 1] : null);
+    // While an answer is explained the session is already at the next item: the question on screen stays the answered one.
+    final p = _result != null ? _s.items[_s.index - 1] : _item;
     final opts = _options;
     if (p == null || opts == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
@@ -790,4 +807,24 @@ class _ChoiceGameScreenState extends State<ChoiceGameScreen>
       ),
     );
   }
+}
+
+/// The night background: behind everything on a TV, behind the play field only elsewhere ([_PhoneStage]).
+class _TvStage extends StatelessWidget {
+  const _TvStage({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => RemoteControl.on
+      ? JuiceStage(child: SafeArea(child: child))
+      : SafeArea(child: child);
+}
+
+class _PhoneStage extends StatelessWidget {
+  const _PhoneStage({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      RemoteControl.on ? child : JuiceStage(child: child);
 }

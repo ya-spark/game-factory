@@ -154,7 +154,9 @@ class _GalleryState extends State<_Gallery> with TickerProviderStateMixin {
     final theme = Theme.of(context);
     final n = f.options.length;
     return Focus(
-      autofocus: true,
+      // A TV remote moves over the targets themselves.
+      autofocus: !RemoteControl.on,
+      canRequestFocus: !RemoteControl.on,
       onKeyEvent: (node, event) {
         if (event is! KeyDownEvent) return KeyEventResult.ignored;
         final i = _digit(event.logicalKey);
@@ -271,62 +273,65 @@ class _GalleryState extends State<_Gallery> with TickerProviderStateMixin {
       label:
           '${status.isEmpty ? o.label : '${o.label}, $status'}, key ${i + 1}',
       onTap: off || f.answered ? null : () => _fire(i),
-      child: FocusableActionDetector(
-        enabled: !off && !f.answered,
-        onShowFocusHighlight: (v) => setState(
-          () => _focused = v ? i : (_focused == i ? null : _focused),
-        ),
-        actions: {
-          ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) {
-              _fire(i);
-              return null;
-            },
+      child: RemoteFirst(
+        child: FocusableActionDetector(
+          enabled: !off && !f.answered,
+          onShowFocusHighlight: (v) => setState(
+            () => _focused = v ? i : (_focused == i ? null : _focused),
           ),
-        },
-        child: GestureDetector(
-          key: GameIds.mgChoice(f.gameId, i),
-          behavior: HitTestBehavior.opaque,
-          onTap: off || f.answered ? null : () => _fire(i),
-          child: Opacity(
-            opacity: hit ? 0.35 : 1,
-            child: Container(
-              decoration: BoxDecoration(
-                color: fill,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: _focused == i ? pal.accent : pal.border,
-                  width: shownRight || _focused == i ? 4 : 2,
+          actions: {
+            ActivateIntent: CallbackAction<ActivateIntent>(
+              onInvoke: (_) {
+                _fire(i);
+                return null;
+              },
+            ),
+          },
+          child: GestureDetector(
+            key: GameIds.mgChoice(f.gameId, i),
+            behavior: HitTestBehavior.opaque,
+            onTap: off || f.answered ? null : () => _fire(i),
+            child: Opacity(
+              opacity: hit ? 0.35 : 1,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: fill,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: _focused == i ? pal.accent : pal.border,
+                    width: shownRight || _focused == i ? 4 : 2,
+                  ),
                 ),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Stack(
-                children: [
-                  Center(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        o.label,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: fg,
-                          fontWeight: FontWeight.bold,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Stack(
+                  children: [
+                    Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          o.label,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: fg,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  Positioned(
-                    left: 0,
-                    top: 0,
-                    child: Text(
-                      '${i + 1}',
-                      key: Key('shooter.key.$i'),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: fg.withValues(alpha: 0.75),
+                    if (!RemoteControl.on)
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        child: Text(
+                          '${i + 1}',
+                          key: Key('shooter.key.$i'),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: fg.withValues(alpha: 0.75),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

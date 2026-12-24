@@ -9,6 +9,9 @@ Usage:
       [--profile puzzle|craft|mind] [--audience child|teen|adult] [--ci on|off] [--repo owner/name] \
       [--design <design app_id>] [--games game_a,game_b] [--ref <game-factory commit>]
 
+With --tv it makes an Android TV app instead (scripts/tv_app.py, template/flutter-tv-template, tv_container/): the same games for a
+remote, without ads, coins shop or touch. That option takes --games, --res, --years, --content, --app-version, --local.
+
 Python 3 standard library only. Never writes secrets: admob.release and play_games values
 stay PLACEHOLDER_* (they are only filled in later by the release config / CI secrets).
 """
@@ -819,7 +822,28 @@ def main(argv: list[str] | None = None) -> int:
                    "with Flash review always); needs a pushed game-factory commit")
     p.add_argument("--ref", help="game-factory commit sha to pin (default: this checkout's HEAD)")
     p.add_argument("--repo", help="owner/name for the registry (default ya-spark/game-<kebab-id>)")
+    tv = p.add_argument_group("Android TV app (--tv)")
+    tv.add_argument("--tv", action="store_true", help="make an Android TV app (see scripts/tv_app.py)")
+    tv.add_argument("--res", type=Path, help="Android res folder with the launcher icons and drawable-xhdpi/tv_banner.png")
+    tv.add_argument("--years", help="learning app: first and last school year, for example 0-6")
+    tv.add_argument("--content", type=Path, help="learning app: checkout of the content repository")
+    tv.add_argument("--app-version", default="1.0.0", help="version name in pubspec.yaml (default 1.0.0)")
+    tv.add_argument("--local", action="store_true",
+                    help="also write a pubspec_overrides.yaml that uses this checkout instead of the pinned commit")
     args = p.parse_args(argv)
+    if args.tv:
+        import tv_app
+
+        try:
+            out = tv_app.generate_tv(
+                args.game_id, args.name, args.package, args.seed_color, args.out, games=args.games, res=args.res,
+                years=args.years, content=args.content, version=args.app_version, ref=args.ref, local=args.local,
+            )
+        except tv_app.ng.GenError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 1
+        print(f"Generated the TV app {args.game_id} at {out}")
+        return 0
     try:
         out = generate(
             args.game_id, args.name, args.package, args.seed_color, args.out, args.register,

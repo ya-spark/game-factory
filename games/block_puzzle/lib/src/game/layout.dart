@@ -7,7 +7,25 @@ class PuzzleLayout {
     this.height, {
     this.gridSize = 8,
     this.traySlots = 3,
+    this.sideTray = false,
   }) {
+    if (sideTray) {
+      // A TV: wide and low. The board takes the height, the pieces stand in a column on its right.
+      const pad = 8.0, gapCells = 0.8, columnCells = 3.6;
+      cellSize = min(
+        (height - pad * 2) / gridSize,
+        width / (gridSize + 2 * (gapCells + columnCells)),
+      );
+      boardTop = (height - cellSize * gridSize) / 2;
+      boardLeft = (width - cellSize * gridSize) / 2;
+      trayTop = boardTop;
+      trayHeight = cellSize * gridSize;
+      slotWidth = cellSize * columnCells;
+      trayCellSize = min(cellSize * 0.62, trayHeight / traySlots / 5.4);
+      _trayX = boardLeft + cellSize * (gridSize + gapCells) + slotWidth / 2;
+      return;
+    }
+    _trayX = 0;
     final margin = width * 0.04;
     final topPad = min(height * 0.06, 60);
     // Vertical budget in cells: board, gap, piece tray, and the free strip under the
@@ -53,6 +71,10 @@ class PuzzleLayout {
   final int gridSize;
   final int traySlots;
 
+  /// The pieces stand beside the board instead of under it (TV; there is no dragging there).
+  final bool sideTray;
+  late final double _trayX;
+
   late final double cellSize;
   late final double boardLeft;
   late final double boardTop;
@@ -64,10 +86,12 @@ class PuzzleLayout {
   double get boardSizePx => cellSize * gridSize;
 
   /// Center of a tray slot.
-  (double, double) trayCenter(int slot) => (
-    boardLeft + slotWidth * (slot + 0.5),
-    trayTop + (trayHeight - cellSize * bottomGapCells) / 2,
-  );
+  (double, double) trayCenter(int slot) => sideTray
+      ? (_trayX, trayTop + trayHeight / traySlots * (slot + 0.5))
+      : (
+          boardLeft + slotWidth * (slot + 0.5),
+          trayTop + (trayHeight - cellSize * bottomGapCells) / 2,
+        );
 
   /// Which tray slot a point is in, or null. Generous on purpose: a press anywhere from just
   /// above the tray down to the bottom of the screen, across the full width, picks the slot

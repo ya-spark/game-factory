@@ -231,6 +231,12 @@ class _WordBuilderScreenState extends State<WordBuilderScreen>
       return;
     }
     if (r == null || r.current == null) return;
+    // A remote has no letters or numbers: down checks the word, up takes the last letter back.
+    if (RemoteControl.on && (a == GameAction.down || a == GameAction.up)) {
+      if (i.repeat || r.built.isEmpty) return;
+      a == GameAction.up ? _undo(r) : _check(r);
+      return;
+    }
     final n = r.current!.tiles.length;
     final back = a == GameAction.left || a == GameAction.up;
     final fwd = a == GameAction.right || a == GameAction.down;
@@ -315,30 +321,59 @@ class _WordBuilderScreenState extends State<WordBuilderScreen>
     return Scaffold(
       key: WordBuilderIds.wordBuilderScreen,
       backgroundColor: JuiceColors.night2,
-      appBar: AppBar(
-        backgroundColor: JuiceColors.night,
-        foregroundColor: Colors.white,
-        title: Text(_study ? 'Word builder: study' : 'Word builder'),
-        leadingWidth: KeyedBackButton.width,
-        leading: KeyedBackButton(
-          key: WordBuilderIds.wordBuilderExit,
-          tooltip: 'Leave the game',
-          icon: Icons.close,
-          onPressed: widget.onExit,
-        ),
-      ),
+      appBar: RemoteControl.on
+          ? null
+          : AppBar(
+              backgroundColor: JuiceColors.night,
+              foregroundColor: Colors.white,
+              title: Text(_study ? 'Word builder: study' : 'Word builder'),
+              leadingWidth: KeyedBackButton.width,
+              leading: KeyedBackButton(
+                key: WordBuilderIds.wordBuilderExit,
+                tooltip: 'Leave the game',
+                icon: Icons.close,
+                onPressed: widget.onExit,
+              ),
+            ),
       body: JuiceStage(
         child: SafeArea(
           child: KeyedBody(
             onInput: _onKey,
+            remoteButtons: done,
+            remoteMenu: () {
+              final r = _round;
+              return [
+                if (r != null) ...[
+                  RemoteOption(
+                    'Check my word',
+                    () => _check(r),
+                    icon: Icons.check,
+                    enabled: r.built.isNotEmpty,
+                  ),
+                  RemoteOption(
+                    'Take a letter back',
+                    () => _undo(r),
+                    icon: Icons.undo,
+                    enabled: r.built.isNotEmpty,
+                  ),
+                  RemoteOption(
+                    'Clear',
+                    () => _clear(r),
+                    icon: Icons.clear,
+                    enabled: r.built.isNotEmpty,
+                  ),
+                ],
+              ];
+            },
             shortcuts: _shortcuts,
             extraHints: done || _result != null
                 ? const []
                 : const [('A-Z', 'pick that letter'), ('Backspace', 'undo')],
             spaceGoesOn: done || _result != null,
-            hints: const [
+            hints: [
               GameAction.left,
               GameAction.right,
+              if (RemoteControl.on) ...[GameAction.up, GameAction.down],
               GameAction.action,
               GameAction.pick1,
               GameAction.pick2,
@@ -348,6 +383,8 @@ class _WordBuilderScreenState extends State<WordBuilderScreen>
             ],
             words: const {
               GameAction.action: 'add letter',
+              GameAction.up: 'take back',
+              GameAction.down: 'check',
               GameAction.pick1: 'check, undo, clear',
             },
             child: done
@@ -382,7 +419,7 @@ class _WordBuilderScreenState extends State<WordBuilderScreen>
     final per = r.level.missesPerSlot;
     final allowed = per == null || _study ? 0 : (per * r.total).ceil();
     final chip = juiceChipStyle(context);
-    return SingleChildScrollView(
+    return ScrollOrFit(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -482,7 +519,10 @@ class _WordBuilderScreenState extends State<WordBuilderScreen>
                 for (var i = 0; i < slot.tiles.length; i++) _tile(theme, r, i),
               ],
             ),
-          if (older && slot != null && _result == null) ...[
+          if (older &&
+              slot != null &&
+              _result == null &&
+              !RemoteControl.on) ...[
             const SizedBox(height: 16),
             Wrap(
               spacing: 12,
@@ -524,7 +564,11 @@ class _WordBuilderScreenState extends State<WordBuilderScreen>
               ],
             ),
           ],
-          if (!older && slot != null && _result == null && r.built.isNotEmpty)
+          if (!older &&
+              slot != null &&
+              _result == null &&
+              r.built.isNotEmpty &&
+              !RemoteControl.on)
             Padding(
               padding: const EdgeInsets.only(top: 12),
               child: Align(

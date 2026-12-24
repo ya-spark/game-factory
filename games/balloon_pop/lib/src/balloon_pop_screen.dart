@@ -189,55 +189,82 @@ class _BalloonFieldState extends State<_BalloonField>
         enabled: !off && !f.answered,
         label: status.isEmpty ? o.label : '${o.label}, $status',
         onTap: off || f.answered ? null : () => f.onPick(i),
-        child: GestureDetector(
-          key: GameIds.mgChoice(f.gameId, i),
-          behavior: HitTestBehavior.opaque,
-          onTap: off || f.answered ? null : () => f.onPick(i),
-          child: Opacity(
-            opacity: popped ? 0.35 : 1,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Image.asset(
-                  'assets/balloon_$colour.png',
-                  package: 'game_balloon_pop',
-                  fit: BoxFit.contain,
-                  alignment: Alignment.bottomCenter,
-                  excludeFromSemantics: true,
-                ),
-                Center(
-                  child: Padding(
-                    padding: EdgeInsets.only(bottom: h * 0.12),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (i < 4)
+        child: _remoteTarget(
+          enabled: !off && !f.answered,
+          onPick: () => f.onPick(i),
+          child: GestureDetector(
+            key: GameIds.mgChoice(f.gameId, i),
+            behavior: HitTestBehavior.opaque,
+            onTap: off || f.answered ? null : () => f.onPick(i),
+            child: Opacity(
+              opacity: popped ? 0.35 : 1,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.asset(
+                    'assets/balloon_$colour.png',
+                    package: 'game_balloon_pop',
+                    fit: BoxFit.contain,
+                    alignment: Alignment.bottomCenter,
+                    excludeFromSemantics: true,
+                  ),
+                  Center(
+                    child: Padding(
+                      padding: EdgeInsets.only(bottom: h * 0.12),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (i < 4 && !RemoteControl.on)
+                              Text(
+                                '${i + 1}',
+                                key: Key('balloon_pop.key.$i'),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: fg.withValues(alpha: 0.8),
+                                ),
+                              ),
                             Text(
-                              '${i + 1}',
-                              key: Key('balloon_pop.key.$i'),
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: fg.withValues(alpha: 0.8),
+                              o.label,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: fg,
+                                fontWeight: FontWeight.bold,
                               ),
                             ),
-                          Text(
-                            o.label,
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: fg,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// TV remote: the balloon can take the focus, and OK pops it.
+  Widget _remoteTarget({
+    required bool enabled,
+    required VoidCallback onPick,
+    required Widget child,
+  }) {
+    if (!RemoteControl.on) return child;
+    return RemoteFirst(
+      child: FocusableActionDetector(
+        enabled: enabled,
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              onPick();
+              return null;
+            },
+          ),
+        },
+        child: child,
       ),
     );
   }

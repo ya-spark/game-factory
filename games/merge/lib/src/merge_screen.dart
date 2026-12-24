@@ -178,23 +178,40 @@ class _MergeScreenState extends State<MergeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Merge'),
-        leadingWidth: KeyedBackButton.width,
-        leading: KeyedBackButton(
-          key: MindIds.calmControl(_g, 'back'),
-          onPressed: () {
-            if (_phase == _Phase.play) {
-              setState(() => _phase = _Phase.menu);
-            } else {
-              Navigator.of(context).maybePop();
-            }
-          },
-        ),
-      ),
+      appBar: RemoteControl.on
+          ? null
+          : AppBar(
+              title: const Text('Merge'),
+              leadingWidth: KeyedBackButton.width,
+              leading: KeyedBackButton(
+                key: MindIds.calmControl(_g, 'back'),
+                onPressed: () {
+                  if (_phase == _Phase.play) {
+                    setState(() => _phase = _Phase.menu);
+                  } else {
+                    Navigator.of(context).maybePop();
+                  }
+                },
+              ),
+            ),
       body: SafeArea(
         child: KeyedBody(
           onInput: _onKey,
+          remoteButtons: _phase != _Phase.play,
+          remoteStep: _phase,
+          remoteMenu: () => [
+            RemoteOption(
+              'Undo',
+              () => setState(_game!.undo),
+              icon: Icons.undo,
+              enabled: _game!.canUndo,
+            ),
+            RemoteOption(
+              'New garden',
+              () => _start(_relaxed),
+              icon: Icons.replay,
+            ),
+          ],
           spaceGoesOn: _phase != _Phase.play,
           hints: _hints,
           shortcuts: {
@@ -242,7 +259,7 @@ class _MergeScreenState extends State<MergeScreen> {
             padding: const EdgeInsets.all(16),
             children: [
               Text(
-                'Swipe to slide every plant. Two plants of the same stage grow into the '
+                '${forRemote('Swipe to slide', 'The arrows slide')} every plant. Two plants of the same stage grow into the '
                 'next stage, from Seed up to Garden.',
                 style: Theme.of(context).textTheme.bodyLarge,
               ),
@@ -271,10 +288,7 @@ class _MergeScreenState extends State<MergeScreen> {
                       ),
                       onPressed: () => _start(false),
                       child: Text(
-                        withKey(
-                          'Start Classic (best $_bestClassic)',
-                          'Enter',
-                        ),
+                        withKey('Start Classic (best $_bestClassic)', 'Enter'),
                       ),
                     ),
                     FilledButton(
@@ -302,7 +316,7 @@ class _MergeScreenState extends State<MergeScreen> {
   Widget _play(BuildContext context) {
     final g = _game!;
     final theme = Theme.of(context);
-    return SingleChildScrollView(
+    return ScrollOrFit(
       padding: const EdgeInsets.all(12),
       child: Center(
         child: ConstrainedBox(
@@ -348,51 +362,53 @@ class _MergeScreenState extends State<MergeScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [
-                  for (final (d, name, icon) in const [
-                    (MergeDir.up, 'up', Icons.arrow_upward),
-                    (MergeDir.left, 'left', Icons.arrow_back),
-                    (MergeDir.down, 'down', Icons.arrow_downward),
-                    (MergeDir.right, 'right', Icons.arrow_forward),
-                  ])
-                    IconButton.outlined(
-                      key: MindIds.calmControl(_g, name),
-                      tooltip: 'Slide $name',
-                      onPressed: () => _swipe(d),
-                      icon: Icon(icon),
-                    ),
-                ],
-              ),
+              if (!RemoteControl.on)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    for (final (d, name, icon) in const [
+                      (MergeDir.up, 'up', Icons.arrow_upward),
+                      (MergeDir.left, 'left', Icons.arrow_back),
+                      (MergeDir.down, 'down', Icons.arrow_downward),
+                      (MergeDir.right, 'right', Icons.arrow_forward),
+                    ])
+                      IconButton.outlined(
+                        key: MindIds.calmControl(_g, name),
+                        tooltip: 'Slide $name',
+                        onPressed: () => _swipe(d),
+                        icon: Icon(icon),
+                      ),
+                  ],
+                ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [
-                  OutlinedButton(
-                    key: MindIds.calmControl(_g, 'undo'),
-                    onPressed: g.canUndo
-                        ? () => setState(() => g.undo())
-                        : null,
-                    child: Text(withKey('Undo', 'Backspace')),
-                  ),
-                  OutlinedButton(
-                    key: MindIds.calmControl(_g, 'restart'),
-                    onPressed: () => _start(_relaxed),
-                    child: Text(withKey('New garden', 'N')),
-                  ),
-                  if (_relaxed)
-                    FilledButton(
-                      key: MindIds.calmControl(_g, 'finish'),
-                      onPressed: () => setState(() => _phase = _Phase.result),
-                      child: const Text('Finish'),
+              if (!RemoteControl.on)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    OutlinedButton(
+                      key: MindIds.calmControl(_g, 'undo'),
+                      onPressed: g.canUndo
+                          ? () => setState(() => g.undo())
+                          : null,
+                      child: Text(withKey('Undo', 'Backspace')),
                     ),
-                ],
-              ),
+                    OutlinedButton(
+                      key: MindIds.calmControl(_g, 'restart'),
+                      onPressed: () => _start(_relaxed),
+                      child: Text(withKey('New garden', 'N')),
+                    ),
+                    if (_relaxed)
+                      FilledButton(
+                        key: MindIds.calmControl(_g, 'finish'),
+                        onPressed: () => setState(() => _phase = _Phase.result),
+                        child: const Text('Finish'),
+                      ),
+                  ],
+                ),
             ],
           ),
         ),

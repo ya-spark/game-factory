@@ -26,7 +26,7 @@ class BrickBreakerScreen extends StatelessWidget {
       id: _g,
       title: 'Brick breaker',
       howTo:
-          'Drag to move the paddle and keep the ball up. Tap to launch. Break '
+          '${forRemote('Drag to move the paddle and keep the ball up. Tap to launch.', 'Move the paddle with left and right and keep the ball up. OK launches.')} Break '
           'every brick to clear a level; there are 20. Catch falling power-ups: '
           'a wide paddle and a slow ball.',
       starScores: brickStarScores,
@@ -166,23 +166,24 @@ class _BrickPlayState extends State<_BrickPlay>
             ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _hold('left', Icons.arrow_back, -1),
-              FilledButton(
-                key: MindIds.arcade(_g, 'launch'),
-                onPressed: _game.launch,
-                child: Text(withKey('Launch', 'Enter / ↑')),
-              ),
-              _hold('right', Icons.arrow_forward, 1),
-            ],
+        if (!RemoteControl.on)
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _hold('left', Icons.arrow_back, -1),
+                FilledButton(
+                  key: MindIds.arcade(_g, 'launch'),
+                  onPressed: _game.launch,
+                  child: Text(withKey('Launch', 'Enter / ↑')),
+                ),
+                _hold('right', Icons.arrow_forward, 1),
+              ],
+            ),
           ),
-        ),
       ],
     );
   }

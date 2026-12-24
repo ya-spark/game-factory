@@ -256,18 +256,20 @@ class _SortBinsScreenState extends State<SortBinsScreen>
     return Scaffold(
       key: SortBinsIds.sortScreen,
       backgroundColor: SortPalette.night,
-      appBar: AppBar(
-        backgroundColor: SortPalette.night,
-        foregroundColor: Colors.white,
-        title: Text(_study ? 'Sort into bins: study' : 'Sort into bins'),
-        leadingWidth: KeyedBackButton.width,
-        leading: KeyedBackButton(
-          key: SortBinsIds.sortExit,
-          tooltip: 'Leave the game',
-          icon: Icons.close,
-          onPressed: widget.onExit,
-        ),
-      ),
+      appBar: RemoteControl.on
+          ? null
+          : AppBar(
+              backgroundColor: SortPalette.night,
+              foregroundColor: Colors.white,
+              title: Text(_study ? 'Sort into bins: study' : 'Sort into bins'),
+              leadingWidth: KeyedBackButton.width,
+              leading: KeyedBackButton(
+                key: SortBinsIds.sortExit,
+                tooltip: 'Leave the game',
+                icon: Icons.close,
+                onPressed: widget.onExit,
+              ),
+            ),
       body: Stack(
         children: [
           Positioned.fill(
@@ -283,6 +285,15 @@ class _SortBinsScreenState extends State<SortBinsScreen>
           SafeArea(
             child: KeyedBody(
               onInput: _onKey,
+              remoteButtons: done,
+              remoteMenu: () => [
+                if (_round != null && _reader != null)
+                  RemoteOption(
+                    'Read it to me',
+                    () => _readItem(_s.items[_s.index], _round!),
+                    icon: Icons.volume_up,
+                  ),
+              ],
               spaceGoesOn: done || _result != null,
               hints: const [
                 GameAction.up,
@@ -404,10 +415,7 @@ class _SortBinsScreenState extends State<SortBinsScreen>
           ),
         ),
         const SizedBox(height: 8),
-        if (wide)
-          Expanded(child: SingleChildScrollView(child: stage))
-        else
-          stage,
+        if (wide) Expanded(child: ScrollOrFit(child: stage)) else stage,
       ],
     );
     return col;
@@ -758,7 +766,7 @@ class _SortBinsScreenState extends State<SortBinsScreen>
                                             'bin_${_binNames[i % 4]}_${open > 0.4 ? 'open' : 'closed'}',
                                           ),
                                         ),
-                                        if (i < 4)
+                                        if (i < 4 && !RemoteControl.on)
                                           Positioned(
                                             top: 0,
                                             left: 0,

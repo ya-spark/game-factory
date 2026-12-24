@@ -17,6 +17,7 @@ export 'lesson/lesson_diagram.dart';
 export 'lesson/lesson_ids.dart';
 export 'lesson/lesson_screen.dart';
 export 'lesson/topic_page.dart';
+export 'remote/remote_control.dart';
 export 'results/celebrate.dart';
 export 'results/result_ids.dart';
 export 'results/next_topic_card.dart';

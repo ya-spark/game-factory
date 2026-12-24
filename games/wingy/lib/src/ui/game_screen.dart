@@ -9,6 +9,7 @@ import 'package:game_core/kit/keys/keys.dart';
 import '../host/ad_service.dart';
 
 import 'package:game_core/kit/audio/audio.dart' hide ambienceTracks;
+import 'package:game_core/kit/remote/remote_control.dart';
 
 import '../core/audio/wingy_audio.dart';
 import '../host/profile_store.dart';
@@ -308,38 +309,42 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _autosave(s, game);
     _audio.pauseAmbience();
     _pauseOpen = true;
-    final action = await showDialog<String>(
-      context: context,
-      barrierDismissible: false,
-      // A dialog is a new route: it needs its own keyboard (B-09). Enter, Space and Esc resume, L exits.
-      builder: (ctx) => GameKeyboard(
-        onInput: (i) {
-          if (i.repeat) return;
-          if (i.action == GameAction.action ||
-              i.action == GameAction.pause ||
-              i.action == GameAction.exit) {
-            Navigator.pop(ctx, 'resume');
-          }
-        },
-        shortcuts: {LogicalKeyboardKey.keyL: () => Navigator.pop(ctx, 'quit')},
-        child: AlertDialog(
-          title: const Text('Paused'),
-          actions: [
-            TextButton(
-              key: TestIds.gamePauseQuit,
-              onPressed: () => Navigator.pop(ctx, 'quit'),
-              child: Text(withKey('Exit', 'L')),
+    final action = RemoteControl.on
+        ? (await showRemotePause(context) ? 'quit' : 'resume')
+        : await showDialog<String>(
+            context: context,
+            barrierDismissible: false,
+            // A dialog is a new route: it needs its own keyboard (B-09). Enter, Space and Esc resume, L exits.
+            builder: (ctx) => GameKeyboard(
+              onInput: (i) {
+                if (i.repeat) return;
+                if (i.action == GameAction.action ||
+                    i.action == GameAction.pause ||
+                    i.action == GameAction.exit) {
+                  Navigator.pop(ctx, 'resume');
+                }
+              },
+              shortcuts: {
+                LogicalKeyboardKey.keyL: () => Navigator.pop(ctx, 'quit'),
+              },
+              child: AlertDialog(
+                title: const Text('Paused'),
+                actions: [
+                  TextButton(
+                    key: TestIds.gamePauseQuit,
+                    onPressed: () => Navigator.pop(ctx, 'quit'),
+                    child: Text(withKey('Exit', 'L')),
+                  ),
+                  FilledButton(
+                    key: TestIds.gamePauseResume,
+                    autofocus: true,
+                    onPressed: () => Navigator.pop(ctx, 'resume'),
+                    child: Text(withKey('Resume', 'Enter / Space / Esc')),
+                  ),
+                ],
+              ),
             ),
-            FilledButton(
-              key: TestIds.gamePauseResume,
-              autofocus: true,
-              onPressed: () => Navigator.pop(ctx, 'resume'),
-              child: Text(withKey('Resume', 'Enter / Space / Esc')),
-            ),
-          ],
-        ),
-      ),
-    );
+          );
     _pauseOpen = false;
     if (!mounted) return;
     if (action == 'quit') {
@@ -370,6 +375,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       barrierDismissible: false,
       barrierColor: Colors.transparent,
       builder: (ctx) => GameKeyboard(
+        remoteButtons: true,
         // Enter or Space plays again, Esc goes Home, R continues (B-09).
         onInput: (i) {
           if (i.repeat) return;
@@ -436,12 +442,24 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
               icon: Icons.bolt,
               label: _refillArmed
                   ? 'Dash ready'
+                  : RemoteControl.on && s.profile.dashRefills == 0
+                  ? 'Start with a full dash (${WingyProfileStore.dashRefillCoinCost} coins)'
                   : 'Dash Refill (${s.profile.dashRefills})',
-              onPressed: _refillArmed
+              onPressed:
+                  _refillArmed ||
+                      (RemoteControl.on &&
+                          s.profile.dashRefills == 0 &&
+                          s.profile.data.coins <
+                              WingyProfileStore.dashRefillCoinCost)
                   ? null
                   : () async {
                       if (s.profile.dashRefills > 0) {
                         setDialog(() => _refillArmed = true);
+                        return;
+                      }
+                      if (RemoteControl.on) {
+                        final ok = await s.profile.buyDashRefillWithCoins();
+                        if (ok) setDialog(() => _refillArmed = true);
                         return;
                       }
                       final got = await showModalBottomSheet<bool>(
@@ -456,7 +474,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     key: TestIds.gameOverRevive,
                     kind: GameOverButtonKind.primary,
                     icon: Icons.smart_display,
-                    label: '$continueLabel · ${run.revivesLeft} left (R)',
+                    label: plainOnRemote(
+                      '$continueLabel · ${run.revivesLeft} left (R)',
+                    ),
                     fontSize: _kLargeFont,
                     padding: _kLargePadding,
                     onPressed: () => Navigator.pop(ctx, 'revive'),
@@ -469,7 +489,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     ? GameOverButtonKind.secondary
                     : GameOverButtonKind.primary,
                 icon: Icons.replay,
-                label: 'Play again (Enter / Space)',
+                label: plainOnRemote('Play again (Enter / Space)'),
                 fontSize: run.canRevive ? _kSmallFont : _kLargeFont,
                 padding: run.canRevive ? _kSmallPadding : _kLargePadding,
                 onPressed: () => Navigator.pop(ctx, 'retry'),
@@ -478,7 +498,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                 key: TestIds.gameOverHome,
                 kind: GameOverButtonKind.ghost,
                 icon: Icons.home,
-                label: 'Home (Esc)',
+                label: plainOnRemote('Home (Esc)'),
                 fontSize: _kSmallFont,
                 padding: _kSmallPadding,
                 onPressed: () => Navigator.pop(ctx, 'home'),
@@ -563,11 +583,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                         ? CrossAxisAlignment.end
                         : CrossAxisAlignment.start,
                     children: [
-                      IconButton.filledTonal(
-                        key: TestIds.gameBack,
-                        icon: const Icon(Icons.chevron_left),
-                        onPressed: _pause,
-                      ),
+                      if (!RemoteControl.on)
+                        IconButton.filledTonal(
+                          key: TestIds.gameBack,
+                          icon: const Icon(Icons.chevron_left),
+                          onPressed: _pause,
+                        ),
                       const SizedBox(height: 8),
                       _Meter(pips: run.meter),
                     ],
@@ -585,16 +606,17 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
-                Positioned(
-                  top: 8,
-                  left: left ? 8 : null,
-                  right: left ? null : 8,
-                  child: IconButton.filledTonal(
-                    key: TestIds.gamePause,
-                    icon: const Icon(Icons.pause),
-                    onPressed: _pause,
+                if (!RemoteControl.on)
+                  Positioned(
+                    top: 8,
+                    left: left ? 8 : null,
+                    right: left ? null : 8,
+                    child: IconButton.filledTonal(
+                      key: TestIds.gamePause,
+                      icon: const Icon(Icons.pause),
+                      onPressed: _pause,
+                    ),
                   ),
-                ),
                 Positioned(
                   bottom: 28,
                   left: left ? 20 : null,
@@ -617,11 +639,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                       key: TestIds.gameReady,
                       behavior: HitTestBehavior.opaque,
                       onTap: game.tap,
-                      child: const Padding(
-                        padding: EdgeInsets.all(32),
+                      child: Padding(
+                        padding: const EdgeInsets.all(32),
                         child: Text(
-                          'TAP TO FLAP',
-                          style: TextStyle(
+                          RemoteControl.on ? 'PRESS OK TO FLAP' : 'TAP TO FLAP',
+                          style: const TextStyle(
                             color: Colors.white70,
                             fontSize: 22,
                             letterSpacing: 4,

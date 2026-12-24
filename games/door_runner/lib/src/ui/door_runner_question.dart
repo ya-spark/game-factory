@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:game_core/kit/keys/keys.dart';
+import 'package:game_core/kit/remote/remote_control.dart';
 
 import '../door_runner_ids.dart';
 import 'door_runner_style.dart';
@@ -86,7 +87,9 @@ class DoorRunnerQuestionChip extends StatelessWidget {
                       ),
                       if (onOpen != null)
                         Text(
-                          'Tap to see the answers',
+                          RemoteControl.on
+                              ? 'OK to see the answers'
+                              : 'Tap to see the answers',
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.65),
                             fontSize: 12,
@@ -147,6 +150,7 @@ Future<int?> showDoorRunnerQuestionDialog(
     context: context,
     barrierColor: const Color(0xCC0B0626),
     builder: (ctx) => GameKeyboard(
+      remoteButtons: true,
       // 1 to 4 answer, Esc, Space, Enter or B go back to the game, Q reads (B-09: every button has its key).
       onInput: (i) {
         if (i.repeat) return;
@@ -220,46 +224,48 @@ Future<int?> showDoorRunnerQuestionDialog(
                   for (var i = 0; i < answers.length; i++)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
-                      child: DrButton(
-                        key: DoorRunnerIds.answer(i),
-                        height: 58,
-                        colors: i.isEven
-                            ? const [Color(0xFF5AB8FF), Color(0xFF3F7BFF)]
-                            : const [Color(0xFFA98BFF), Color(0xFF7A55F0)],
-                        onPressed: () => Navigator.of(ctx).pop(i),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            if (keyHintsVisible(context)) ...[
-                              Container(
-                                width: 30,
-                                height: 30,
-                                alignment: Alignment.center,
-                                decoration: const BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Color(0x33FFFFFF),
+                      child: RemoteFirst(
+                        child: DrButton(
+                          key: DoorRunnerIds.answer(i),
+                          height: 58,
+                          colors: i.isEven
+                              ? const [Color(0xFF5AB8FF), Color(0xFF3F7BFF)]
+                              : const [Color(0xFFA98BFF), Color(0xFF7A55F0)],
+                          onPressed: () => Navigator.of(ctx).pop(i),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              if (keyHintsVisible(context)) ...[
+                                Container(
+                                  width: 30,
+                                  height: 30,
+                                  alignment: Alignment.center,
+                                  decoration: const BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: Color(0x33FFFFFF),
+                                  ),
+                                  child: Text(
+                                    '${i + 1}',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
                                 ),
+                                const SizedBox(width: 12),
+                              ],
+                              Flexible(
                                 child: Text(
-                                  '${i + 1}',
+                                  answers[i],
                                   style: const TextStyle(
                                     color: Colors.white,
+                                    fontSize: 22,
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 12),
                             ],
-                            Flexible(
-                              child: Text(
-                                answers[i],
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                     ),

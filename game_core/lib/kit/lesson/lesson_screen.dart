@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../engine/content/lesson.dart';
+import '../remote/remote_control.dart';
 import 'lesson_diagram.dart';
 import 'lesson_ids.dart';
 
@@ -111,50 +112,51 @@ class _LessonScreenState extends State<LessonScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final page = Scaffold(
+      key: LessonIds.screen,
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final wide =
+                box.maxWidth >= 700 ||
+                (box.maxWidth > box.maxHeight * 1.15 && box.maxWidth >= 560);
+            final textScale = MediaQuery.textScalerOf(context).scale(1);
+            return Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 920),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: box.maxWidth < 420 ? 16 : 20,
+                  ),
+                  child: Column(
+                    children: [
+                      _topRow(theme),
+                      Expanded(
+                        child: wide
+                            ? _wideCard(theme, box, textScale)
+                            : _phoneCard(theme, box),
+                      ),
+                      if (!wide) _buttons(theme),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    // On a TV the arrows move between the buttons (and scroll the text); OK goes on.
+    if (RemoteControl.on) {
+      return RemoteButtons(step: (_i, _stepsShown(_i)), child: page);
+    }
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.arrowRight): _main,
         const SingleActivator(LogicalKeyboardKey.arrowLeft): _back,
       },
-      child: Focus(
-        autofocus: true,
-        child: Scaffold(
-          key: LessonIds.screen,
-          body: SafeArea(
-            child: LayoutBuilder(
-              builder: (context, box) {
-                final wide =
-                    box.maxWidth >= 700 ||
-                    (box.maxWidth > box.maxHeight * 1.15 &&
-                        box.maxWidth >= 560);
-                final textScale = MediaQuery.textScalerOf(context).scale(1);
-                return Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 920),
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: box.maxWidth < 420 ? 16 : 20,
-                      ),
-                      child: Column(
-                        children: [
-                          _topRow(theme),
-                          Expanded(
-                            child: wide
-                                ? _wideCard(theme, box, textScale)
-                                : _phoneCard(theme, box),
-                          ),
-                          if (!wide) _buttons(theme),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
-      ),
+      child: Focus(autofocus: true, child: page),
     );
   }
 
@@ -163,7 +165,7 @@ class _LessonScreenState extends State<LessonScreen> {
       height: 48,
       child: Row(
         children: [
-          if (widget.onBack != null)
+          if (widget.onBack != null && !RemoteControl.on)
             IconButton(
               tooltip: 'Back',
               icon: const Icon(Icons.arrow_back),

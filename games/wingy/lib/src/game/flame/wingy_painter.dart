@@ -153,14 +153,17 @@ class WingyPainter {
     }
     canvas.translate(ox + sx * s, oy + sy * s);
     canvas.scale(s);
-    _parallax(canvas, size, s, ox, oy);
+    // The world is 360 wide in the middle; the scenery goes on to both edges of a wider screen.
+    final left = min(-60.0, -ox / s - 20);
+    final right = max(440.0, 360 + ox / s + 20);
+    _parallax(canvas, left, right);
     for (final p in run.pairs) {
       _spires(canvas, p);
     }
     for (final p in run.pairs) {
       if (p.hasOrb && !p.orbCollected) _orb(canvas, p.x, p.centerY);
     }
-    _ground(canvas);
+    _ground(canvas, left, right);
     for (final b in bursts) {
       _burst(canvas, b);
     }
@@ -193,16 +196,16 @@ class WingyPainter {
     }
   }
 
-  void _parallax(Canvas canvas, Size size, double s, double ox, double oy) {
+  void _parallax(Canvas canvas, double left, double right) {
     // Far ridge, mid mist band, near floating rocks (positions loop with scrollX).
     final far = Paint()..color = const Color(0x553A2373);
-    final ridge = Path()..moveTo(-60, 584);
+    final ridge = Path()..moveTo(left, 584);
     final fo = scrollX * 0.08;
-    for (double x = -60; x <= 440; x += 20) {
+    for (var x = left; x <= right; x += 20) {
       ridge.lineTo(x, 500 - 40 * sin((x + fo) / 55) - 22 * sin((x + fo) / 23));
     }
     ridge
-      ..lineTo(440, 584)
+      ..lineTo(right, 584)
       ..close();
     canvas.drawPath(ridge, far);
     final mist = Paint()
@@ -210,7 +213,7 @@ class WingyPainter {
         const Color(0x00B79CFF),
         const Color(0x30B79CFF),
       ]);
-    canvas.drawRect(const Rect.fromLTWH(-60, 430, 520, 120), mist);
+    canvas.drawRect(Rect.fromLTRB(left, 430, right + 20, 550), mist);
     final rock = Paint()..color = const Color(0x66231552);
     final no = scrollX * 0.3;
     for (var i = 0; i < 5; i++) {
@@ -227,15 +230,15 @@ class WingyPainter {
     }
   }
 
-  void _ground(Canvas canvas) {
+  void _ground(Canvas canvas, double left, double right) {
     final g = Paint()
       ..shader = Gradient.linear(const Offset(0, 584), const Offset(0, 640), [
         const Color(0xFF1B2B2A),
         const Color(0xFF0B1413),
       ]);
-    canvas.drawRect(const Rect.fromLTWH(-80, 584, 520, 60), g);
+    canvas.drawRect(Rect.fromLTRB(left - 20, 584, right, 644), g);
     canvas.drawRect(
-      const Rect.fromLTWH(-80, 584, 520, 3),
+      Rect.fromLTRB(left - 20, 584, right, 587),
       Paint()..color = const Color(0xFF3FA37A),
     );
     final glow = Paint();

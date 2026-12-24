@@ -26,7 +26,7 @@ class StackTowerScreen extends StatelessWidget {
       id: _g,
       title: 'Stack tower',
       howTo:
-          'Tap to drop the sliding block on the tower. Any overhang is cut '
+          '${forRemote('Tap', 'Press OK')} to drop the sliding block on the tower. Any overhang is cut '
           'off, so the tower gets narrower. A perfect drop keeps the width and '
           'builds a streak bonus. The tower speeds up as it grows.',
       starScores: stackStarScores,
@@ -165,17 +165,21 @@ class _StackPlayState extends State<_StackPlay>
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: FilledButton(
-            key: MindIds.arcade(_g, 'drop'),
-            onPressed: _drop,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-              child: Text(withKey('Drop', 'Enter / ↑ / ↓')),
+        if (!RemoteControl.on)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: FilledButton(
+              key: MindIds.arcade(_g, 'drop'),
+              onPressed: _drop,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 8,
+                ),
+                child: Text(withKey('Drop', 'Enter / ↑ / ↓')),
+              ),
             ),
           ),
-        ),
       ],
     );
   }

@@ -77,10 +77,13 @@ class _TugOfWarScreenState extends State<TugOfWarScreen> {
 
   bool _showHead(BuildContext context) =>
       widget.offerHeadToHead &&
+      !RemoteControl.on &&
       WindowClass.ofContext(context) != WindowClass.compact;
 
   /// The start screen's extras: Head to head (this package) and the container's sibling button.
   Widget? _extras(BuildContext context) {
+    // One player on a TV: no head to head, no sibling game.
+    if (RemoteControl.on) return null;
     final sibling = widget.introExtra?.call(context);
     final head = _showHead(context)
         ? OutlinedButton(
@@ -168,7 +171,7 @@ class _TugField extends StatelessWidget {
     final theme = Theme.of(context);
     final f = field;
     final end = run.lastEnd;
-    return SingleChildScrollView(
+    return ScrollOrFit(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
         children: [
@@ -261,22 +264,24 @@ class _TugField extends StatelessWidget {
               width: shownRight ? 3 : 2,
             ),
           ),
-          child: InkWell(
-            key: GameIds.mgChoice(f.gameId, i),
-            borderRadius: BorderRadius.circular(12),
-            onTap: enabled ? () => f.onPick(i) : null,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 56),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Center(
-                  child: ChoiceLabel(
-                    index: i,
-                    child: Text(
-                      o.label,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.titleMedium
-                          ?.copyWith(color: fg, fontWeight: FontWeight.bold),
+          child: RemoteFirst(
+            child: InkWell(
+              key: GameIds.mgChoice(f.gameId, i),
+              borderRadius: BorderRadius.circular(12),
+              onTap: enabled ? () => f.onPick(i) : null,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 56),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Center(
+                    child: ChoiceLabel(
+                      index: i,
+                      child: Text(
+                        o.label,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(color: fg, fontWeight: FontWeight.bold),
+                      ),
                     ),
                   ),
                 ),

@@ -429,6 +429,8 @@ class _JudgeBotScreenState extends State<JudgeBotScreen>
       body: SafeArea(
         child: GameKeyboard(
           onInput: _onInput,
+          remoteButtons: _phase != _Phase.play,
+          remoteStep: _phase,
           shortcuts: {
             LogicalKeyboardKey.keyL: widget.onExit,
             LogicalKeyboardKey.keyP: _togglePause,
@@ -451,7 +453,7 @@ class _JudgeBotScreenState extends State<JudgeBotScreen>
                         _Phase.play => _play(context),
                         _Phase.results => _results(context),
                       },
-                      _overlayButtons(context),
+                      if (!RemoteControl.on) _overlayButtons(context),
                       if (_paused)
                         PauseOverlay(
                           overlayKey: GameIds.mgPaused(_g),
@@ -459,6 +461,19 @@ class _JudgeBotScreenState extends State<JudgeBotScreen>
                           onResume: _togglePause,
                           onLeave: widget.onExit,
                           leaveKey: GameIds.mgLeave(_g),
+                          remoteOptions: [
+                            RemoteOption(
+                              'How to play',
+                              _showHow,
+                              icon: Icons.help_outline,
+                            ),
+                            if (_reader != null)
+                              RemoteOption(
+                                'Read it to me',
+                                _read,
+                                icon: Icons.volume_up,
+                              ),
+                          ],
                           resumeKeyName: 'P / Esc / Space',
                         ),
                     ],
@@ -685,7 +700,10 @@ class _JudgeBotScreenState extends State<JudgeBotScreen>
                       border: Border.all(color: judgeInk, width: 3),
                     ),
                     child: Text(
-                      judgeBotHowTo,
+                      forRemote(
+                        judgeBotHowTo,
+                        'I read a ticket. You say TRUE or FALSE: choose a lamp and press OK.',
+                      ),
                       key: JudgeBotIds.introHeading(_g),
                       style: theme.textTheme.titleMedium?.copyWith(
                         color: judgeInk,
@@ -728,7 +746,7 @@ class _JudgeBotScreenState extends State<JudgeBotScreen>
                   TextButton(
                     key: JudgeBotIds.howToButton(_g),
                     onPressed: _showHow,
-                    child: const Text('How to play (H)'),
+                    child: Text(plainOnRemote('How to play (H)')),
                   ),
                 ],
               ),
@@ -1235,7 +1253,9 @@ class _JudgeBotScreenState extends State<JudgeBotScreen>
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Text(
-            _keyed
+            RemoteControl.on
+                ? 'Is it TRUE or FALSE? Choose a lamp and press OK.'
+                : _keyed
                 ? 'Judge it: press Enter or Space on the lamp, or T or F.'
                 : 'Is it TRUE or FALSE? Press T or F, or tap a lamp.',
             style: theme.textTheme.bodyMedium,
@@ -1443,29 +1463,30 @@ class _LampState extends State<_Lamp> {
                     ),
                   ),
                 ),
-                Positioned(
-                  left: 8,
-                  top: 6,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: judgeInk, width: 1.5),
-                    ),
-                    child: Text(
-                      widget.keyCap,
-                      style: const TextStyle(
-                        color: judgeInk,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13,
+                if (!RemoteControl.on)
+                  Positioned(
+                    left: 8,
+                    top: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: judgeInk, width: 1.5),
+                      ),
+                      child: Text(
+                        widget.keyCap,
+                        style: const TextStyle(
+                          color: judgeInk,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                   ),
-                ),
               ],
             ),
           ),
@@ -1497,7 +1518,7 @@ class _MiniLamp extends StatelessWidget {
           Icon(icon, color: Colors.white, size: 18),
           const SizedBox(width: 4),
           Text(
-            '$label ($keyCap)',
+            plainOnRemote('$label ($keyCap)'),
             style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w800,
@@ -1563,8 +1584,9 @@ class _HowToDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final how = HowToPlayCatalogue.forGame(judgeBotId);
-    void close() => Navigator.of(context).pop();
+    if (RemoteControl.on) {
+      return RemoteButtons(child: _dialog(context));
+    }
     return Focus(
       autofocus: true,
       onKeyEvent: (_, e) {
@@ -1573,33 +1595,38 @@ class _HowToDialog extends StatelessWidget {
         if (k == LogicalKeyboardKey.enter ||
             k == LogicalKeyboardKey.space ||
             k == LogicalKeyboardKey.escape) {
-          close();
+          Navigator.of(context).pop();
           return KeyEventResult.handled;
         }
         return KeyEventResult.ignored;
       },
-      child: AlertDialog(
-        key: JudgeBotIds.howTo(judgeBotId),
-        title: const Text('How to play Judge bot'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final r in how?.rules ?? const <String>[]) Text('• $r'),
-              const SizedBox(height: 8),
-              for (final t in how?.tips ?? const <String>[]) Text('Tip: $t'),
-            ],
-          ),
+      child: _dialog(context),
+    );
+  }
+
+  Widget _dialog(BuildContext context) {
+    final how = HowToPlayCatalogue.forGame(judgeBotId);
+    return AlertDialog(
+      key: JudgeBotIds.howTo(judgeBotId),
+      title: const Text('How to play Judge bot'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final r in how?.rules ?? const <String>[]) Text('• $r'),
+            const SizedBox(height: 8),
+            for (final t in how?.tips ?? const <String>[]) Text('Tip: $t'),
+          ],
         ),
-        actions: [
-          TextButton(
-            key: JudgeBotIds.howToClose(judgeBotId),
-            onPressed: close,
-            child: const Text('Close (Enter / Space / Esc)'),
-          ),
-        ],
       ),
+      actions: [
+        TextButton(
+          key: JudgeBotIds.howToClose(judgeBotId),
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(withKey('Close', 'Enter / Space / Esc')),
+        ),
+      ],
     );
   }
 }

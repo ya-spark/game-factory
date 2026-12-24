@@ -302,25 +302,40 @@ class _MahjongScreenState extends State<MahjongScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Mahjong solitaire'),
-        leadingWidth: KeyedBackButton.width,
-        leading: KeyedBackButton(
-          key: MindIds.calmControl(_g, 'back'),
-          onPressed: () {
-            if (widget.daily != null) {
-              _leaveDaily();
-            } else if (_phase == _Phase.play) {
-              setState(() => _phase = _Phase.menu);
-            } else {
-              Navigator.of(context).maybePop();
-            }
-          },
-        ),
-      ),
+      appBar: RemoteControl.on
+          ? null
+          : AppBar(
+              title: const Text('Mahjong solitaire'),
+              leadingWidth: KeyedBackButton.width,
+              leading: KeyedBackButton(
+                key: MindIds.calmControl(_g, 'back'),
+                onPressed: () {
+                  if (widget.daily != null) {
+                    _leaveDaily();
+                  } else if (_phase == _Phase.play) {
+                    setState(() => _phase = _Phase.menu);
+                  } else {
+                    Navigator.of(context).maybePop();
+                  }
+                },
+              ),
+            ),
       body: SafeArea(
         child: KeyedBody(
           onInput: _onKey,
+          remoteButtons: _phase != _Phase.play,
+          remoteStep: _phase,
+          remoteMenu: () => [
+            if (_hintsOn)
+              RemoteOption(
+                'Hint',
+                _doHint,
+                icon: Icons.lightbulb_outline,
+                enabled: _game!.canHint,
+              ),
+            RemoteOption('Undo', _doUndo, icon: Icons.undo),
+            RemoteOption('Shuffle', _doShuffle, icon: Icons.shuffle),
+          ],
           shortcuts: {
             LogicalKeyboardKey.keyH: _doHint,
             LogicalKeyboardKey.backspace: _doUndo,
@@ -456,65 +471,66 @@ class _MahjongScreenState extends State<MahjongScreen> {
             padding: const EdgeInsets.all(4),
             child: Text(_message!, key: MindIds.calmControl(_g, 'message')),
           ),
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.center,
-            children: [
-              OutlinedButton(
-                key: MindIds.calmControl(_g, 'undo'),
-                onPressed: g.canUndo
-                    ? () => setState(() {
-                        g.undo();
-                        _selected = null;
-                        _hint = null;
-                      })
-                    : null,
-                child: Text(withKey('Undo', 'Backspace / 2')),
-              ),
-              if (_hintsOn)
+        if (!RemoteControl.on)
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
                 OutlinedButton(
-                  key: MindIds.calmControl(_g, 'hint'),
-                  onPressed: g.canHint
+                  key: MindIds.calmControl(_g, 'undo'),
+                  onPressed: g.canUndo
                       ? () => setState(() {
+                          g.undo();
                           _selected = null;
-                          _hint = g.hint();
-                          _message = _hint == null
-                              ? 'No pairs left. Use Shuffle.'
-                              : null;
+                          _hint = null;
                         })
                       : null,
+                  child: Text(withKey('Undo', 'Backspace / 2')),
+                ),
+                if (_hintsOn)
+                  OutlinedButton(
+                    key: MindIds.calmControl(_g, 'hint'),
+                    onPressed: g.canHint
+                        ? () => setState(() {
+                            _selected = null;
+                            _hint = g.hint();
+                            _message = _hint == null
+                                ? 'No pairs left. Use Shuffle.'
+                                : null;
+                          })
+                        : null,
+                    child: Text(
+                      withKey(
+                        g.hintsLeft == null ? 'Hint' : 'Hint ${g.hintsLeft}',
+                        'H / 1',
+                      ),
+                    ),
+                  ),
+                OutlinedButton(
+                  key: MindIds.calmControl(_g, 'shuffle'),
+                  onPressed: !g.canShuffle
+                      ? null
+                      : () => setState(() {
+                          g.shuffle();
+                          _selected = null;
+                          _hint = null;
+                          _message = 'Tiles shuffled.';
+                        }),
                   child: Text(
                     withKey(
-                      g.hintsLeft == null ? 'Hint' : 'Hint ${g.hintsLeft}',
-                      'H / 1',
+                      g.shufflesLeft == null
+                          ? 'Shuffle'
+                          : 'Shuffle ${g.shufflesLeft}',
+                      '3',
                     ),
                   ),
                 ),
-              OutlinedButton(
-                key: MindIds.calmControl(_g, 'shuffle'),
-                onPressed: !g.canShuffle
-                    ? null
-                    : () => setState(() {
-                        g.shuffle();
-                        _selected = null;
-                        _hint = null;
-                        _message = 'Tiles shuffled.';
-                      }),
-                child: Text(
-                  withKey(
-                    g.shufflesLeft == null
-                        ? 'Shuffle'
-                        : 'Shuffle ${g.shufflesLeft}',
-                    '3',
-                  ),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
       ],
     );
   }

@@ -356,25 +356,57 @@ class _SolitaireScreenState extends State<SolitaireScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Solitaire'),
-        leadingWidth: KeyedBackButton.width,
-        leading: KeyedBackButton(
-          key: MindIds.calmControl(_g, 'back'),
-          onPressed: () {
-            if (widget.daily != null) {
-              _leaveDaily();
-            } else if (_phase == _Phase.play) {
-              setState(() => _phase = _Phase.menu);
-            } else {
-              Navigator.of(context).maybePop();
-            }
-          },
-        ),
-      ),
+      appBar: RemoteControl.on
+          ? null
+          : AppBar(
+              title: const Text('Solitaire'),
+              leadingWidth: KeyedBackButton.width,
+              leading: KeyedBackButton(
+                key: MindIds.calmControl(_g, 'back'),
+                onPressed: () {
+                  if (widget.daily != null) {
+                    _leaveDaily();
+                  } else if (_phase == _Phase.play) {
+                    setState(() => _phase = _Phase.menu);
+                  } else {
+                    Navigator.of(context).maybePop();
+                  }
+                },
+              ),
+            ),
       body: SafeArea(
         child: KeyedBody(
           onInput: _onKey,
+          remoteButtons: _phase != _Phase.play,
+          remoteStep: _phase,
+          remoteMenu: () => [
+            if (_hintsOn)
+              RemoteOption(
+                'Hint',
+                _takeHint,
+                icon: Icons.lightbulb_outline,
+                enabled: !_auto,
+              ),
+            RemoteOption(
+              'Undo',
+              _undoKey,
+              icon: Icons.undo,
+              enabled: _game!.canUndo && !_auto,
+            ),
+            if (_game!.state.canAutoComplete)
+              RemoteOption(
+                'Finish for me',
+                _autoComplete,
+                icon: Icons.done_all,
+                enabled: !_auto,
+              ),
+            RemoteOption(
+              'New deal',
+              _start,
+              icon: Icons.replay,
+              enabled: !_auto,
+            ),
+          ],
           shortcuts: _shortcuts,
           extraHints: switch (_phase) {
             _Phase.menu => const [('← →', 'level')],
@@ -529,7 +561,7 @@ class _SolitaireScreenState extends State<SolitaireScreen> {
         final w = min(box.maxWidth, 640.0);
         final cw = (w - gap * 8) / 7;
         final ch = cw * 1.4;
-        return SingleChildScrollView(
+        return ScrollOrFit(
           padding: const EdgeInsets.symmetric(horizontal: gap, vertical: 8),
           child: Center(
             child: SizedBox(
@@ -549,27 +581,31 @@ class _SolitaireScreenState extends State<SolitaireScreen> {
                         ),
                         Text('Moves ${s.moves}'),
                       ],
-                      OutlinedButton(
-                        key: MindIds.calmControl(_g, 'undo'),
-                        onPressed: g.canUndo && !_auto
-                            ? () {
-                                g.undo();
-                                setState(() {});
-                              }
-                            : null,
-                        child: Text(withKey('Undo', 'Backspace / 2')),
-                      ),
-                      OutlinedButton(
-                        key: MindIds.calmControl(_g, 'new'),
-                        onPressed: _auto ? null : _start,
-                        child: Text(
-                          withKey(
-                            widget.daily != null ? 'Restart' : 'New deal',
-                            'N',
+                      if (!RemoteControl.on)
+                        OutlinedButton(
+                          key: MindIds.calmControl(_g, 'undo'),
+                          onPressed: g.canUndo && !_auto
+                              ? () {
+                                  g.undo();
+                                  setState(() {});
+                                }
+                              : null,
+                          child: Text(withKey('Undo', 'Backspace / 2')),
+                        ),
+                      if (!RemoteControl.on)
+                        OutlinedButton(
+                          key: MindIds.calmControl(_g, 'new'),
+                          onPressed: _auto ? null : _start,
+                          child: Text(
+                            withKey(
+                              widget.daily != null ? 'Restart' : 'New deal',
+                              'N',
+                            ),
                           ),
                         ),
-                      ),
-                      if (_hintsOn && (zen || g.hintLimit > 0))
+                      if (_hintsOn &&
+                          (zen || g.hintLimit > 0) &&
+                          !RemoteControl.on)
                         OutlinedButton(
                           key: MindIds.calmControl(_g, 'hint'),
                           onPressed: g.canHint && !_auto ? _takeHint : null,
@@ -582,7 +618,7 @@ class _SolitaireScreenState extends State<SolitaireScreen> {
                             ),
                           ),
                         ),
-                      if (s.canAutoComplete)
+                      if (s.canAutoComplete && !RemoteControl.on)
                         FilledButton(
                           key: MindIds.calmControl(_g, 'auto'),
                           onPressed: _autoComplete,

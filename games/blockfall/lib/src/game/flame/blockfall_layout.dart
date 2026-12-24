@@ -5,7 +5,15 @@ import 'dart:math';
 /// [BlockfallLayout] sizes the middle band of the game screen (a strip of HOLD / LEVEL / GOAL /
 /// NEXT boxes above the well); [WellGeometry] maps well cells to pixels inside the Flame canvas.
 class BlockfallLayout {
-  BlockfallLayout(this.width, this.height) {
+  BlockfallLayout(this.width, this.height, {this.sideHud = false}) {
+    if (sideHud) {
+      // A TV: wide and low. The well takes the whole height, the boxes stand on both sides of it.
+      gap = 10;
+      boxWidth = 96;
+      hudHeight = 84;
+      cell = max(4.0, (height - 2 * pad) / rows);
+      return;
+    }
     gap = max(4.0, width * 0.02);
     boxWidth = (width - gap * (hudBoxes + 1)) / hudBoxes;
     hudHeight = (boxWidth * 1.05).clamp(44.0, 72.0);
@@ -24,6 +32,7 @@ class BlockfallLayout {
 
   final double width;
   final double height;
+  final bool sideHud;
 
   /// HOLD, LEVEL, GOAL and three NEXT boxes share the strip above the well.
   static const int hudBoxes = 6;

@@ -10,6 +10,7 @@ import '../kit/results/round_results.dart';
 import '../kit/game_parts.dart';
 import '../kit/keys/keys.dart';
 import '../kit/layout/game_chrome.dart';
+import '../kit/remote/remote_control.dart';
 import 'mind_ids.dart';
 import 'run_report.dart';
 
@@ -229,23 +230,28 @@ class _ArcadeFrameState extends State<ArcadeFrame> {
   Widget build(BuildContext context) {
     final wide = keyHintsFit(context);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.title),
-        leading: BackButton(
-          key: MindIds.arcade(widget.id, 'back'),
-          onPressed: () {
-            if (_phase == _Phase.play) {
-              _toMenu();
-            } else {
-              Navigator.of(context).maybePop();
-            }
-          },
-        ),
-      ),
+      // On a TV the whole height is the game's, and Back does what the arrow does.
+      appBar: RemoteControl.on
+          ? null
+          : AppBar(
+              title: Text(widget.title),
+              leading: BackButton(
+                key: MindIds.arcade(widget.id, 'back'),
+                onPressed: () {
+                  if (_phase == _Phase.play) {
+                    _toMenu();
+                  } else {
+                    Navigator.of(context).maybePop();
+                  }
+                },
+              ),
+            ),
       body: SafeArea(
         child: GameKeyboard(
           onInput: _onInput,
           onRelease: _onRelease,
+          remoteButtons: _phase != _Phase.play,
+          remoteStep: _phase,
           // L leaves the round to the menu (the pause screen's Leave shows it); C is Continue on the results.
           shortcuts: {
             LogicalKeyboardKey.keyL: () {

@@ -1,0 +1,6 @@
+# One source of truth for this app. The Android build and the release pipeline read it.
+# No admob and no play_games section: the TV apps have neither.
+app:
+  id: __APP_ID__
+  display_name: "__DISPLAY_NAME__"
+  package_name: __PACKAGE__

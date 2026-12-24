@@ -62,8 +62,8 @@ class _ClozeFixScreenState extends State<ClozeFixScreen> {
       gameId: clozeFixId,
       title: 'Fill the gap',
       howTo:
-          'Read the sentence, then tap the word that fits the gap. For a '
-          'sentence with a mistake, tap the corrected version.',
+          'Read the sentence, then ${forRemote('tap', 'choose')} the word that fits the gap. For a '
+          'sentence with a mistake, ${forRemote('tap', 'choose')} the corrected version.',
       session: widget.session,
       level: widget.level,
       secondsPerQuestion: widget.study ? 0 : st.secondsPerQuestion,
@@ -94,7 +94,7 @@ class _OptionList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pal = MiniGamePalette(context);
-    return SingleChildScrollView(
+    return ScrollOrFit(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -137,22 +137,24 @@ class _OptionList extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(color: pal.border, width: shownRight ? 3 : 1),
         ),
-        child: InkWell(
-          key: GameIds.mgChoice(f.gameId, i),
-          borderRadius: BorderRadius.circular(16),
-          onTap: enabled ? () => f.onPick(i) : null,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 64),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Center(
-                child: ChoiceLabel(
-                  index: i,
-                  child: Text(
-                    o.label,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleLarge
-                        ?.copyWith(color: fg, fontWeight: FontWeight.bold),
+        child: RemoteFirst(
+          child: InkWell(
+            key: GameIds.mgChoice(f.gameId, i),
+            borderRadius: BorderRadius.circular(16),
+            onTap: enabled ? () => f.onPick(i) : null,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 64),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Center(
+                  child: ChoiceLabel(
+                    index: i,
+                    child: Text(
+                      o.label,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleLarge
+                          ?.copyWith(color: fg, fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ),
               ),

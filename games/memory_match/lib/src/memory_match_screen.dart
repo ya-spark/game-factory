@@ -203,6 +203,7 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen>
   /// The 1 player / 2 players switch shows before the first card is turned (keys 1 and 2 pick it).
   bool get _toggleShown =>
       widget.offerTwoPlayers &&
+      !RemoteControl.on &&
       !_study &&
       !_started &&
       _s.index == 0 &&
@@ -272,10 +273,7 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen>
           _flip(b, _cursor);
         }
       case GameAction.question:
-        final item = _s.items[_s.index];
-        final prompt =
-            (item.item.json['prompt'] as String?) ?? 'Find the pairs.';
-        _reader?.read(prompt, audioRef: item.item.audio);
+        _readPrompt();
       default:
         break;
     }
@@ -291,6 +289,12 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen>
         }
       });
     }
+  }
+
+  void _readPrompt() {
+    final item = _s.items[_s.index];
+    final prompt = (item.item.json['prompt'] as String?) ?? 'Find the pairs.';
+    _reader?.read(prompt, audioRef: item.item.audio);
   }
 
   @override
@@ -312,26 +316,33 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen>
     final wide = keyHintsFit(context);
     return Scaffold(
       key: MemoryMatchIds.matchScreen,
+      backgroundColor: RemoteControl.on ? MatchPalette.night : null,
       body: SafeArea(
         child: GameKeyboard(
           onInput: _onInput,
+          remoteButtons: done,
           // L leaves from anywhere (the Leave buttons show it).
           shortcuts: {LogicalKeyboardKey.keyL: widget.onExit},
           child: GameFrame(
             // No ad beside the cards while a board is being played.
             showAds: done,
             phoneBanner: null,
+            maxWidth: RemoteControl.on ? double.infinity : 780,
+            padding: RemoteControl.on
+                ? EdgeInsets.zero
+                : const EdgeInsets.all(12),
             child: Column(
               children: [
                 // No title bar: exit and pause are small controls over the game (R2).
-                GameTopBar(
-                  title: title,
-                  onExit: widget.onExit,
-                  exitKey: MemoryMatchIds.matchExit,
-                  onPause: done || answered ? null : _togglePause,
-                  pauseKey: MemoryMatchIds.matchPause,
-                  paused: _paused,
-                ),
+                if (!RemoteControl.on)
+                  GameTopBar(
+                    title: title,
+                    onExit: widget.onExit,
+                    exitKey: MemoryMatchIds.matchExit,
+                    onPause: done || answered ? null : _togglePause,
+                    pauseKey: MemoryMatchIds.matchPause,
+                    paused: _paused,
+                  ),
                 Expanded(
                   child: DecoratedBox(
                     decoration: const BoxDecoration(
@@ -357,6 +368,14 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen>
                             onResume: _togglePause,
                             onLeave: widget.onExit,
                             leaveKey: MemoryMatchIds.matchLeave,
+                            remoteOptions: [
+                              if (_reader != null)
+                                RemoteOption(
+                                  'Read it to me',
+                                  _readPrompt,
+                                  icon: Icons.volume_up,
+                                ),
+                            ],
                           ),
                       ],
                     ),
@@ -366,6 +385,9 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen>
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: KeyHints(
+                      style: RemoteControl.on
+                          ? const TextStyle(color: Colors.white)
+                          : null,
                       spaceGoesOn: done || _result != null,
                       actions: [
                         if (!done) ...[
@@ -460,7 +482,7 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen>
     final allowed = per == null ? 0 : (per * b.pairCount).floor();
     final hearts = max(0, allowed - b.misses);
     final found = b.matched.length ~/ 2;
-    return SingleChildScrollView(
+    return ScrollOrFit(
       padding: EdgeInsets.all(short ? 8 : 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

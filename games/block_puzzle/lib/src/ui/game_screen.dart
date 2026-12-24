@@ -9,6 +9,7 @@ import 'package:game_core/kit/keys/keys.dart';
 import '../host/ad_service.dart';
 
 import 'package:game_core/kit/audio/audio.dart' hide ambienceTracks;
+import 'package:game_core/kit/remote/remote_control.dart';
 
 import '../core/audio/block_puzzle_audio.dart';
 import '../host/profile_store.dart';
@@ -189,38 +190,42 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     }
     _pauseOpen = true;
     _audio.pauseAmbience();
-    final exit = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      // A dialog is a new route: it needs its own keyboard (B-09). Enter, Space and Esc resume, L exits.
-      builder: (ctx) => GameKeyboard(
-        onInput: (i) {
-          if (i.repeat) return;
-          if (i.action == GameAction.action ||
-              i.action == GameAction.pause ||
-              i.action == GameAction.exit) {
-            Navigator.pop(ctx, false);
-          }
-        },
-        shortcuts: {LogicalKeyboardKey.keyL: () => Navigator.pop(ctx, true)},
-        child: AlertDialog(
-          title: const Text('Paused'),
-          actions: [
-            TextButton(
-              key: TestIds.gamePauseQuit,
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(withKey('Exit', 'L')),
+    final exit = RemoteControl.on
+        ? await showRemotePause(context, options: _remoteBoosts(game))
+        : await showDialog<bool>(
+            context: context,
+            barrierDismissible: false,
+            // A dialog is a new route: it needs its own keyboard (B-09). Enter, Space and Esc resume, L exits.
+            builder: (ctx) => GameKeyboard(
+              onInput: (i) {
+                if (i.repeat) return;
+                if (i.action == GameAction.action ||
+                    i.action == GameAction.pause ||
+                    i.action == GameAction.exit) {
+                  Navigator.pop(ctx, false);
+                }
+              },
+              shortcuts: {
+                LogicalKeyboardKey.keyL: () => Navigator.pop(ctx, true),
+              },
+              child: AlertDialog(
+                title: const Text('Paused'),
+                actions: [
+                  TextButton(
+                    key: TestIds.gamePauseQuit,
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: Text(withKey('Exit', 'L')),
+                  ),
+                  FilledButton(
+                    key: TestIds.gamePauseResume,
+                    autofocus: true,
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: Text(withKey('Resume', 'Enter / Space / Esc')),
+                  ),
+                ],
+              ),
             ),
-            FilledButton(
-              key: TestIds.gamePauseResume,
-              autofocus: true,
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(withKey('Resume', 'Enter / Space / Esc')),
-            ),
-          ],
-        ),
-      ),
-    );
+          );
     _pauseOpen = false;
     if (!mounted) return;
     if (exit ?? false) {
@@ -238,12 +243,83 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     LogicalKeyboardKey.digit8,
   ];
 
+  /// TV remote: the boosts are in the pause menu; one that is out of stock is bought with coins on the spot.
+  List<RemoteOption> _remoteBoosts(BlockPuzzleGame game) {
+    final s = BlockPuzzleServicesScope.of(context);
+    return [
+      for (final def in Boosts.all)
+        RemoteOption(
+          s.profile.itemCount(def.key) > 0
+              ? '${def.name} × ${s.profile.itemCount(def.key)}'
+              : '${def.name} (${def.price} coins)',
+          () async {
+            if (s.profile.itemCount(def.key) <= 0 &&
+                !await s.profile.buyItem(def.key)) {
+              return;
+            }
+            if (mounted) await _onBoostTap(s, game, def);
+          },
+          icon: Icons.bolt,
+          enabled:
+              game.state.canUseBoost(def.id) &&
+              (s.profile.itemCount(def.key) > 0 ||
+                  s.profile.data.coins >= def.price),
+        ),
+    ];
+  }
+
+  /// TV remote: the keys that mean something else there. True when the key was used.
+  bool _remoteKey(BlockPuzzleGame game, GameInput i) {
+    final a = i.action;
+    final (dr, dc) = switch (a) {
+      GameAction.up => (-1, 0),
+      GameAction.down => (1, 0),
+      GameAction.left => (0, -1),
+      GameAction.right => (0, 1),
+      _ => (0, 0),
+    };
+    final moves = dr != 0 || dc != 0;
+    if (game.targeting != null) {
+      // Blast and Hammer: the arrows aim, OK uses it, Back keeps it.
+      final n = game.state.board.size;
+      final at = game.targetCell ?? (n ~/ 2, n ~/ 2);
+      if (moves) {
+        game.targetCell = (
+          (at.$1 + dr).clamp(0, n - 1),
+          (at.$2 + dc).clamp(0, n - 1),
+        );
+        game.onChanged?.call();
+      } else if (a == GameAction.action && !i.repeat) {
+        _useTarget(BlockPuzzleServicesScope.of(context), game, at);
+      } else if (!i.repeat) {
+        game.cancelTargeting();
+      }
+      return true;
+    }
+    if (game.kbTray) {
+      if (dr != 0) {
+        game.kbStep(dr);
+      } else if (dc < 0 || (a == GameAction.action && !i.repeat)) {
+        game.kbUseTray(false);
+      } else {
+        return !moves && a != GameAction.pause && a != GameAction.exit;
+      }
+      return true;
+    }
+    if (dc > 0 && !i.repeat && game.kbAtRight) {
+      game.kbUseTray(true);
+      return true;
+    }
+    return false;
+  }
+
   // ---- keyboard (docs/SPEC.md, Keyboard): arrows move the piece over the board, 1 to 3 pick a tray piece,
   // Enter places it, Space or Esc pause ----
 
   void _onKey(GameInput i) {
     final game = _game;
     if (game == null || _dialogOpen || _pauseOpen) return;
+    if (RemoteControl.on && _remoteKey(game, i)) return;
     final a = i.action;
     switch (a) {
       case GameAction.left:
@@ -300,6 +376,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     switch (def.id) {
       case BoostId.blast || BoostId.hammer:
         game.armTargeting(def.id);
+        if (RemoteControl.on) {
+          final n = game.state.board.size;
+          game.targetCell = (n ~/ 2, n ~/ 2);
+          game.onChanged?.call();
+        }
       case BoostId.shuffle:
         game.cancelTargeting();
         if (game.applyShuffle()) await s.profile.useItem(def.key);
@@ -327,10 +408,17 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     BlockPuzzleGame game,
     Offset p,
   ) async {
+    final cell = game.layout.cellAt(p.dx, p.dy);
+    if (cell != null) await _useTarget(s, game, cell);
+  }
+
+  Future<void> _useTarget(
+    BlockPuzzleServices s,
+    BlockPuzzleGame game,
+    (int, int) cell,
+  ) async {
     final id = game.targeting;
     if (id == null) return;
-    final cell = game.layout.cellAt(p.dx, p.dy);
-    if (cell == null) return;
     final key = id.name;
     if (game.applyTargeted(cell.$1, cell.$2) != null) {
       await s.profile.useItem(key);
@@ -441,6 +529,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       barrierDismissible: false,
       barrierColor: Colors.transparent,
       builder: (ctx) => GameKeyboard(
+        remoteButtons: true,
         // Enter or Space plays again, Esc goes Home; R continues, B shows the best move, S shares (B-09).
         onInput: (i) {
           if (i.repeat) return;
@@ -529,8 +618,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                   key: TestIds.gameOverRevive,
                   kind: GameOverButtonKind.primary,
                   icon: Icons.smart_display,
-                  label:
-                      '$continueLabel · ${game.state.revivesRemaining} left (R)',
+                  label: plainOnRemote(
+                    '$continueLabel · ${game.state.revivesRemaining} left (R)',
+                  ),
                   fontSize: _kLargeFont,
                   padding: _kLargePadding,
                   onPressed: () => Navigator.pop(ctx, 'revive'),
@@ -543,7 +633,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                   ? GameOverButtonKind.secondary
                   : GameOverButtonKind.primary,
               icon: Icons.replay,
-              label: 'Play again (Enter / Space)',
+              label: plainOnRemote('Play again (Enter / Space)'),
               fontSize: game.state.canRevive ? _kSmallFont : _kLargeFont,
               padding: game.state.canRevive ? _kSmallPadding : _kLargePadding,
               onPressed: () => Navigator.pop(ctx, 'retry'),
@@ -552,7 +642,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
               key: TestIds.gameOverHome,
               kind: GameOverButtonKind.ghost,
               icon: Icons.home,
-              label: 'Home (Esc)',
+              label: plainOnRemote('Home (Esc)'),
               fontSize: _kSmallFont,
               padding: _kSmallPadding,
               onPressed: () => Navigator.pop(ctx, 'home'),
@@ -595,6 +685,90 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     }
   }
 
+  /// Back, score, best score and the streak strip. On a TV: score, best, streak, one under the other.
+  List<Widget> _header(BlockPuzzleServices s, BlockPuzzleGame game) => [
+    if (RemoteControl.on) _ScorePill(score: game.state.score),
+    // One compact header row (back, score, best) plus a one-line streak
+    // strip, so the play area below keeps room for the piece tray.
+    Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // Score is centred on the screen, independent of the side buttons.
+          if (!RemoteControl.on) _ScorePill(score: game.state.score),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            textDirection: s.profile.data.leftHanded
+                ? TextDirection.rtl
+                : TextDirection.ltr,
+            children: [
+              if (!RemoteControl.on)
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton.filledTonal(
+                      key: TestIds.gameBack,
+                      tooltip: 'Pause (Esc / Space)',
+                      icon: Icon(
+                        s.profile.data.leftHanded
+                            ? Icons.chevron_right
+                            : Icons.chevron_left,
+                      ),
+                      onPressed: _askPause,
+                    ),
+                    const Text(
+                      'Esc',
+                      style: TextStyle(fontSize: 11, color: Colors.white70),
+                    ),
+                  ],
+                ),
+              if (!RemoteControl.on) const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0x0FFFFFFF),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.star_rounded,
+                      color: Color(0xFFFFC145),
+                      size: 18,
+                    ),
+                    const SizedBox(width: 6),
+                    Builder(
+                      builder: (context) => Text(
+                        '${game.state.bestScore}',
+                        key: TestIds.gameBest,
+                        style: TextStyle(
+                          color: HudColors.of(context).text,
+                          fontWeight: FontWeight.bold,
+                          shadows: HudColors.of(context).shadows,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+    _StreakBar(
+      streak: s.profile.displayStreak,
+      combo: game.state.comboStreak,
+      rushLeft: game.state.rushLeft,
+      showStreak: s.config.streaksEnabled,
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final s = BlockPuzzleServicesScope.of(context);
@@ -614,92 +788,17 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     value: game.theme.id,
                     child: const SizedBox.shrink(),
                   ),
-                  // One compact header row (back, score, best) plus a one-line streak
-                  // strip, so the play area below keeps room for the piece tray.
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        // Score is centred on the screen, independent of the side buttons.
-                        _ScorePill(score: game.state.score),
-                        Row(
-                          textDirection: s.profile.data.leftHanded
-                              ? TextDirection.rtl
-                              : TextDirection.ltr,
-                          children: [
-                            Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton.filledTonal(
-                                  key: TestIds.gameBack,
-                                  tooltip: 'Pause (Esc / Space)',
-                                  icon: Icon(
-                                    s.profile.data.leftHanded
-                                        ? Icons.chevron_right
-                                        : Icons.chevron_left,
-                                  ),
-                                  onPressed: _askPause,
-                                ),
-                                const Text(
-                                  'Esc',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Colors.white70,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const Spacer(),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 7,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0x0FFFFFFF),
-                                borderRadius: BorderRadius.circular(18),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.star_rounded,
-                                    color: Color(0xFFFFC145),
-                                    size: 18,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Builder(
-                                    builder: (context) => Text(
-                                      '${game.state.bestScore}',
-                                      key: TestIds.gameBest,
-                                      style: TextStyle(
-                                        color: HudColors.of(context).text,
-                                        fontWeight: FontWeight.bold,
-                                        shadows: HudColors.of(context).shadows,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  _StreakBar(
-                    streak: s.profile.displayStreak,
-                    combo: game.state.comboStreak,
-                    rushLeft: game.state.rushLeft,
-                    showStreak: s.config.streaksEnabled,
-                  ),
+                  if (!RemoteControl.on) ..._header(s, game),
                   Expanded(
                     child: LayoutBuilder(
                       builder: (context, box) {
                         // Same geometry the game uses: the boost row sits in the free
                         // strip above the board, so the board and tray do not move.
-                        final geo = PuzzleLayout(box.maxWidth, box.maxHeight);
+                        final geo = PuzzleLayout(
+                          box.maxWidth,
+                          box.maxHeight,
+                          sideTray: RemoteControl.on,
+                        );
                         final rowTop = max(
                           0.0,
                           (geo.boardTop - 4 - boostButtonSize) / 2,
@@ -734,33 +833,35 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                       game.targetCell = null,
                                 ),
                               ),
-                            Positioned(
-                              top: rowTop,
-                              left: 0,
-                              right: 0,
-                              child: ListenableBuilder(
-                                listenable: s.profile,
-                                builder: (context, _) => Row(
-                                  key: TestIds.gameItemRow,
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  spacing: 10,
-                                  children: [
-                                    for (final (n, def) in Boosts.all.indexed)
-                                      BoostButton(
-                                        keyName: '${n + 4}',
-                                        def: def,
-                                        count: s.profile.itemCount(def.key),
-                                        armed: armed == def.id,
-                                        enabled:
-                                            game.state.canUseBoost(def.id) &&
-                                            !game.state.isGameOver,
-                                        onTap: () => _onBoostTap(s, game, def),
-                                      ),
-                                  ],
+                            if (!RemoteControl.on)
+                              Positioned(
+                                top: rowTop,
+                                left: 0,
+                                right: 0,
+                                child: ListenableBuilder(
+                                  listenable: s.profile,
+                                  builder: (context, _) => Row(
+                                    key: TestIds.gameItemRow,
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    spacing: 10,
+                                    children: [
+                                      for (final (n, def) in Boosts.all.indexed)
+                                        BoostButton(
+                                          keyName: '${n + 4}',
+                                          def: def,
+                                          count: s.profile.itemCount(def.key),
+                                          armed: armed == def.id,
+                                          enabled:
+                                              game.state.canUseBoost(def.id) &&
+                                              !game.state.isGameOver,
+                                          onTap: () =>
+                                              _onBoostTap(s, game, def),
+                                        ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
-                            if (armed != null)
+                            if (armed != null && !RemoteControl.on)
                               Positioned(
                                 bottom: 2,
                                 left: 0,
@@ -769,6 +870,17 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                   child: TargetChip(
                                     onCancel: game.cancelTargeting,
                                   ),
+                                ),
+                              ),
+                            // A TV is low: score and best stand beside the board, not above it.
+                            if (RemoteControl.on)
+                              Positioned(
+                                left: 24,
+                                top: 8,
+                                width: max(170, geo.boardLeft - 48),
+                                child: Column(
+                                  spacing: 8,
+                                  children: _header(s, game),
                                 ),
                               ),
                           ],
@@ -816,7 +928,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           GameAction.action,
           GameAction.pause,
         ],
-        words: const {GameAction.pick1: 'piece', GameAction.action: 'place'},
+        words: {
+          GameAction.pick1: 'piece',
+          GameAction.action: 'place',
+          if (RemoteControl.on) GameAction.up: 'move, right for the pieces',
+        },
         child: scaffold,
       ),
     );

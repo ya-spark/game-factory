@@ -4,13 +4,14 @@ import 'package:flutter/services.dart';
 import 'game_action.dart';
 import 'game_key_map.dart';
 import 'game_keys_scope.dart';
+import '../remote/remote_control.dart';
 
 /// True when keyboard tips (key names printed on buttons, the key hint line, door and answer numbers) are worth
 /// showing: the window's shorter side is at least 600 dp, so a laptop, desktop or big tablet window. A phone, in
 /// either orientation, web or app, shows none (owner, 19 Dec 2026: no keyboard tips on mobile screens in any game).
 /// The one place the rule lives; the keys themselves keep working everywhere.
 bool keyHintsVisible(BuildContext context) =>
-    keyHintsVisibleFor(MediaQuery.sizeOf(context));
+    !RemoteControl.on && keyHintsVisibleFor(MediaQuery.sizeOf(context));
 
 /// The same rule on a plain [Size] (tests, and code with no context).
 bool keyHintsVisibleFor(Size size) => size.shortestSide >= keyHintsMinShortSide;
@@ -23,7 +24,9 @@ String hintedLabel(BuildContext context, String label, String keys) =>
     keyHintsVisible(context) ? withKey(label, keys) : label;
 
 /// "Next (Space)": the label of a button with the key that presses it (B-09: every button shows its key).
-String withKey(String label, String key) => '$label ($key)';
+/// With a TV remote ([RemoteControl.on]) there is no such key, so the label stays plain.
+String withKey(String label, String key) =>
+    RemoteControl.on ? label : '$label ($key)';
 
 /// The label of a button that an action key presses, with the player's real key ("Start (Enter)").
 /// [alsoSpace]: Space (the shared pause key) goes on too in this state (U2), so both are shown
@@ -109,13 +112,15 @@ class KeyedIconButton extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(icon),
-              const SizedBox(width: 4),
-              Text(
-                keyName,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+              if (!RemoteControl.on) ...[
+                const SizedBox(width: 4),
+                Text(
+                  keyName,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
@@ -169,3 +174,7 @@ bool keyHintsFit(BuildContext context) {
   final size = MediaQuery.sizeOf(context);
   return size.width >= 600 && size.height >= 520;
 }
+
+/// [label] without its key in brackets at the end when a TV remote is used ("Play again (Enter)" reads "Play again").
+String plainOnRemote(String label) =>
+    RemoteControl.on ? label.replaceFirst(RegExp(r' \([^()]*\)$'), '') : label;

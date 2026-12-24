@@ -218,6 +218,8 @@ class _SudokuScreenState extends State<SudokuScreen> {
             setState(() => _selected = cur < 9 ? cur : cur - 9);
           case GameAction.down:
             setState(() => _selected = cur > 71 ? cur : cur + 9);
+          case GameAction.action when !i.repeat && RemoteControl.on:
+            _remoteDigits(cur);
           case GameAction.action when !i.repeat:
             _hint();
           case GameAction.exit when !i.repeat:
@@ -235,6 +237,40 @@ class _SudokuScreenState extends State<SudokuScreen> {
           _leave();
         }
     }
+  }
+
+  /// TV remote: OK on a square opens the numbers beside the board.
+  void _remoteDigits(int cell) {
+    setState(() => _selected = cell);
+    final g = _game!;
+    if (g.isGiven(cell)) {
+      setState(() => _message = 'That number is part of the puzzle.');
+      return;
+    }
+    showRemoteMenu(
+      context,
+      title: _pencil ? 'Notes' : 'Number',
+      columns: 3,
+      width: 84,
+      atSide: true,
+      options: [
+        for (var d = 1; d <= 9; d++) RemoteOption('$d', () => _digit(d)),
+        RemoteOption('Clear', () {
+          if (g.erase(cell)) _afterMove();
+        }),
+        RemoteOption(_pencil ? 'Notes ✓' : 'Notes', () {
+          setState(() => _pencil = !_pencil);
+          _remoteDigits(cell);
+        }),
+        if (_hintsOn) RemoteOption('Hint', _hint),
+      ],
+    );
+  }
+
+  void _undoKey() {
+    if (!_game!.canUndo) return;
+    _game!.undo();
+    _afterMove();
   }
 
   /// Back: the daily leaves, a puzzle goes to the menu, the menu leaves.
@@ -283,10 +319,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
       return KeyEventResult.handled;
     }
     if (k == LogicalKeyboardKey.keyU) {
-      if (_game!.canUndo) {
-        _game!.undo();
-        _afterMove();
-      }
+      _undoKey();
       return KeyEventResult.handled;
     }
     if (k == LogicalKeyboardKey.backspace ||
@@ -396,22 +429,24 @@ class _SudokuScreenState extends State<SudokuScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Sudoku'),
-        leadingWidth: KeyedBackButton.width,
-        leading: KeyedBackButton(
-          key: MindIds.calmControl(_g, 'back'),
-          onPressed: () {
-            if (widget.daily != null) {
-              _leaveDaily();
-            } else if (_phase == _Phase.play) {
-              setState(() => _phase = _Phase.menu);
-            } else {
-              Navigator.of(context).maybePop();
-            }
-          },
-        ),
-      ),
+      appBar: RemoteControl.on
+          ? null
+          : AppBar(
+              title: const Text('Sudoku'),
+              leadingWidth: KeyedBackButton.width,
+              leading: KeyedBackButton(
+                key: MindIds.calmControl(_g, 'back'),
+                onPressed: () {
+                  if (widget.daily != null) {
+                    _leaveDaily();
+                  } else if (_phase == _Phase.play) {
+                    setState(() => _phase = _Phase.menu);
+                  } else {
+                    Navigator.of(context).maybePop();
+                  }
+                },
+              ),
+            ),
       body: SafeArea(
         child: Focus(
           canRequestFocus: false,
@@ -419,6 +454,18 @@ class _SudokuScreenState extends State<SudokuScreen> {
           onKeyEvent: _rawKey,
           child: KeyedBody(
             onInput: _onKey,
+            remoteButtons: _phase != _Phase.play,
+            remoteStep: _phase,
+            remoteMenu: () => [
+              if (_hintsOn)
+                RemoteOption('Hint', _hint, icon: Icons.lightbulb_outline),
+              RemoteOption(
+                'Undo',
+                _undoKey,
+                icon: Icons.undo,
+                enabled: _game!.canUndo,
+              ),
+            ],
             spaceGoesOn: _phase != _Phase.play,
             hints: _phase == _Phase.play
                 ? const [
@@ -430,7 +477,13 @@ class _SudokuScreenState extends State<SudokuScreen> {
                     GameAction.exit,
                   ]
                 : const [GameAction.action, GameAction.exit],
-            words: {GameAction.action: _phase == _Phase.play ? 'hint' : 'play'},
+            words: {
+              GameAction.action: _phase != _Phase.play
+                  ? 'play'
+                  : RemoteControl.on
+                  ? 'numbers'
+                  : 'hint',
+            },
             extraHints: _phase == _Phase.play
                 ? const [
                     ('1-9', 'digit'),
@@ -567,8 +620,10 @@ class _SudokuScreenState extends State<SudokuScreen> {
     // the title, message, digit bar and tool row need about 230 dp under it.
     return LayoutBuilder(
       builder: (context, box) {
-        final side = (box.maxHeight - 24 - 230).clamp(180.0, 480.0).toDouble();
-        return SingleChildScrollView(
+        final side = (box.maxHeight - 24 - (RemoteControl.on ? 70 : 230))
+            .clamp(180.0, 480.0)
+            .toDouble();
+        return ScrollOrFit(
           padding: const EdgeInsets.all(12),
           child: Center(
             child: ConstrainedBox(
@@ -619,76 +674,78 @@ class _SudokuScreenState extends State<SudokuScreen> {
                       ),
                     ),
                   const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    alignment: WrapAlignment.center,
-                    children: [
-                      for (var d = 1; d <= 9; d++)
-                        Semantics(
-                          button: true,
-                          label: _pencil ? 'Note $d' : 'Digit $d',
-                          excludeSemantics: true,
-                          child: SizedBox(
-                            width: 44,
-                            height: 48,
-                            child: FilledButton.tonal(
-                              key: SudokuIds.sudokuDigit(d),
-                              style: FilledButton.styleFrom(
-                                padding: EdgeInsets.zero,
-                                minimumSize: const Size(44, 48),
+                  if (!RemoteControl.on)
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        for (var d = 1; d <= 9; d++)
+                          Semantics(
+                            button: true,
+                            label: _pencil ? 'Note $d' : 'Digit $d',
+                            excludeSemantics: true,
+                            child: SizedBox(
+                              width: 44,
+                              height: 48,
+                              child: FilledButton.tonal(
+                                key: SudokuIds.sudokuDigit(d),
+                                style: FilledButton.styleFrom(
+                                  padding: EdgeInsets.zero,
+                                  minimumSize: const Size(44, 48),
+                                ),
+                                onPressed: () => _digit(d),
+                                child: Text('$d'),
                               ),
-                              onPressed: () => _digit(d),
-                              child: Text('$d'),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
+                      ],
+                    ),
                   const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    alignment: WrapAlignment.center,
-                    children: [
-                      FilterChip(
-                        key: MindIds.calmControl(_g, 'pencil'),
-                        label: Text(withKey('Notes', 'N')),
-                        selected: _pencil,
-                        onSelected: (v) => setState(() => _pencil = v),
-                      ),
-                      OutlinedButton(
-                        key: MindIds.calmControl(_g, 'erase'),
-                        onPressed: sel == null
-                            ? null
-                            : () {
-                                if (g.erase(sel)) _afterMove();
-                              },
-                        child: Text(withKey('Erase', 'Backspace')),
-                      ),
-                      OutlinedButton(
-                        key: MindIds.calmControl(_g, 'undo'),
-                        onPressed: g.canUndo
-                            ? () {
-                                g.undo();
-                                _afterMove();
-                              }
-                            : null,
-                        child: Text(withKey('Undo', 'U')),
-                      ),
-                      if (_hintsOn)
+                  if (!RemoteControl.on)
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        FilterChip(
+                          key: MindIds.calmControl(_g, 'pencil'),
+                          label: Text(withKey('Notes', 'N')),
+                          selected: _pencil,
+                          onSelected: (v) => setState(() => _pencil = v),
+                        ),
                         OutlinedButton(
-                          key: MindIds.calmControl(_g, 'hint'),
-                          onPressed: _hint,
-                          child: Text(
-                            withKey(
-                              zen ? _zenHintLabel : _hintLabel,
-                              'H / Enter',
+                          key: MindIds.calmControl(_g, 'erase'),
+                          onPressed: sel == null
+                              ? null
+                              : () {
+                                  if (g.erase(sel)) _afterMove();
+                                },
+                          child: Text(withKey('Erase', 'Backspace')),
+                        ),
+                        OutlinedButton(
+                          key: MindIds.calmControl(_g, 'undo'),
+                          onPressed: g.canUndo
+                              ? () {
+                                  g.undo();
+                                  _afterMove();
+                                }
+                              : null,
+                          child: Text(withKey('Undo', 'U')),
+                        ),
+                        if (_hintsOn)
+                          OutlinedButton(
+                            key: MindIds.calmControl(_g, 'hint'),
+                            onPressed: _hint,
+                            child: Text(
+                              withKey(
+                                zen ? _zenHintLabel : _hintLabel,
+                                'H / Enter',
+                              ),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
+                      ],
+                    ),
                 ],
               ),
             ),

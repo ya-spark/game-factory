@@ -1,0 +1,3 @@
+dependency_overrides:
+  game_core:
+    path: ../game_core

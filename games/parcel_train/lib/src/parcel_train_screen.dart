@@ -223,7 +223,13 @@ class _ParcelTrainScreenState extends State<ParcelTrainScreen>
       builder: (ctx) => AlertDialog(
         key: ParcelTrainIds.howToDialog,
         title: const Text('How to play'),
-        content: const Text(parcelTrainHowTo),
+        content: Text(
+          forRemote(
+            parcelTrainHowTo,
+            'Steer with the arrows. Pick up parcels, then drive into the station. '
+            'Do not hit walls or your own wagons. Back pauses.',
+          ),
+        ),
         actions: [
           FilledButton(
             key: ParcelTrainIds.howToClose,
@@ -607,6 +613,12 @@ class _ParcelTrainScreenState extends State<ParcelTrainScreen>
     }
     final input = GameKeysScope.read(context).resolve(k, repeat: repeat);
     if (input == null) return KeyEventResult.ignored;
+    // TV remote: the menu, the results and the pause screen are buttons ([RemoteButtons]); only Back comes here.
+    if (RemoteControl.on &&
+        (_view != _View.play || _paused) &&
+        input.action != GameAction.exit) {
+      return KeyEventResult.handled;
+    }
     _onInput(input);
     return KeyEventResult.handled;
   }
@@ -723,30 +735,34 @@ class _ParcelTrainScreenState extends State<ParcelTrainScreen>
           focusNode: _focus,
           autofocus: true,
           onKeyEvent: _onKeyEvent,
-          child: Stack(
-            children: [
-              Positioned.fill(child: CustomPaint(painter: MatPainter(mat))),
-              Positioned.fill(
-                child: SafeArea(
-                  child: LayoutBuilder(
-                    builder: (context, box) => switch (_view) {
-                      _View.menu => _menu(context, box),
-                      _ => _playView(context, box),
-                    },
+          child: RemoteButtons(
+            enabled: _view != _View.play,
+            step: _view,
+            child: Stack(
+              children: [
+                Positioned.fill(child: CustomPaint(painter: MatPainter(mat))),
+                Positioned.fill(
+                  child: SafeArea(
+                    child: LayoutBuilder(
+                      builder: (context, box) => switch (_view) {
+                        _View.menu => _menu(context, box),
+                        _ => _playView(context, box),
+                      },
+                    ),
                   ),
                 ),
-              ),
-              Positioned(
-                left: 0,
-                top: 0,
-                child: Semantics(
-                  key: ParcelTrainIds.live,
-                  liveRegion: true,
-                  label: _live,
-                  child: const SizedBox(width: 1, height: 1),
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  child: Semantics(
+                    key: ParcelTrainIds.live,
+                    liveRegion: true,
+                    label: _live,
+                    child: const SizedBox(width: 1, height: 1),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -774,14 +790,15 @@ class _ParcelTrainScreenState extends State<ParcelTrainScreen>
       TextSpan(
         children: [
           TextSpan(text: label),
-          TextSpan(
-            text: '  $keyText',
-            style: TextStyle(
-              fontWeight: FontWeight.w500,
-              fontSize: 13,
-              color: (primary ? Colors.white : _ink).withValues(alpha: 0.8),
+          if (!RemoteControl.on)
+            TextSpan(
+              text: '  $keyText',
+              style: TextStyle(
+                fontWeight: FontWeight.w500,
+                fontSize: 13,
+                color: (primary ? Colors.white : _ink).withValues(alpha: 0.8),
+              ),
             ),
-          ),
         ],
       ),
       textAlign: TextAlign.center,
@@ -802,21 +819,23 @@ class _ParcelTrainScreenState extends State<ParcelTrainScreen>
       child: text,
     );
     return primary
-        ? FilledButton(
-            key: key,
-            onPressed: onPressed,
-            style: style.merge(
-              ButtonStyle(
-                backgroundColor: const WidgetStatePropertyAll(
-                  Color(0xFFE5484D),
-                ),
-                foregroundColor: const WidgetStatePropertyAll(Colors.white),
-                textStyle: const WidgetStatePropertyAll(
-                  TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+        ? RemoteFirst(
+            child: FilledButton(
+              key: key,
+              onPressed: onPressed,
+              style: style.merge(
+                ButtonStyle(
+                  backgroundColor: const WidgetStatePropertyAll(
+                    Color(0xFFE5484D),
+                  ),
+                  foregroundColor: const WidgetStatePropertyAll(Colors.white),
+                  textStyle: const WidgetStatePropertyAll(
+                    TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+                  ),
                 ),
               ),
+              child: child,
             ),
-            child: child,
           )
         : FilledButton(
             key: key,
@@ -841,6 +860,8 @@ class _ParcelTrainScreenState extends State<ParcelTrainScreen>
     required String tooltip,
     required VoidCallback onPressed,
   }) {
+    // A remote has Back for these.
+    if (RemoteControl.on) return const SizedBox(width: 52);
     return Semantics(
       label: '$tooltip, key $keyText',
       button: true,
@@ -1322,11 +1343,16 @@ class _ParcelTrainScreenState extends State<ParcelTrainScreen>
         spacing: 16,
         runSpacing: 4,
         crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          hint([steer, wasd], 'steer'),
-          hint([k(GameAction.pause), 'P'], 'pause'),
-          hint([k(GameAction.exit)], 'menu'),
-        ],
+        children: RemoteControl.on
+            ? [
+                hint(['← ↑ ↓ →'], 'steer'),
+                hint(['Back'], 'pause'),
+              ]
+            : [
+                hint([steer, wasd], 'steer'),
+                hint([k(GameAction.pause), 'P'], 'pause'),
+                hint([k(GameAction.exit)], 'menu'),
+              ],
       ),
     );
   }
@@ -1715,6 +1741,16 @@ class _ParcelTrainScreenState extends State<ParcelTrainScreen>
   }
 
   Widget _pauseOverlay() {
+    if (RemoteControl.on) {
+      return ColoredBox(
+        key: ParcelTrainIds.paused,
+        color: Colors.black.withValues(alpha: 0.7),
+        child: RemotePause(
+          onResume: () => setState(() => _paused = false),
+          onLeave: _toMenu,
+        ),
+      );
+    }
     return ColoredBox(
       key: ParcelTrainIds.paused,
       color: Colors.black.withValues(alpha: 0.55),

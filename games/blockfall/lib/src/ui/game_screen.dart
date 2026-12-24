@@ -11,6 +11,7 @@ import 'package:game_core/kit/audio/audio.dart' hide ambienceTracks;
 import 'package:game_core/kit/keys/keys.dart';
 import 'package:game_core/kit/layout/game_frame.dart';
 import 'package:game_core/kit/layout/window_class.dart';
+import 'package:game_core/kit/remote/remote_control.dart';
 
 import '../core/audio/blockfall_audio.dart';
 import '../host/profile_store.dart';
@@ -151,6 +152,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       return;
     }
     if (widget.offerVersus &&
+        !RemoteControl.on &&
         widget.game == null &&
         WindowClass.ofContext(context) != WindowClass.compact) {
       _choosing = true;
@@ -381,6 +383,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       barrierDismissible: false,
       barrierColor: Colors.transparent,
       builder: (ctx) => GameKeyboard(
+        remoteButtons: true,
         // Enter or Space plays again, Esc goes Home, R continues (B-09).
         onInput: (i) {
           if (i.repeat) return;
@@ -447,7 +450,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                   key: TestIds.gameOverRevive,
                   kind: GameOverButtonKind.primary,
                   icon: Icons.smart_display,
-                  label: '$kContinueLabel · ${game.revivesRemaining} left (R)',
+                  label: plainOnRemote(
+                    '$kContinueLabel · ${game.revivesRemaining} left (R)',
+                  ),
                   fontSize: _kLargeFont,
                   padding: _kLargePadding,
                   onPressed: () => Navigator.pop(ctx, 'revive'),
@@ -460,7 +465,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                   ? GameOverButtonKind.secondary
                   : GameOverButtonKind.primary,
               icon: Icons.replay,
-              label: 'Play again (Enter / Space)',
+              label: plainOnRemote('Play again (Enter / Space)'),
               fontSize: game.canRevive ? _kSmallFont : _kLargeFont,
               padding: game.canRevive ? _kSmallPadding : _kLargePadding,
               onPressed: () => Navigator.pop(ctx, 'retry'),
@@ -469,7 +474,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
               key: TestIds.gameOverHome,
               kind: GameOverButtonKind.ghost,
               icon: Icons.home,
-              label: 'Home (Esc)',
+              label: plainOnRemote('Home (Esc)'),
               fontSize: _kSmallFont,
               padding: _kSmallPadding,
               onPressed: () => Navigator.pop(ctx, 'home'),
@@ -750,7 +755,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                       // Centered; no ad beside the well while a game is played.
                       showAds: _paused || _choosing,
                       phoneBanner: null,
-                      maxWidth: 640,
+                      maxWidth: RemoteControl.on ? 900 : 640,
                       padding: EdgeInsets.zero,
                       child: Stack(
                         children: [
@@ -785,56 +790,62 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           value: flame.theme.id,
           child: const SizedBox.shrink(),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-          child: Row(
-            children: [
-              // Left-handed: pause on the left, back on the right (score and best stay).
-              IconButton.filledTonal(
-                key: left ? TestIds.gamePause : TestIds.gameBack,
-                icon: Icon(left ? Icons.pause : Icons.chevron_left),
-                onPressed: _pause,
-              ),
-              // Score shares the header row, so the well gets the freed height.
-              Expanded(
-                child: Center(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: ScorePill(score: rules.score),
+        if (!RemoteControl.on)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+            child: Row(
+              children: [
+                // Left-handed: pause on the left, back on the right (score and best stay).
+                if (!RemoteControl.on)
+                  IconButton.filledTonal(
+                    key: left ? TestIds.gamePause : TestIds.gameBack,
+                    icon: Icon(left ? Icons.pause : Icons.chevron_left),
+                    onPressed: _pause,
+                  ),
+                // Score shares the header row, so the well gets the freed height.
+                Expanded(
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: ScorePill(score: rules.score),
+                    ),
                   ),
                 ),
-              ),
-              ListenableBuilder(
-                listenable: s.profile,
-                builder: (context, _) =>
-                    _BestChip(best: max(s.profile.data.bestScore, rules.score)),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filledTonal(
-                key: left ? TestIds.gameBack : TestIds.gamePause,
-                icon: Icon(left ? Icons.chevron_left : Icons.pause),
-                onPressed: _pause,
-              ),
-            ],
+                ListenableBuilder(
+                  listenable: s.profile,
+                  builder: (context, _) => _BestChip(
+                    best: max(s.profile.data.bestScore, rules.score),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (!RemoteControl.on)
+                  IconButton.filledTonal(
+                    key: left ? TestIds.gameBack : TestIds.gamePause,
+                    icon: Icon(left ? Icons.chevron_left : Icons.pause),
+                    onPressed: _pause,
+                  ),
+              ],
+            ),
           ),
-        ),
-        _StreakBar(
-          streak: s.profile.displayStreak,
-          showStreak: s.config.streaksEnabled,
-          combo: rules.combo,
-          prismCoins: rules.coinsFromPrisms,
-          rushSeconds: rules.rushRemaining.ceil(),
-        ),
+        if (!RemoteControl.on) _streakBar(rules),
         Expanded(
           child: LayoutBuilder(
-            builder: (context, c) =>
-                _buildMiddle(BlockfallLayout(c.maxWidth, c.maxHeight), flame),
+            builder: (context, c) => _buildMiddle(
+              BlockfallLayout(
+                c.maxWidth,
+                c.maxHeight,
+                sideHud: RemoteControl.on,
+              ),
+              flame,
+            ),
           ),
         ),
-        if (buttons) _buildControls(flame, left),
+        if (buttons && !RemoteControl.on) _buildControls(flame, left),
         const SizedBox(height: 6),
-        _buildPowerUps(flame),
-        const SizedBox(height: 8),
+        if (!RemoteControl.on) ...[
+          _buildPowerUps(flame),
+          const SizedBox(height: 8),
+        ],
         if (WindowClass.ofContext(context) != WindowClass.compact)
           const Padding(
             padding: EdgeInsets.only(bottom: 8),
@@ -864,6 +875,14 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       ],
     );
   }
+
+  Widget _streakBar(BlockfallGame rules) => _StreakBar(
+    streak: _s!.profile.displayStreak,
+    showStreak: _s!.config.streaksEnabled,
+    combo: rules.combo,
+    prismCoins: rules.coinsFromPrisms,
+    rushSeconds: rules.rushRemaining.ceil(),
+  );
 
   Widget _buildMiddle(BlockfallLayout l, BlockfallFlameGame flame) {
     final rules = flame.rules;
@@ -913,49 +932,98 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       ),
     );
     final next = rules.next;
+    final stats = [
+      ValueNode(
+        key: TestIds.gameLevel,
+        value: '${rules.level}',
+        label: 'Level',
+        child: StatPanel(
+          label: 'LEVEL',
+          value: rules.level,
+          width: l.boxWidth,
+          height: l.hudHeight,
+        ),
+      ),
+      ValueNode(
+        key: TestIds.gameGoal,
+        value: '${rules.goal}',
+        label: 'Goal',
+        child: StatPanel(
+          label: 'GOAL',
+          value: rules.goal,
+          width: l.boxWidth,
+          height: l.hudHeight,
+        ),
+      ),
+    ];
+    final nextBoxes = [
+      for (var i = 0; i < next.length; i++)
+        ValueNode(
+          key: TestIds.gameNext(i),
+          value: next[i].type.displayName,
+          label: 'Next ${i + 1}',
+          child: HudBox(
+            label: i == 0 ? 'NEXT' : '',
+            width: l.boxWidth,
+            height: l.hudHeight,
+            child: PiecePreview(
+              theme: flame.theme,
+              spec: next[i],
+              cell: l.miniCell(l.boxWidth) * (i == 0 ? 1 : 0.8),
+            ),
+          ),
+        ),
+    ];
+    if (l.sideHud) {
+      // TV: hold and numbers on the left of the well, what comes next on the right.
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 28,
+        children: [
+          SizedBox(
+            width: 220,
+            child: Column(
+              spacing: l.gap,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: ScorePill(score: rules.score),
+                ),
+                ListenableBuilder(
+                  listenable: _s!.profile,
+                  builder: (context, _) => _BestChip(
+                    best: max(_s!.profile.data.bestScore, rules.score),
+                  ),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: l.gap,
+                  children: stats,
+                ),
+                holdBox,
+                _streakBar(rules),
+              ],
+            ),
+          ),
+          well,
+          SizedBox(
+            width: 220,
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: Column(spacing: l.gap, children: nextBoxes),
+            ),
+          ),
+        ],
+      );
+    }
     final hud = Row(
       mainAxisAlignment: MainAxisAlignment.center,
       spacing: l.gap,
       children: [
         if (!leftHanded) holdBox,
-        ValueNode(
-          key: TestIds.gameLevel,
-          value: '${rules.level}',
-          label: 'Level',
-          child: StatPanel(
-            label: 'LEVEL',
-            value: rules.level,
-            width: l.boxWidth,
-            height: l.hudHeight,
-          ),
-        ),
-        ValueNode(
-          key: TestIds.gameGoal,
-          value: '${rules.goal}',
-          label: 'Goal',
-          child: StatPanel(
-            label: 'GOAL',
-            value: rules.goal,
-            width: l.boxWidth,
-            height: l.hudHeight,
-          ),
-        ),
-        for (var i = 0; i < next.length; i++)
-          ValueNode(
-            key: TestIds.gameNext(i),
-            value: next[i].type.displayName,
-            label: 'Next ${i + 1}',
-            child: HudBox(
-              label: i == 0 ? 'NEXT' : '',
-              width: l.boxWidth,
-              height: l.hudHeight,
-              child: PiecePreview(
-                theme: flame.theme,
-                spec: next[i],
-                cell: l.miniCell(l.boxWidth) * (i == 0 ? 1 : 0.8),
-              ),
-            ),
-          ),
+        ...stats,
+        ...nextBoxes,
         if (leftHanded) holdBox,
       ],
     );
@@ -1092,13 +1160,53 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     ),
   );
 
+  /// TV remote: hold and the power-ups have no key there, so the pause menu has them. A power-up that is out of stock is
+  /// bought with coins on the spot.
+  List<RemoteOption> _remoteOptions() {
+    final f = _flame!, s = _s!;
+    return [
+      RemoteOption(
+        'Hold this piece',
+        f.hold,
+        icon: Icons.swap_horiz,
+        enabled: f.rules.canHold,
+      ),
+      for (final t in PowerUpType.values)
+        RemoteOption(
+          f.rules.stock(t) > 0
+              ? '${PowerUpButton.title(t)} × ${f.rules.stock(t)}'
+              : '${PowerUpButton.title(t)} (${t.price} coins)',
+          () => _remotePowerUp(t),
+          icon: Icons.bolt,
+          enabled:
+              f.rules.usesThisGame(t) < PowerUpRules.maxUsesPerTypePerGame &&
+              (f.rules.stock(t) > 0 || s.profile.data.coins >= t.price),
+        ),
+    ];
+  }
+
+  Future<void> _remotePowerUp(PowerUpType t) async {
+    final rules = _flame!.rules;
+    if (rules.stock(t) <= 0) {
+      if (!await _s!.profile.spendCoins(t.price)) return;
+      rules.addStock(t);
+    }
+    if (mounted) await _onPowerUp(t);
+  }
+
   Widget _buildPauseOverlay() => Positioned.fill(
     child: Container(
       color: const Color(0xE60A1822),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [_buildPauseButtons()],
-      ),
+      child: RemoteControl.on
+          ? RemotePause(
+              onResume: _resume,
+              onLeave: _leave,
+              options: _remoteOptions(),
+            )
+          : Stack(
+              alignment: Alignment.center,
+              children: [_buildPauseButtons()],
+            ),
     ),
   );
 

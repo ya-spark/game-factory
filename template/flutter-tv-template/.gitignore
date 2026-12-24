@@ -1,0 +1,5 @@
+.dart_tool/
+.flutter-plugins-dependencies
+build/
+# Only for trying out changes of game-factory before they are pushed (new_game.py --tv --local).
+pubspec_overrides.yaml

@@ -558,6 +558,10 @@ class _DominoChainScreenState extends State<DominoChainScreen>
           _cursor = (_cursor + d) % n;
         }
       });
+    } else if (RemoteControl.on && a == GameAction.up) {
+      _takeLast();
+    } else if (RemoteControl.on && a == GameAction.down) {
+      if (board.isFull) _pressGo();
     } else if (a == GameAction.action || a == GameAction.up) {
       setState(() => _keyed = true);
       if (_go == _Go.stopped && _selTile == null && board.isFull) {
@@ -639,6 +643,7 @@ class _DominoChainScreenState extends State<DominoChainScreen>
               GameAction.left,
               GameAction.right,
               GameAction.action,
+              if (RemoteControl.on) ...[GameAction.up, GameAction.down],
               GameAction.pick1,
               GameAction.pick2,
               GameAction.pick3,
@@ -654,6 +659,10 @@ class _DominoChainScreenState extends State<DominoChainScreen>
     GameAction.action: _phase == _Phase.play
         ? (_go == _Go.solved ? 'next' : 'place')
         : 'go',
+    if (RemoteControl.on) ...{
+      GameAction.up: 'take back',
+      GameAction.down: 'go',
+    },
     GameAction.pick1: 'domino',
     GameAction.pause: (_board?.isFull ?? false) ? 'go' : 'pause',
     GameAction.question: 'read',
@@ -691,6 +700,8 @@ class _DominoChainScreenState extends State<DominoChainScreen>
           onKeyEvent: _rawKey,
           child: GameKeyboard(
             onInput: _onInput,
+            remoteButtons: _phase != _Phase.play,
+            remoteStep: _phase,
             shortcuts: {
               LogicalKeyboardKey.keyL: widget.onExit,
               // Space is Go here, so P also pauses and resumes (B-09).
@@ -704,7 +715,8 @@ class _DominoChainScreenState extends State<DominoChainScreen>
               child: LayoutBuilder(
                 builder: (context, box) {
                   // Key hints need room: on a short window the play area keeps the height.
-                  final showHints = wide && box.maxHeight >= 520;
+                  final showHints =
+                      RemoteControl.on || (wide && box.maxHeight >= 520);
                   return Column(
                     children: [
                       // No title bar (owner, 2026-11-21): the host shows the name. Exit, pause and
@@ -717,7 +729,7 @@ class _DominoChainScreenState extends State<DominoChainScreen>
                               _Phase.play => _play(context),
                               _Phase.results => _results(context),
                             },
-                            _overlayButtons(context),
+                            if (!RemoteControl.on) _overlayButtons(context),
                             if (_paused)
                               PauseOverlay(
                                 overlayKey: GameIds.mgPaused(_g),
@@ -725,6 +737,21 @@ class _DominoChainScreenState extends State<DominoChainScreen>
                                 onResume: _togglePause,
                                 onLeave: widget.onExit,
                                 leaveKey: GameIds.mgLeave(_g),
+                                remoteOptions: [
+                                  if (_cfg.hints > 0)
+                                    RemoteOption(
+                                      'Hint: $_hintsLeft left',
+                                      _useHint,
+                                      icon: Icons.lightbulb_outline,
+                                      enabled: _hintsLeft > 0,
+                                    ),
+                                  if (_reader != null)
+                                    RemoteOption(
+                                      'Read it to me',
+                                      _read,
+                                      icon: Icons.volume_up,
+                                    ),
+                                ],
                               ),
                           ],
                         ),
@@ -841,7 +868,9 @@ class _DominoChainScreenState extends State<DominoChainScreen>
             spaceGoesOn: _phase != _Phase.play || _go == _Go.solved,
             extra: const [('L', 'leave'), ('P', 'pause')],
           ),
-          if (_phase == _Phase.play && _go != _Go.solved) ...[
+          if (_phase == _Phase.play &&
+              _go != _Go.solved &&
+              !RemoteControl.on) ...[
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -901,7 +930,11 @@ class _DominoChainScreenState extends State<DominoChainScreen>
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    dominoChainHowTo,
+                    forRemote(
+                      dominoChainHowTo,
+                      'Put the steps in the right order. Choose a domino and press OK: it goes into the row. Down is Go: the '
+                      'chain topples, and stops at the first domino that was not next.',
+                    ),
                     style: theme.textTheme.bodyLarge,
                     textAlign: TextAlign.center,
                   ),
@@ -909,7 +942,9 @@ class _DominoChainScreenState extends State<DominoChainScreen>
                   FilledButton(
                     key: GameIds.mgStart(_g),
                     onPressed: _start,
-                    child: Text('Start (${_key(GameAction.action)})'),
+                    child: Text(
+                      plainOnRemote('Start (${_key(GameAction.action)})'),
+                    ),
                   ),
                 ],
               ),
@@ -1247,13 +1282,17 @@ class _DominoChainScreenState extends State<DominoChainScreen>
     final String text;
     Key key = DominoChainIds.message(_g);
     if (sel != null && _canPlay) {
-      text = 'Selected: ${board.tiles[sel]}. Tap a slot to put it in.';
+      text =
+          'Selected: ${board.tiles[sel]}. ${forRemote('Tap', 'Choose')} a slot to put it in.';
       key = DominoChainIds.caption(_g);
     } else if (_message.isNotEmpty) {
       text = _message;
     } else if (!board.isFull) {
       text = board.isEmpty
-          ? 'Drag a domino into a slot, or tap a domino and then a slot.'
+          ? forRemote(
+              'Drag a domino into a slot, or tap a domino and then a slot.',
+              'Choose a domino and press OK.',
+            )
           : 'Fill every slot, then press Go.';
     } else {
       text = 'Every slot is full. Press Go!';
@@ -1754,7 +1793,9 @@ class _DominoChainScreenState extends State<DominoChainScreen>
                 key: GameIds.mgNext(_g),
                 onPressed: _next,
                 child: Text(
-                  '${_s.finished || _s.index >= _chains ? 'See results' : (_stage.endsStage ? 'Next stage' : 'Next chain')} (${_key(GameAction.action)})',
+                  plainOnRemote(
+                    '${_s.finished || _s.index >= _chains ? 'See results' : (_stage.endsStage ? 'Next stage' : 'Next chain')} (${_key(GameAction.action)})',
+                  ),
                 ),
               ),
             )
@@ -1775,7 +1816,11 @@ class _DominoChainScreenState extends State<DominoChainScreen>
               onPressed: (!running && _hintsLeft > 0 && !_paused)
                   ? _useHint
                   : null,
-              child: Text('Hint (H): $_hintsLeft'),
+              child: Text(
+                RemoteControl.on
+                    ? 'Hints in the menu: $_hintsLeft'
+                    : 'Hint (H): $_hintsLeft',
+              ),
             ),
           ),
           const SizedBox(width: 12),
@@ -1798,7 +1843,9 @@ class _DominoChainScreenState extends State<DominoChainScreen>
                 height: 24,
                 child: CustomPaint(painter: GoLeverPainter()),
               ),
-              label: Text('Go (${_key(GameAction.pause)})'),
+              label: Text(
+                RemoteControl.on ? 'Go (↓)' : 'Go (${_key(GameAction.pause)})',
+              ),
             ),
           ),
         ),

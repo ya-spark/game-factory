@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:game_core/kit/remote/remote_control.dart';
 
 import '../door_runner_ids.dart';
 import 'door_runner_style.dart';
@@ -24,25 +25,28 @@ class DoorRunnerHud extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
       child: Row(
         children: [
-          KeyedSubtree(
-            key: DoorRunnerIds.exit,
-            child: DrRoundButton(
-              icon: Icons.close,
-              tooltip: 'Exit',
-              keyName: 'L',
-              onPressed: onExit,
+          // A TV remote has Back for these.
+          if (!RemoteControl.on) ...[
+            KeyedSubtree(
+              key: DoorRunnerIds.exit,
+              child: DrRoundButton(
+                icon: Icons.close,
+                tooltip: 'Exit',
+                keyName: 'L',
+                onPressed: onExit,
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          KeyedSubtree(
-            key: DoorRunnerIds.pause,
-            child: DrRoundButton(
-              icon: view.paused ? Icons.play_arrow : Icons.pause,
-              tooltip: view.paused ? 'Resume' : 'Pause',
-              keyName: 'Esc',
-              onPressed: onPause,
+            const SizedBox(width: 8),
+            KeyedSubtree(
+              key: DoorRunnerIds.pause,
+              child: DrRoundButton(
+                icon: view.paused ? Icons.play_arrow : Icons.pause,
+                tooltip: view.paused ? 'Resume' : 'Pause',
+                keyName: 'Esc',
+                onPressed: onPause,
+              ),
             ),
-          ),
+          ],
           // The score takes the space between; it shrinks before it can touch a button.
           Expanded(
             child: Center(

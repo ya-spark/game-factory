@@ -156,19 +156,27 @@ class _FlashReviewScreenState extends State<FlashReviewScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       key: GameIds.mgScreen(_g),
-      appBar: AppBar(
-        title: const Text('Flash review'),
-        leadingWidth: KeyedBackButton.width,
-        leading: KeyedBackButton(
-          key: GameIds.mgExit(_g),
-          tooltip: 'Leave Flash review',
-          icon: Icons.close,
-          onPressed: widget.onExit,
-        ),
-      ),
+      appBar: RemoteControl.on
+          ? null
+          : AppBar(
+              title: const Text('Flash review'),
+              leadingWidth: KeyedBackButton.width,
+              leading: KeyedBackButton(
+                key: GameIds.mgExit(_g),
+                tooltip: 'Leave Flash review',
+                icon: Icons.close,
+                onPressed: widget.onExit,
+              ),
+            ),
       body: SafeArea(
         child: KeyedBody(
           onInput: _onKey,
+          remoteButtons: _phase != _Phase.card || _flipped,
+          remoteStep: (_phase, _flipped, _s.current?.item.id),
+          remoteMenu: () => [
+            if (_reader != null)
+              RemoteOption('Read it to me', _readCard, icon: Icons.volume_up),
+          ],
           hints: _hints,
           spaceGoesOn: _phase != _Phase.card || !_flipped,
           words: const {
@@ -204,7 +212,7 @@ class _FlashReviewScreenState extends State<FlashReviewScreen> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Look at the card, think, then flip it. Tap "I knew it" or "Not yet". '
+                    'Look at the card, think, then flip it. ${forRemote('Tap', 'Choose')} "I knew it" or "Not yet". '
                     'There is no timer, so take your time.',
                     style: theme.textTheme.bodyLarge,
                     textAlign: TextAlign.center,
@@ -250,7 +258,7 @@ class _FlashReviewScreenState extends State<FlashReviewScreen> {
                   style: theme.textTheme.labelLarge,
                 ),
               ),
-              if (_reader != null)
+              if (_reader != null && !RemoteControl.on)
                 KeyedIconButton(
                   key: GameIds.mgSpeak(_g),
                   tooltip: 'Read the card aloud',
@@ -265,7 +273,7 @@ class _FlashReviewScreenState extends State<FlashReviewScreen> {
           ),
         ),
         Expanded(
-          child: SingleChildScrollView(
+          child: ScrollOrFit(
             padding: const EdgeInsets.all(16),
             child: Semantics(
               container: true,
