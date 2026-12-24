@@ -49,7 +49,8 @@ class TvWalk {
     // ignore: invalid_use_of_visible_for_testing_member
     SharedPreferences.setMockInitialValues({});
     profile = ProfileStore(await SharedPreferences.getInstance());
-    if (year != null) await profile.update((d) => d.copyWith(year: year));
+    // Sound is off: a test has no sound device, and a player that thinks it plays leaves a frame callback behind.
+    await profile.update((d) => d.copyWith(year: year, soundOn: false));
     await tester.pumpWidget(
       RepaintBoundary(
         key: _picture,

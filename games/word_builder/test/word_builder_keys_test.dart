@@ -16,18 +16,6 @@ Map<String, dynamic> _word(int i, String answer) => {
   'hint': 'Hint $i',
 };
 
-Map<String, dynamic> _cloze(int i) => {
-  'id': 'c.$i',
-  'seq': i,
-  'difficulty': 1,
-  'type': 'cloze',
-  'explanation': 'Cloze explained $i',
-  'text': 'The {{1}} is big.',
-  'gaps': {
-    '1': ['cat'],
-  },
-};
-
 List<LoadedPack> _packs(List<Map<String, dynamic>> items) => [
   LoadedPack(
     ContentPack({
@@ -53,16 +41,6 @@ QuizSession _session(List<Map<String, dynamic>> items, {int take = 1}) {
     today: 100,
   );
 }
-
-Widget _wrap(Widget child, {double scale = 1}) => MaterialApp(
-  home: MediaQuery(
-    data: MediaQueryData(
-      size: const Size(400, 900),
-      textScaler: TextScaler.linear(scale),
-    ),
-    child: child,
-  ),
-);
 
 void main() {
   testWidgets(
