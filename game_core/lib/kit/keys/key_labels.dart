@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../layout/tv_mode.dart';
 import 'game_action.dart';
 import 'game_key_map.dart';
 import 'game_keys_scope.dart';
@@ -166,6 +167,8 @@ String keyNameOf(BuildContext context, GameAction action, {int player = 1}) =>
 /// tall. A short laptop-landscape window keeps its height for the play area (B-17); the keys still
 /// work and every button prints its own key.
 bool keyHintsFit(BuildContext context) {
+  // A TV remote has no letters: no key hint bar.
+  if (TvMode.of(context)) return false;
   final size = MediaQuery.sizeOf(context);
   return size.width >= 600 && size.height >= 520;
 }

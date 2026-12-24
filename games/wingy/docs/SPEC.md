@@ -244,3 +244,9 @@ When the container puts `TvMode` above the game (Fire TV and Android TV):
 - Game over: Continue (when left), Play again and Home in one row, chosen with the arrows; Select is ignored for the first
   0.9 s. No Share and no Dash Refill button; no ads.
 - The HUD stays 5% inside the screen edges, and the ground reaches both sides.
+
+## Controls screen (25 December 2026)
+
+The pause screen (and the TV home) has a Controls button that lists this device's own controls only: remote buttons on a TV,
+keys where keyboard tips show, gestures on a phone (`src/game/controls.dart`, `showControls` in `game_core`).
+On a TV there are no touch buttons and no key hint bar; Wingy also leaves out its blur glows there.

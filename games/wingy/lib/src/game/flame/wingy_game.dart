@@ -34,6 +34,9 @@ class WingyGame extends FlameGame {
 
   set reduceMotion(bool v) => _painter.reduceMotion = v;
 
+  /// No blur glows (TV).
+  set plainEffects(bool v) => _painter.plain = v;
+
   /// Cosmetic flyer skin (looks only; rules and hitbox are unchanged).
   set skin(FlyerSkin v) => _painter.skin = v;
 

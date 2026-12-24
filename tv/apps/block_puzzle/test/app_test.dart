@@ -30,7 +30,7 @@ void main() {
     expect(find.byKey(TestIds.gameWidget), findsOneWidget);
     expect(t.takeException(), isNull);
     await press(LogicalKeyboardKey.escape); // pause: nothing in hand
-    for (var i = 0; i < 6; i++) {
+    for (var i = 0; i < 7; i++) {
       await press(LogicalKeyboardKey.arrowDown);
     }
     await press(LogicalKeyboardKey.select); // Exit

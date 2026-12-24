@@ -31,7 +31,7 @@ void main() {
     expect(find.byKey(TestIds.gameWell), findsOneWidget);
     await press(LogicalKeyboardKey.select); // drop
     await press(LogicalKeyboardKey.escape); // pause
-    for (var i = 0; i < 5; i++) {
+    for (var i = 0; i < 6; i++) {
       await press(LogicalKeyboardKey.arrowDown);
     }
     await press(LogicalKeyboardKey.select); // Exit

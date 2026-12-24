@@ -3,6 +3,7 @@
 /// Spec: `docs/SPEC.md`.
 library;
 
+export 'src/game/controls.dart';
 export 'src/core/audio/wingy_audio.dart';
 
 export 'package:game_core/kit/audio/audio.dart' hide ambienceTracks;

@@ -5,6 +5,10 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:game_core/kit/keys/keys.dart';
+import 'package:game_core/kit/layout/controls_help.dart';
+
+import '../game/controls.dart';
+
 import 'package:game_core/kit/layout/tv_choices.dart';
 import 'package:game_core/kit/layout/tv_mode.dart';
 
@@ -312,10 +316,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _pauseOpen = true;
     // TV: a remote has no L, so Resume and Exit are picked with the arrows.
     final action = TvMode.of(context)
-        ? await showTvChoices(context, 'Paused', const [
-            (TestIds.gamePauseResume, 'Resume', 'resume'),
-            (TestIds.gamePauseQuit, 'Exit', 'quit'),
-          ])
+        ? await _tvPauseChoice()
         : await showDialog<String>(
             context: context,
             barrierDismissible: false,
@@ -335,6 +336,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
               child: AlertDialog(
                 title: const Text('Paused'),
                 actions: [
+                  TextButton(
+                    key: ControlsHelpIds.open,
+                    onPressed: () => showControls(ctx, wingyControls),
+                    child: const Text('Controls'),
+                  ),
                   TextButton(
                     key: TestIds.gamePauseQuit,
                     onPressed: () => Navigator.pop(ctx, 'quit'),
@@ -357,6 +363,20 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     } else {
       game.resume();
       _audio.startAmbience();
+    }
+  }
+
+  /// The TV pause screen; Controls shows and comes back to it.
+  Future<String?> _tvPauseChoice() async {
+    for (;;) {
+      if (!mounted) return null;
+      final picked = await showTvChoices(context, 'Paused', const [
+        (TestIds.gamePauseResume, 'Resume', 'resume'),
+        (ControlsHelpIds.open, 'Controls', 'controls'),
+        (TestIds.gamePauseQuit, 'Exit', 'quit'),
+      ]);
+      if (picked != 'controls' || !mounted) return picked;
+      await showControls(context, wingyControls);
     }
   }
 
@@ -590,6 +610,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     final game = _ensureGame(s);
     game.reduceMotion = s.profile.data.reduceMotion;
     game.skin = FlyerSkins.of(s.profile.data.equippedSkin);
+    game.plainEffects = TvMode.of(context);
     final run = game.run;
     final left = s.profile.data.leftHanded;
     final dashState = run.isDashing
@@ -625,11 +646,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                         ? CrossAxisAlignment.end
                         : CrossAxisAlignment.start,
                     children: [
-                      IconButton.filledTonal(
-                        key: TestIds.gameBack,
-                        icon: const Icon(Icons.chevron_left),
-                        onPressed: _pause,
-                      ),
+                      if (!TvMode.of(context))
+                        IconButton.filledTonal(
+                          key: TestIds.gameBack,
+                          icon: const Icon(Icons.chevron_left),
+                          onPressed: _pause,
+                        ),
                       const SizedBox(height: 8),
                       _Meter(pips: run.meter),
                     ],
@@ -647,32 +669,34 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
-                Positioned(
-                  top: 8,
-                  left: left ? 8 : null,
-                  right: left ? null : 8,
-                  child: IconButton.filledTonal(
-                    key: TestIds.gamePause,
-                    icon: const Icon(Icons.pause),
-                    onPressed: _pause,
-                  ),
-                ),
-                Positioned(
-                  bottom: 28,
-                  left: left ? 20 : null,
-                  right: left ? null : 20,
-                  child: Semantics(
-                    key: TestIds.gameDashState,
-                    identifier: 'game.dash.state',
-                    value: dashState,
-                    child: _DashButton(
-                      state: dashState,
-                      onPressed: run.canDash && game.countdown == 0
-                          ? game.dash
-                          : null,
+                if (!TvMode.of(context))
+                  Positioned(
+                    top: 8,
+                    left: left ? 8 : null,
+                    right: left ? null : 8,
+                    child: IconButton.filledTonal(
+                      key: TestIds.gamePause,
+                      icon: const Icon(Icons.pause),
+                      onPressed: _pause,
                     ),
                   ),
-                ),
+                if (!TvMode.of(context))
+                  Positioned(
+                    bottom: 28,
+                    left: left ? 20 : null,
+                    right: left ? null : 20,
+                    child: Semantics(
+                      key: TestIds.gameDashState,
+                      identifier: 'game.dash.state',
+                      value: dashState,
+                      child: _DashButton(
+                        state: dashState,
+                        onPressed: run.canDash && game.countdown == 0
+                            ? game.dash
+                            : null,
+                      ),
+                    ),
+                  ),
                 if (run.phase == RunPhase.ready)
                   Center(
                     child: GestureDetector(
@@ -757,9 +781,11 @@ class _ScoreArea extends StatelessWidget {
                 borderRadius: BorderRadius.circular(30),
                 border: Border.all(color: const Color(0xFFB896FF), width: 1.5),
                 color: const Color(0x22FFFFFF),
-                boxShadow: const [
-                  BoxShadow(color: Color(0x66B896FF), blurRadius: 22),
-                ],
+                boxShadow: TvMode.of(context)
+                    ? null
+                    : const [
+                        BoxShadow(color: Color(0x66B896FF), blurRadius: 22),
+                      ],
               ),
               child: Text(
                 '$score',

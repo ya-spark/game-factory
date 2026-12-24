@@ -136,6 +136,9 @@ class WingyPainter {
 
   static const _white = Color(0xFFFFFFFF);
 
+  /// Leave out the blur glows: they are costly on a TV stick.
+  bool plain = false;
+
   void paint(Canvas canvas, Size size, WingyRun run) {
     final s = min(
       size.width / WingyWorld.width,
@@ -331,7 +334,9 @@ class WingyPainter {
       Rect.fromLTWH(l - 3, tipY - (hangs ? 3 : 0), r - l + 6, 11),
       Paint()
         ..color = Color.fromRGBO(160, 255, 255, 0.18 * pulse * alpha)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+        ..maskFilter = plain
+            ? null
+            : const MaskFilter.blur(BlurStyle.normal, 6),
     );
   }
 
@@ -491,7 +496,9 @@ class WingyPainter {
       7,
       Paint()
         ..color = Color(sk.glow)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+        ..maskFilter = plain
+            ? null
+            : const MaskFilter.blur(BlurStyle.normal, 5),
     );
     if (sk.sparkle) {
       // Four-point star in place of the round glow core.
