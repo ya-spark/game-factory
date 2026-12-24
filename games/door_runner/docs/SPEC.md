@@ -265,3 +265,8 @@ Owner: "Remove the three hearts concept. Let the game keep going. Only when 8/10
 
 ## Student report data (owner, 21 Dec 2026)
 - Each answer also tells the container, for the student report kept on the device: the label of the FIRST door the runner went through for that question (`QuizSession.answer(chosen: ...)`; none when the doors reached the runner untouched) and the time since the doors came (`QuizSession.markShown()` at each new question). Play, scoring and evidence are unchanged.
+
+## TV remote
+
+On a TV (`RemoteControl.on`) OK and Back both close the wrong-answer feedback and go on; Back then pauses, and the
+pause screen has Leave.

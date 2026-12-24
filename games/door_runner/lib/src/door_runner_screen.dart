@@ -807,8 +807,11 @@ class _DoorRunnerScreenState extends State<DoorRunnerScreen>
       // handled once (repeats are dropped in the keyboard), so the press that closes it never also zaps.
       onZap: () => _nextShowing ? _next() : _zap(),
       onSlow: _slow,
-      onPause: () => _nextShowing ? null : _togglePause(),
-      onQuestion: () => _nextShowing ? null : _openQuestion(),
+      // A TV remote has OK and Back: both go on from the feedback (Back then pauses, and Leave is there).
+      onPause: () =>
+          !_nextShowing ? _togglePause() : (RemoteControl.on ? _next() : null),
+      onQuestion: () =>
+          !_nextShowing ? _openQuestion() : (RemoteControl.on ? _next() : null),
       onDoor: (i) => _nextShowing ? null : _zap(i),
       onLeave: widget.onExit,
       child: DoorRunnerFrame(
