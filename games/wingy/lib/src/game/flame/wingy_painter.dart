@@ -233,9 +233,10 @@ class WingyPainter {
         const Color(0xFF1B2B2A),
         const Color(0xFF0B1413),
       ]);
-    canvas.drawRect(const Rect.fromLTWH(-80, 584, 520, 60), g);
+    // Wider than the world, so the ground also reaches both sides of a landscape screen.
+    canvas.drawRect(const Rect.fromLTWH(-1000, 584, 2360, 60), g);
     canvas.drawRect(
-      const Rect.fromLTWH(-80, 584, 520, 3),
+      const Rect.fromLTWH(-1000, 584, 2360, 3),
       Paint()..color = const Color(0xFF3FA37A),
     );
     final glow = Paint();

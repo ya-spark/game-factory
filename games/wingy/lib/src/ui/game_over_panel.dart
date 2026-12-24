@@ -305,6 +305,7 @@ class GameOverButton extends StatelessWidget {
     this.kind = GameOverButtonKind.secondary,
     this.fontSize = 16,
     this.padding = const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+    this.selected = false,
   }) : assert(label != null || icon != null);
 
   /// Null for an icon-only button (then [semanticLabel] names it).
@@ -315,6 +316,9 @@ class GameOverButton extends StatelessWidget {
   final GameOverButtonKind kind;
   final double fontSize;
   final EdgeInsets padding;
+
+  /// TV: highlighted as the button Select will press.
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -348,9 +352,14 @@ class GameOverButton extends StatelessWidget {
               colors: colors,
             ),
             borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: border, width: 2),
-            boxShadow: const [
-              BoxShadow(
+            border: Border.all(
+              color: selected ? Colors.white : border,
+              width: selected ? 5 : 2,
+            ),
+            boxShadow: [
+              if (selected)
+                const BoxShadow(color: Color(0xFFFFFFFF), blurRadius: 14),
+              const BoxShadow(
                 color: Color(0x73000000),
                 blurRadius: 8,
                 offset: Offset(0, 4),

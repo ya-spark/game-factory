@@ -5,6 +5,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:game_core/kit/keys/keys.dart';
+import 'package:game_core/kit/layout/tv_choices.dart';
 import 'package:game_core/kit/layout/tv_mode.dart';
 
 import '../host/ad_service.dart';

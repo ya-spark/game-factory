@@ -5,6 +5,8 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:game_core/kit/keys/keys.dart';
+import 'package:game_core/kit/layout/tv_choices.dart';
+import 'package:game_core/kit/layout/tv_mode.dart';
 
 import '../host/ad_service.dart';
 
@@ -308,38 +310,46 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _autosave(s, game);
     _audio.pauseAmbience();
     _pauseOpen = true;
-    final action = await showDialog<String>(
-      context: context,
-      barrierDismissible: false,
-      // A dialog is a new route: it needs its own keyboard (B-09). Enter, Space and Esc resume, L exits.
-      builder: (ctx) => GameKeyboard(
-        onInput: (i) {
-          if (i.repeat) return;
-          if (i.action == GameAction.action ||
-              i.action == GameAction.pause ||
-              i.action == GameAction.exit) {
-            Navigator.pop(ctx, 'resume');
-          }
-        },
-        shortcuts: {LogicalKeyboardKey.keyL: () => Navigator.pop(ctx, 'quit')},
-        child: AlertDialog(
-          title: const Text('Paused'),
-          actions: [
-            TextButton(
-              key: TestIds.gamePauseQuit,
-              onPressed: () => Navigator.pop(ctx, 'quit'),
-              child: Text(withKey('Exit', 'L')),
+    // TV: a remote has no L, so Resume and Exit are picked with the arrows.
+    final action = TvMode.of(context)
+        ? await showTvChoices(context, 'Paused', const [
+            (TestIds.gamePauseResume, 'Resume', 'resume'),
+            (TestIds.gamePauseQuit, 'Exit', 'quit'),
+          ])
+        : await showDialog<String>(
+            context: context,
+            barrierDismissible: false,
+            // A dialog is a new route: it needs its own keyboard (B-09). Enter, Space and Esc resume, L exits.
+            builder: (ctx) => GameKeyboard(
+              onInput: (i) {
+                if (i.repeat) return;
+                if (i.action == GameAction.action ||
+                    i.action == GameAction.pause ||
+                    i.action == GameAction.exit) {
+                  Navigator.pop(ctx, 'resume');
+                }
+              },
+              shortcuts: {
+                LogicalKeyboardKey.keyL: () => Navigator.pop(ctx, 'quit'),
+              },
+              child: AlertDialog(
+                title: const Text('Paused'),
+                actions: [
+                  TextButton(
+                    key: TestIds.gamePauseQuit,
+                    onPressed: () => Navigator.pop(ctx, 'quit'),
+                    child: Text(withKey('Exit', 'L')),
+                  ),
+                  FilledButton(
+                    key: TestIds.gamePauseResume,
+                    autofocus: true,
+                    onPressed: () => Navigator.pop(ctx, 'resume'),
+                    child: Text(withKey('Resume', 'Enter / Space / Esc')),
+                  ),
+                ],
+              ),
             ),
-            FilledButton(
-              key: TestIds.gamePauseResume,
-              autofocus: true,
-              onPressed: () => Navigator.pop(ctx, 'resume'),
-              child: Text(withKey('Resume', 'Enter / Space / Esc')),
-            ),
-          ],
-        ),
-      ),
-    );
+          );
     _pauseOpen = false;
     if (!mounted) return;
     if (action == 'quit') {
@@ -365,6 +375,16 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _dialogOpen = true;
     final game = _game!;
     final run = game.run;
+    // TV: the arrows move between the buttons. Select is also "flap", so it is ignored for a moment.
+    final tv = TvMode.of(context);
+    final choices = [if (run.canRevive) 'revive', 'retry', 'home'];
+    var choice = 0;
+    var armed = !tv;
+    final arm = tv
+        ? Timer(const Duration(milliseconds: 900), () => armed = true)
+        : null;
+    void Function(VoidCallback)? redraw;
+    bool picked(String id) => tv && choices[choice] == id;
     final action = await showDialog<String>(
       context: context,
       barrierDismissible: false,
@@ -373,7 +393,23 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         // Enter or Space plays again, Esc goes Home, R continues (B-09).
         onInput: (i) {
           if (i.repeat) return;
-          if (i.action == GameAction.action || i.action == GameAction.pause) {
+          if (tv) {
+            switch (i.action) {
+              case GameAction.left || GameAction.up:
+                redraw?.call(() => choice = max(0, choice - 1));
+              case GameAction.right || GameAction.down:
+                redraw?.call(
+                  () => choice = min(choices.length - 1, choice + 1),
+                );
+              case GameAction.action || GameAction.pause:
+                if (armed) Navigator.pop(ctx, choices[choice]);
+              case GameAction.exit:
+                Navigator.pop(ctx, 'home');
+              default:
+                break;
+            }
+          } else if (i.action == GameAction.action ||
+              i.action == GameAction.pause) {
             Navigator.pop(ctx, 'retry');
           } else if (i.action == GameAction.exit) {
             Navigator.pop(ctx, 'home');
@@ -384,110 +420,133 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             LogicalKeyboardKey.keyR: () => Navigator.pop(ctx, 'revive'),
         },
         child: StatefulBuilder(
-          builder: (ctx, setDialog) => GameOverPanel(
-            key: TestIds.gameOverDialog,
-            panelKey: TestIds.gameOverPanel,
-            viewKey: TestIds.gameOverView,
-            title: 'Game over',
-            shareButton: GameOverButton(
-              key: TestIds.gameOverShare,
-              kind: GameOverButtonKind.ghost,
-              fontSize: _kSmallFont,
-              padding: _kSmallPadding,
-              icon: Icons.share,
-              semanticLabel: 'Share',
-              onPressed: () async {
-                final png = await captureShareCard(
-                  ctx,
-                  ShareCardData(
-                    gameName: s.config.displayName,
-                    headline: 'Score',
-                    big: '${run.score}',
-                    best: run.bestScore,
-                    palette: run.palette,
-                    medal: _medalName(run.medal),
-                  ),
-                );
-                await s.share.shareScore(score: run.score, image: png);
-              },
-            ),
-            details: [
-              Text(
-                '${run.score}',
-                key: TestIds.gameOverScore,
-                style: const TextStyle(
-                  fontSize: 44,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              Text('Best ${run.bestScore}', key: TestIds.gameOverBest),
-              Text(_medalName(run.medal), key: TestIds.gameOverMedal),
-              if (!s.profile.data.adsRemoved)
-                RemoveAdsPill(
-                  key: TestIds.gameOverRemoveAds,
-                  onPressed: () =>
-                      Navigator.of(ctx).pushNamed(WingyRoutes.shop),
-                ),
-            ],
-            extraButton: GameOverButton(
-              key: TestIds.gameOverRefill,
-              fontSize: _kSmallFont,
-              padding: _kSmallPadding,
-              icon: Icons.bolt,
-              label: _refillArmed
-                  ? 'Dash ready'
-                  : 'Dash Refill (${s.profile.dashRefills})',
-              onPressed: _refillArmed
+          builder: (ctx, setDialog) {
+            redraw = setDialog;
+            return GameOverPanel(
+              key: TestIds.gameOverDialog,
+              panelKey: TestIds.gameOverPanel,
+              viewKey: TestIds.gameOverView,
+              title: 'Game over',
+              shareButton: tv
                   ? null
-                  : () async {
-                      if (s.profile.dashRefills > 0) {
-                        setDialog(() => _refillArmed = true);
-                        return;
-                      }
-                      final got = await showModalBottomSheet<bool>(
-                        context: ctx,
-                        builder: (_) => _RefillSheet(services: s),
-                      );
-                      if (got == true) setDialog(() => _refillArmed = true);
-                    },
-            ),
-            leadButton: run.canRevive
-                ? GameOverButton(
+                  : GameOverButton(
+                      key: TestIds.gameOverShare,
+                      kind: GameOverButtonKind.ghost,
+                      fontSize: _kSmallFont,
+                      padding: _kSmallPadding,
+                      icon: Icons.share,
+                      semanticLabel: 'Share',
+                      onPressed: () async {
+                        final png = await captureShareCard(
+                          ctx,
+                          ShareCardData(
+                            gameName: s.config.displayName,
+                            headline: 'Score',
+                            big: '${run.score}',
+                            best: run.bestScore,
+                            palette: run.palette,
+                            medal: _medalName(run.medal),
+                          ),
+                        );
+                        await s.share.shareScore(score: run.score, image: png);
+                      },
+                    ),
+              details: [
+                Text(
+                  '${run.score}',
+                  key: TestIds.gameOverScore,
+                  style: const TextStyle(
+                    fontSize: 44,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                Text('Best ${run.bestScore}', key: TestIds.gameOverBest),
+                Text(_medalName(run.medal), key: TestIds.gameOverMedal),
+                if (!s.profile.data.adsRemoved)
+                  RemoveAdsPill(
+                    key: TestIds.gameOverRemoveAds,
+                    onPressed: () =>
+                        Navigator.of(ctx).pushNamed(WingyRoutes.shop),
+                  ),
+              ],
+              extraButton: tv
+                  ? null
+                  : GameOverButton(
+                      key: TestIds.gameOverRefill,
+                      fontSize: _kSmallFont,
+                      padding: _kSmallPadding,
+                      icon: Icons.bolt,
+                      label: _refillArmed
+                          ? 'Dash ready'
+                          : 'Dash Refill (${s.profile.dashRefills})',
+                      onPressed: _refillArmed
+                          ? null
+                          : () async {
+                              if (s.profile.dashRefills > 0) {
+                                setDialog(() => _refillArmed = true);
+                                return;
+                              }
+                              final got = await showModalBottomSheet<bool>(
+                                context: ctx,
+                                builder: (_) => _RefillSheet(services: s),
+                              );
+                              if (got == true) {
+                                setDialog(() => _refillArmed = true);
+                              }
+                            },
+                    ),
+              leadButton: run.canRevive && !tv
+                  ? GameOverButton(
+                      key: TestIds.gameOverRevive,
+                      kind: GameOverButtonKind.primary,
+                      icon: Icons.smart_display,
+                      label: '$continueLabel · ${run.revivesLeft} left (R)',
+                      fontSize: _kLargeFont,
+                      padding: _kLargePadding,
+                      onPressed: () => Navigator.pop(ctx, 'revive'),
+                    )
+                  : null,
+              // TV: Continue joins the row, first and highlighted.
+              buttons: [
+                if (run.canRevive && tv)
+                  GameOverButton(
                     key: TestIds.gameOverRevive,
+                    selected: picked('revive'),
                     kind: GameOverButtonKind.primary,
-                    icon: Icons.smart_display,
-                    label: '$continueLabel · ${run.revivesLeft} left (R)',
-                    fontSize: _kLargeFont,
-                    padding: _kLargePadding,
+                    label: '$continueLabel (${run.revivesLeft})',
+                    fontSize: _kSmallFont,
+                    padding: _kSmallPadding,
                     onPressed: () => Navigator.pop(ctx, 'revive'),
-                  )
-                : null,
-            buttons: [
-              GameOverButton(
-                key: TestIds.gameOverRetry,
-                kind: run.canRevive
-                    ? GameOverButtonKind.secondary
-                    : GameOverButtonKind.primary,
-                icon: Icons.replay,
-                label: 'Play again (Enter / Space)',
-                fontSize: run.canRevive ? _kSmallFont : _kLargeFont,
-                padding: run.canRevive ? _kSmallPadding : _kLargePadding,
-                onPressed: () => Navigator.pop(ctx, 'retry'),
-              ),
-              GameOverButton(
-                key: TestIds.gameOverHome,
-                kind: GameOverButtonKind.ghost,
-                icon: Icons.home,
-                label: 'Home (Esc)',
-                fontSize: _kSmallFont,
-                padding: _kSmallPadding,
-                onPressed: () => Navigator.pop(ctx, 'home'),
-              ),
-            ],
-          ),
+                  ),
+                GameOverButton(
+                  key: TestIds.gameOverRetry,
+                  selected: picked('retry'),
+                  kind: run.canRevive
+                      ? GameOverButtonKind.secondary
+                      : GameOverButtonKind.primary,
+                  icon: Icons.replay,
+                  label: tv ? 'Play again' : 'Play again (Enter / Space)',
+                  fontSize: run.canRevive ? _kSmallFont : _kLargeFont,
+                  padding: run.canRevive ? _kSmallPadding : _kLargePadding,
+                  onPressed: () => Navigator.pop(ctx, 'retry'),
+                ),
+                GameOverButton(
+                  key: TestIds.gameOverHome,
+                  selected: picked('home'),
+                  kind: GameOverButtonKind.ghost,
+                  icon: Icons.home,
+                  label: tv ? 'Home' : 'Home (Esc)',
+                  fontSize: _kSmallFont,
+                  padding: _kSmallPadding,
+                  onPressed: () => Navigator.pop(ctx, 'home'),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
+    arm?.cancel();
     _dialogOpen = false;
     if (!mounted) return;
     switch (action) {
@@ -552,6 +611,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             ),
           ),
           SafeArea(
+            minimum: TvMode.of(context)
+                ? const EdgeInsets.symmetric(horizontal: 48, vertical: 20)
+                : EdgeInsets.zero,
             child: Stack(
               children: [
                 Positioned(
@@ -617,11 +679,13 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                       key: TestIds.gameReady,
                       behavior: HitTestBehavior.opaque,
                       onTap: game.tap,
-                      child: const Padding(
-                        padding: EdgeInsets.all(32),
+                      child: Padding(
+                        padding: const EdgeInsets.all(32),
                         child: Text(
-                          'TAP TO FLAP',
-                          style: TextStyle(
+                          TvMode.of(context)
+                              ? 'PRESS SELECT TO FLAP'
+                              : 'TAP TO FLAP',
+                          style: const TextStyle(
                             color: Colors.white70,
                             fontSize: 22,
                             letterSpacing: 4,

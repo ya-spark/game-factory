@@ -97,9 +97,7 @@ class _GameKeyboardState extends State<GameKeyboard> {
     if (hw.isControlPressed || hw.isAltPressed || hw.isMetaPressed) {
       return KeyEventResult.ignored;
     }
-    final key = TvMode.of(context)
-        ? tvKey(event.logicalKey)
-        : event.logicalKey;
+    final key = TvMode.of(context) ? tvKey(event.logicalKey) : event.logicalKey;
     final extra = widget.shortcuts[key];
     if (extra != null) {
       if (event is KeyDownEvent) extra();

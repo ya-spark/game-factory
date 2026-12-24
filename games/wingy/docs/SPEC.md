@@ -234,3 +234,13 @@ Added for "More games": `url_launcher` 6.3.3 (exact pin, so a plugin update neve
 ## Button keys (B-09, 2026-11-22)
 - Every button prints its shortcut key, for example "Next (Enter / Space)"; the key works. Rule: Enter and Space go forward, Esc leaves or closes (pauses in play), 1 to 4 choose, Backspace takes back, H hints, P pauses where Space is an action, L leaves a round.
 - Pause dialog: Resume "(Enter / Space / Esc)", Exit "(L)" (own keyboard inside the dialog); game over: Play again "(Enter / Space)", Home "(Esc)", Continue "(R)". Not keyed: Share, Refill, Remove ads. Wingy is rewritten in G-22; its spec decides the rest.
+
+## TV (25 December 2026)
+
+When the container puts `TvMode` above the game (Fire TV and Android TV):
+
+- Remote: Select or Up flaps, Down dashes, Back or Play/Pause pauses. The ready screen says "PRESS SELECT TO FLAP".
+- Pause screen: Resume and Exit, chosen with the arrows.
+- Game over: Continue (when left), Play again and Home in one row, chosen with the arrows; Select is ignored for the first
+  0.9 s. No Share and no Dash Refill button; no ads.
+- The HUD stays 5% inside the screen edges, and the ground reaches both sides.
