@@ -47,13 +47,13 @@ void main() {
   });
 
   group('board effects', () {
-    test('Blast empties the filled cells of the 3x3, clipped at a corner', () {
+    test('Burst empties the filled cells of the 3x3, clipped at a corner', () {
       final r = Boosts.blast(Board.fromRows(_full()), 0, 0)!;
       expect(r.cells.toSet(), {(0, 0), (0, 1), (1, 0), (1, 1)});
       expect(r.board.filledCount, 64 - 4);
     });
 
-    test('Blast clipped at an edge, only filled cells count', () {
+    test('Burst clipped at an edge, only filled cells count', () {
       final rows = _full();
       rows[3] = '#.######'; // (3,1) already empty
       final r = Boosts.blast(Board.fromRows(rows), 3, 0)!;
@@ -61,7 +61,7 @@ void main() {
       expect(r.board.filledCount, 63 - 5);
     });
 
-    test('Blast on an empty area does nothing', () {
+    test('Burst on an empty area does nothing', () {
       expect(Boosts.blast(Board.empty(), 4, 4), isNull);
     });
 
@@ -129,7 +129,7 @@ void main() {
       ), before);
     });
 
-    test('Blast, Sweep and Hammer clear gems and gold without payout', () {
+    test('Burst, Sweep and Hammer clear gems and gold without payout', () {
       final board = Board.fromRows(
         ['###.....', ...List.filled(7, '........')],
         kinds: {

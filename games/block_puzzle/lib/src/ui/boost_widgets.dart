@@ -248,7 +248,7 @@ class BoostIconPainter extends CustomPainter {
       old.id != id || old.color != color;
 }
 
-/// "Tap a cell" chip with a Cancel button, shown while Blast or Hammer is armed.
+/// "Tap a cell" chip with a Cancel button, shown while Burst or Hammer is armed.
 class TargetChip extends StatelessWidget {
   const TargetChip({super.key, required this.onCancel});
   final VoidCallback onCancel;

@@ -411,11 +411,11 @@ class PuzzleView extends PositionComponent
           // Rows and columns this drop would clear light up, so the player can judge it
           // before letting go.
           final clears = game.state.board.linesCompletedBy(piece, r, c);
-          final glow = Paint()..color = const Color(0x66FFD54F);
+          final glow = Paint()..color = theme.clearGlow.withAlpha(0x66);
           final glowEdge = Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = 3
-            ..color = const Color(0xE6FFD54F);
+            ..color = theme.clearGlow.withAlpha(0xE6);
           for (final row in clears.rows) {
             final rect = Rect.fromLTWH(
               layout.boardLeft,
@@ -479,7 +479,7 @@ class PuzzleView extends PositionComponent
       final edge = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3
-        ..color = fits ? const Color(0xFFFFFFFF) : const Color(0xFFE53935);
+        ..color = fits ? theme.highlight : const Color(0xFFE53935);
       for (final (dr, dc) in kp.cells) {
         final rect = Rect.fromLTWH(
           layout.boardLeft + (c + dc) * cs,
@@ -504,11 +504,11 @@ class PuzzleView extends PositionComponent
     final target = game.targetCell;
     if (game.targeting != null && target != null) {
       final reach = game.targeting == BoostId.blast ? Boosts.blastRadius : 0;
-      final fill = Paint()..color = const Color(0x55FFFFFF);
+      final fill = Paint()..color = theme.highlight.withAlpha(0x55);
       final edge = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
-        ..color = const Color(0xCCFFFFFF);
+        ..color = theme.highlight.withAlpha(0xCC);
       for (var r = target.$1 - reach; r <= target.$1 + reach; r++) {
         for (var c = target.$2 - reach; c <= target.$2 + reach; c++) {
           if (r < 0 || c < 0 || r >= 8 || c >= 8) continue;
@@ -581,7 +581,9 @@ class PuzzleView extends PositionComponent
     // Line-clear flash.
     if (_flashT > 0) {
       final p = Paint()
-        ..color = Color.fromRGBO(255, 255, 255, _flashT / 0.35 * 0.6);
+        ..color = theme.clearGlow == const Color(0xFFFFD54F)
+            ? Color.fromRGBO(255, 255, 255, _flashT / 0.35 * 0.6)
+            : theme.clearGlow.withValues(alpha: _flashT / 0.35 * 0.6);
       for (final r in _flashRows) {
         canvas.drawRect(
           Rect.fromLTWH(

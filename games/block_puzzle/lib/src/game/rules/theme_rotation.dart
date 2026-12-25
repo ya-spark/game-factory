@@ -3,7 +3,7 @@
 abstract final class ThemeRotation {
   /// Rotation order (table order in the spec); wraps around after the last.
   static const List<String> ids = [
-    'gems',
+    'felt',
     'cakes',
     'wood',
     'candy',

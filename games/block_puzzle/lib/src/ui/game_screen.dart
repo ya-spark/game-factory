@@ -249,13 +249,15 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             TextButton(
               key: TestIds.gamePauseQuit,
               onPressed: () => Navigator.pop(ctx, true),
-              child: Text(withKey('Exit', 'L')),
+              child: Text(hintedLabel(context, 'Exit', 'L')),
             ),
             FilledButton(
               key: TestIds.gamePauseResume,
               autofocus: true,
               onPressed: () => Navigator.pop(ctx, false),
-              child: Text(withKey('Resume', 'Enter / Space / Esc')),
+              child: Text(
+                hintedLabel(context, 'Resume', 'Enter / Space / Esc'),
+              ),
             ),
           ],
         ),
@@ -669,7 +671,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                 TextButton.icon(
                   key: TestIds.gameOverBestMove,
                   icon: const Icon(Icons.lightbulb_outline),
-                  label: Text(withKey('Show best move', 'B')),
+                  label: Text(hintedLabel(context, 'Show best move', 'B')),
                   onPressed: () => showDialog<void>(
                     context: ctx,
                     builder: (_) => BestMoveDialog(
@@ -719,7 +721,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     ? GameOverButtonKind.secondary
                     : GameOverButtonKind.primary,
                 icon: Icons.replay,
-                label: _tv ? 'Play again' : 'Play again (Enter / Space)',
+                label: _tv
+                    ? 'Play again'
+                    : hintedLabel(context, 'Play again', 'Enter / Space'),
                 fontSize: game.state.canRevive ? _kSmallFont : _kLargeFont,
                 padding: game.state.canRevive ? _kSmallPadding : _kLargePadding,
                 onPressed: () => Navigator.pop(ctx, 'retry'),
@@ -729,7 +733,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                 selected: picked('home'),
                 kind: GameOverButtonKind.ghost,
                 icon: Icons.home,
-                label: _tv ? 'Home' : 'Home (Esc)',
+                label: _tv ? 'Home' : hintedLabel(context, 'Home', 'Esc'),
                 fontSize: _kSmallFont,
                 padding: _kSmallPadding,
                 onPressed: () => Navigator.pop(ctx, 'home'),
@@ -887,13 +891,14 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                         ),
                                         onPressed: _askPause,
                                       ),
-                                      const Text(
-                                        'Esc',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: Colors.white70,
+                                      if (keyHintsVisible(context))
+                                        const Text(
+                                          'Esc',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: Colors.white70,
+                                          ),
                                         ),
-                                      ),
                                     ],
                                   ),
                                   const Spacer(),
@@ -1002,7 +1007,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                           for (final (n, def)
                                               in Boosts.all.indexed)
                                             BoostButton(
-                                              keyName: '${n + 4}',
+                                              keyName: keyHintsVisible(context)
+                                                  ? '${n + 4}'
+                                                  : null,
                                               def: def,
                                               count: s.profile.itemCount(
                                                 def.key,
@@ -1096,7 +1103,10 @@ class _ScorePill extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 2),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: const Color(0xFF2EC4B6), width: 1.5),
+        border: Border.all(
+          color: HudColors.of(context).text.withAlpha(0x66),
+          width: 1.5,
+        ),
         gradient: const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,

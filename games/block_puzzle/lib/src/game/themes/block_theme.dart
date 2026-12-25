@@ -22,6 +22,8 @@ class BlockTheme {
     this.hudText = const Color(0xFFFFFFFF),
     this.hudSubtle = const Color(0xFF7FB7BD),
     this.hudShadows = const [],
+    this.highlight = const Color(0xFFFFFFFF),
+    this.clearGlow = const Color(0xFFFFD54F),
     required this.paintBackground,
     required this.paintSkin,
   }) : assert(palette.length == Piece.colorCount);
@@ -51,6 +53,12 @@ class BlockTheme {
     Shadow(color: Color(0x66000000), blurRadius: 2, offset: Offset(0, 1)),
   ];
 
+  /// Board highlights (keyboard ghost edge, boost target, line-clear flash). Dark on a light board.
+  final Color highlight;
+
+  /// Glow of the rows and columns a drop would clear.
+  final Color clearGlow;
+
   /// Paints the whole-screen background.
   final void Function(Canvas canvas, Size size) paintBackground;
 
@@ -74,37 +82,37 @@ class BlockTheme {
   }
 
   static BlockTheme byId(String id) =>
-      all.firstWhere((t) => t.id == id, orElse: () => gems);
+      all.firstWhere((t) => t.id == id, orElse: () => felt);
 
   static BlockTheme byIndex(int rotationIndex) =>
       all[rotationIndex % all.length];
 
   /// In rotation order (see [ThemeRotation.ids]).
-  static final List<BlockTheme> all = [gems, cakes, wood, candy, ocean, space];
+  static final List<BlockTheme> all = [felt, cakes, wood, candy, ocean, space];
 
-  static final BlockTheme gems = BlockTheme(
-    id: 'gems',
+  /// The default look: stitched felt patches on a linen board over a terracotta cloth.
+  static final BlockTheme felt = BlockTheme(
+    id: 'felt',
     palette: const [
-      Color(0xFF2EC4B6), // teal
-      Color(0xFFFF6B5E), // coral
-      Color(0xFFFFC145), // amber
-      Color(0xFF8E7DFF), // violet
-      Color(0xFF4CC9F0), // sky
-      Color(0xFF9BDE5B), // lime
-      Color(0xFFF06EAA), // pink
-      Color(0xFFB5651D), // bronze
+      Color(0xFF1F6F6A), // teal
+      Color(0xFFA63A2B), // brick
+      Color(0xFF8A6410), // mustard
+      Color(0xFF6B3A78), // plum
+      Color(0xFF2F5D8C), // denim
+      Color(0xFF4F6B1E), // moss
+      Color(0xFFA23B66), // rose
+      Color(0xFF6E4424), // cocoa
     ],
-    emptyCell: const Color(0xFF132A34),
-    gridLine: const Color(0x332EC4B6),
-    boardBackdrop: const Color(0xFF0A1A22),
-    backgroundTop: const Color(0xFF35C2D8),
+    emptyCell: const Color(0xFFF3E6CC),
+    gridLine: const Color(0x88805A3A),
+    boardBackdrop: const Color(0xFFD3B98E),
+    backgroundTop: const Color(0xFF9C5138),
+    hudSubtle: const Color(0xFFF3E6CC),
     hudShadows: softHudShadow,
-    paintBackground: (c, s) => _radial(c, s, const [
-      Color(0xFF35C2D8),
-      Color(0xFF2C73E0),
-      Color(0xFF4A3FB5),
-    ]),
-    paintSkin: _gemSkin,
+    highlight: const Color(0xFF4A2A18),
+    clearGlow: const Color(0xFFE07B00),
+    paintBackground: _feltBackground,
+    paintSkin: _feltSkin,
   );
 
   static final BlockTheme cakes = BlockTheme(
@@ -189,10 +197,10 @@ class BlockTheme {
       Color(0xFFFFFFFF), // white pearl
       Color(0xFFA3CEFF), // blue
     ],
-    emptyCell: const Color(0xFF123A66),
+    emptyCell: const Color(0xFF0F4644),
     gridLine: const Color(0x4400E5FF),
-    boardBackdrop: const Color(0xFF082545),
-    backgroundTop: const Color(0xFF1B6FB5),
+    boardBackdrop: const Color(0xFF07302F),
+    backgroundTop: const Color(0xFF106B66),
     hudShadows: softHudShadow,
     paintBackground: _oceanBackground,
     paintSkin: _shellSkin,
@@ -226,19 +234,6 @@ Color _shade(Color c, double dl) {
   return h.withLightness((h.lightness + dl).clamp(0.0, 1.0)).toColor();
 }
 
-void _radial(Canvas canvas, Size s, List<Color> colors) {
-  canvas.drawRect(
-    Offset.zero & s,
-    Paint()
-      ..shader = Gradient.radial(
-        Offset(s.width / 2, 0),
-        s.longestSide * 0.95,
-        colors,
-        const [0, 0.55, 1],
-      ),
-  );
-}
-
 void _linear(Canvas canvas, Size s, List<Color> colors) {
   canvas.drawRect(
     Offset.zero & s,
@@ -253,6 +248,30 @@ void _linear(Canvas canvas, Size s, List<Color> colors) {
 }
 
 // ---- backgrounds -----------------------------------------------------------
+
+void _feltBackground(Canvas canvas, Size s) {
+  _linear(canvas, s, const [
+    Color(0xFF9C5138),
+    Color(0xFF7E3D2C),
+    Color(0xFF5A2B21),
+  ]);
+  // Woven cloth: short alternating threads.
+  final thread = Paint()
+    ..color = const Color(0x12FFF1DA)
+    ..strokeWidth = 2;
+  const step = 12.0;
+  for (var y = 0.0; y < s.height; y += step) {
+    final odd = (y / step).round().isOdd;
+    for (var x = odd ? step : 0.0; x < s.width; x += step * 2) {
+      canvas.drawLine(Offset(x, y + 3), Offset(x + 8, y + 3), thread);
+      canvas.drawLine(
+        Offset(x + step + 3, y),
+        Offset(x + step + 3, y + 8),
+        thread,
+      );
+    }
+  }
+}
 
 void _cakesBackground(Canvas canvas, Size s) {
   _linear(canvas, s, const [
@@ -273,9 +292,9 @@ void _cakesBackground(Canvas canvas, Size s) {
 
 void _oceanBackground(Canvas canvas, Size s) {
   _linear(canvas, s, const [
-    Color(0xFF1B6FB5),
-    Color(0xFF0C3F7A),
-    Color(0xFF051C45),
+    Color(0xFF106B66),
+    Color(0xFF0A4745),
+    Color(0xFF042726),
   ]);
   final rng = Random(7);
   final fill = Paint()..color = const Color(0x14FFFFFF);
@@ -385,33 +404,42 @@ void paintBaseTile(Canvas canvas, Rect rect, Color color) {
   );
 }
 
-/// Glossy rounded gem: diagonal gradient, soft edge, specular dot.
-void _gemSkin(Canvas canvas, Rect rect, Color color, int index) {
-  final r = rect.deflate(rect.width * 0.03);
-  final rrect = RRect.fromRectAndRadius(r, Radius.circular(r.width * 0.26));
-  canvas.drawRRect(
-    rrect,
-    Paint()
-      ..shader = Gradient.linear(
-        r.topLeft,
-        r.bottomRight,
-        [_shade(color, 0.12), color, _shade(color, -0.12)],
-        const [0.0, 0.55, 1.0],
-      ),
-  );
-  canvas.drawRRect(
-    rrect,
-    Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..color = const Color(0x22000000),
-  );
-  canvas.drawCircle(
-    Offset(r.left + r.width * 0.3, r.top + r.height * 0.27),
-    r.width * 0.09,
-    Paint()..color = const Color(0xB3FFFFFF),
-  );
-  _mark(canvas, r.translate(r.width * 0.06, r.height * 0.08), index);
+/// Flat felt patch with a running stitch round the edge (matte: no gloss, no bevel).
+void _feltSkin(Canvas canvas, Rect rect, Color color, int index) {
+  final r = rect.deflate(rect.width * 0.035);
+  final radius = Radius.circular(r.width * 0.1);
+  final patch = RRect.fromRectAndRadius(r, radius);
+  canvas.drawRRect(patch, Paint()..color = color);
+  // Fibres, the same on every patch so the cached picture is stable.
+  final rng = Random(3);
+  final fibre = Paint()
+    ..color = const Color(0x1AFFFFFF)
+    ..strokeWidth = 1.2;
+  for (var i = 0; i < 24; i++) {
+    final o = Offset(
+      r.left + 4 + rng.nextDouble() * (r.width - 8),
+      r.top + 4 + rng.nextDouble() * (r.height - 8),
+    );
+    final a = rng.nextDouble() * pi;
+    canvas.drawLine(o, o + Offset(cos(a), sin(a)) * 3, fibre);
+  }
+  final stitch = Paint()
+    ..color = const Color(0xD9F8ECD2)
+    ..strokeWidth = 2.4
+    ..strokeCap = StrokeCap.round;
+  final e = r.deflate(r.width * 0.11);
+  final step = e.width / 4;
+  for (var i = 0; i < 4; i++) {
+    final from = step * i + step * 0.22;
+    final to = step * i + step * 0.78;
+    for (final y in [e.top, e.bottom]) {
+      canvas.drawLine(Offset(e.left + from, y), Offset(e.left + to, y), stitch);
+    }
+    for (final x in [e.left, e.right]) {
+      canvas.drawLine(Offset(x, e.top + from), Offset(x, e.top + to), stitch);
+    }
+  }
+  _mark(canvas, r, index, color: const Color(0xF2F8ECD2));
 }
 
 /// Biscuit with cream icing and sprinkles.

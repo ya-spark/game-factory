@@ -35,7 +35,7 @@ abstract final class Boosts {
   static const List<BoostDef> all = [
     BoostDef(
       BoostId.blast,
-      'Blast',
+      'Burst',
       'Tap a cell to empty the 3x3 around it.',
       50,
       2,

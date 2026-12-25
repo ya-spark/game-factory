@@ -21,21 +21,21 @@ void main() {
   group('theme rotation', () {
     test('changes at 10, 20, 30 lines and wraps after the last', () {
       String at(int lines) => ThemeRotation.idFor(0, lines);
-      expect(at(0), 'gems');
-      expect(at(9), 'gems');
+      expect(at(0), 'felt');
+      expect(at(9), 'felt');
       expect(at(10), 'cakes');
       expect(at(19), 'cakes');
       expect(at(20), 'wood');
       expect(at(30), 'candy');
       expect(at(40), 'ocean');
       expect(at(50), 'space');
-      expect(at(60), 'gems');
+      expect(at(60), 'felt');
       expect(at(70), 'cakes');
     });
 
     test('a game continues from the saved index', () {
       expect(ThemeRotation.idFor(5, 0), 'space');
-      expect(ThemeRotation.idFor(5, 10), 'gems');
+      expect(ThemeRotation.idFor(5, 10), 'felt');
       expect(ThemeRotation.idFor(2, 25), 'ocean');
     });
 
@@ -189,7 +189,7 @@ void main() {
         .widget<Semantics>(find.byKey(TestIds.gameTheme))
         .properties
         .value!;
-    expect(themeId(), 'gems');
+    expect(themeId(), 'felt');
     expect(await bot.drag(0, 0, 7), isTrue);
     await tester.pump(const Duration(milliseconds: 100));
     expect(state.linesClearedTotal, 10);
