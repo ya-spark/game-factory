@@ -23,6 +23,8 @@ class ShellRewardColors {
     required this.today,
     required this.other,
     required this.claim,
+    this.card = Colors.white,
+    this.doneCard = const Color(0xFFD9F9E6),
   });
   final Color bar;
   final Color ink;
@@ -30,6 +32,10 @@ class ShellRewardColors {
   final Color today;
   final Color other;
   final Color claim;
+
+  /// The day card's surface, and its surface once claimed (dark themes pass their own).
+  final Color card;
+  final Color doneCard;
 }
 
 /// The seven-day reward cycle. The claim button is pinned above the system bar.
@@ -144,7 +150,7 @@ class PhoneDailyRewardPage extends StatelessWidget {
     return Container(
       key: Key('daily.day.$i'),
       decoration: BoxDecoration(
-        color: d.done ? const Color(0xFFD9F9E6) : Colors.white,
+        color: d.done ? colors.doneCard : colors.card,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: top, width: d.today ? 4 : 3),
         boxShadow: const [
