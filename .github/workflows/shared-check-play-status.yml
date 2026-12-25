@@ -12,6 +12,14 @@ on:
         description: File name of the game repo's release workflow, to find its latest runs
         type: string
         default: release-to-closed-testing.yml
+      working_directory:
+        description: Folder of the Flutter app, for a repo that holds several (default the repo root)
+        type: string
+        default: "."
+      build_number_offset:
+        description: Added to the run number to get the Play version code (for a repo that took over an app with higher codes)
+        type: number
+        default: 0
 
 permissions:
   contents: read
@@ -20,6 +28,9 @@ permissions:
 jobs:
   status:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working_directory }}
     environment: internal # same environment as the release: no reviewers, holds the Play secret
     env:
       PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
@@ -46,9 +57,11 @@ jobs:
         shell: bash
         run: |
           fields=number,headSha,conclusion,status,url,createdAt
+          # The Play version code is the run number plus the offset the release workflow used.
+          add="map(.number += ${{ inputs.build_number_offset || 0 }})"
           {
-            echo "LATEST_RUN_JSON=$(gh run list --workflow "$RELEASE_WORKFLOW" --limit 1 --json $fields)"
-            echo "LATEST_SUCCESS_JSON=$(gh run list --workflow "$RELEASE_WORKFLOW" --status success --limit 1 --json $fields)"
+            echo "LATEST_RUN_JSON=$(gh run list --workflow "$RELEASE_WORKFLOW" --limit 1 --json $fields | jq -c "$add")"
+            echo "LATEST_SUCCESS_JSON=$(gh run list --workflow "$RELEASE_WORKFLOW" --status success --limit 1 --json $fields | jq -c "$add")"
           } >> "$GITHUB_ENV"
 
       - uses: actions/setup-python@v5

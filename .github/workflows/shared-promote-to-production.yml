@@ -27,6 +27,10 @@ on:
         description: Staged rollout fraction, only used when status is inProgress (for example 0.1 = 10%)
         type: string
         default: "0.1"
+      working_directory:
+        description: Folder of the Flutter app, for a repo that holds several (default the repo root)
+        type: string
+        default: "."
 
 permissions:
   contents: read
@@ -34,6 +38,9 @@ permissions:
 jobs:
   promote:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working_directory }}
     environment: production
     env:
       PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
