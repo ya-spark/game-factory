@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
 
-/// The colours of Exam desk: an exam paper look of its own (deep blue bars, light grey desk, white cards).
+/// The colours of Exam desk: an exam paper look of its own (plum bars, warm grey desk, white cards).
 /// Fixed on purpose: the test looks the same in a light or dark container.
 abstract final class DeskColors {
-  static const bar = Color(0xFF14365F);
-  static const barLight = Color(0xFF24507F);
-  static const desk = Color(0xFFF0F2F5);
+  static const bar = Color(0xFF4A2352);
+  static const barLight = Color(0xFF6B3A75);
+  static const desk = Color(0xFFF5F2F4);
   static const card = Colors.white;
   static const ink = Color(0xFF1C2330);
   static const muted = Color(0xFF5A6473);
   static const line = Color(0xFFB9C1CC);
-  static const select = Color(0xFF1F63C6);
-  static const selectSoft = Color(0xFFE3EDFB);
-  static const answered = Color(0xFF14365F);
+  static const select = Color(0xFF8E3A8C);
+  static const selectSoft = Color(0xFFF6E8F4);
+  static const answered = Color(0xFF4A2352);
   static const notAnswered = Colors.white;
   static const notRead = Color(0xFFDCE0E6);
   static const flag = Color(0xFFD86A00);
@@ -21,8 +21,8 @@ abstract final class DeskColors {
 
   /// The colours of joined pairs (the badge of a left item and the right item joined to it).
   static const links = [
-    Color(0xFF1F63C6),
-    Color(0xFF8A4FBF),
+    Color(0xFF8E3A8C),
+    Color(0xFF2F5FA8),
     Color(0xFF0F8A7E),
     Color(0xFFC0571B),
     Color(0xFF9C2F62),

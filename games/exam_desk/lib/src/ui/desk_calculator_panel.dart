@@ -73,7 +73,7 @@ class _DeskCalculatorPanelState extends State<DeskCalculatorPanel> {
       id,
       DeskCalculator.symbol(o),
       () => _c.press(o),
-      color: const Color(0xFFDDE6F3),
+      color: const Color(0xFFECE3EE),
     );
     return MediaQuery.withNoTextScaling(
       child: Material(

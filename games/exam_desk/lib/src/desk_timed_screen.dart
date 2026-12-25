@@ -684,7 +684,7 @@ class _DeskTimedScreenState extends State<DeskTimedScreen>
     final state = switch (s) {
       DeskQuestionState.answered => 'answered',
       DeskQuestionState.notAnswered => 'not answered',
-      DeskQuestionState.notRead => 'not read',
+      DeskQuestionState.notRead => 'not opened',
     };
     return Semantics(
       key: key,
@@ -738,7 +738,7 @@ class _DeskTimedScreenState extends State<DeskTimedScreen>
       for (final (c, t) in [
         (DeskColors.answered, 'Answered'),
         (DeskColors.notAnswered, 'Not answered'),
-        (DeskColors.notRead, 'Not read'),
+        (DeskColors.notRead, 'Not opened'),
       ])
         Row(
           mainAxisSize: MainAxisSize.min,
@@ -859,7 +859,7 @@ class _DeskTimedScreenState extends State<DeskTimedScreen>
       (
         _Filter.notRead,
         'not_read',
-        'Not read (${_t.count(DeskQuestionState.notRead)})',
+        'Not opened (${_t.count(DeskQuestionState.notRead)})',
       ),
       (_Filter.flagged, 'flagged', 'Flagged (${_t.flagged.length})'),
     ];
@@ -877,7 +877,7 @@ class _DeskTimedScreenState extends State<DeskTimedScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'You have reached the end of the test.',
+                'That was the last question.',
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
@@ -891,7 +891,7 @@ class _DeskTimedScreenState extends State<DeskTimedScreen>
                 style: DeskText.answer,
               ),
               const SizedBox(height: 20),
-              const Text('Progress summary', style: DeskText.label),
+              const Text('Your answers so far', style: DeskText.label),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,

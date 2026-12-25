@@ -58,7 +58,7 @@ drawn in code).
 
 ## Layout
 - No title bar. The page itself never scrolls: a fixed top bar, the body (scrolls inside the frame) and a fixed
-  bottom bar. Light grey desk, white cards, a deep blue bar (`DeskColors`, fixed so the paper looks the same in a light
+  bottom bar. Warm grey desk, white cards, a plum bar (`DeskColors`, fixed so the paper looks the same in a light
   or dark container).
 - Intro: "Practice", "Revise" or "Timed test", the size of the round (timed: and the time on the clock), a few short
   lines, Start. It is skipped when the container started the round from the next-topic countdown.
@@ -104,11 +104,11 @@ drawn in code).
   gap, every row, every place, every pair.
 
 ## Navigator and the end page (Timed test)
-- The grid button opens a dialog of number tiles with a legend: answered (deep blue), not answered (white), not read
+- The grid button opens a dialog of number tiles with a legend: answered (plum), not answered (white), not opened
   (grey: never opened), flagged (an orange flag on the tile). Tap a tile to go there. The current question has a thick
-  blue border.
-- End page: "You have reached the end of the test.", a short note, the Progress summary (filter chips All, Answered,
-  Not answered, Not read, Flagged with counts; a chip shows only those tiles), the tiles to go back, then Back and
+  accent border.
+- End page: "That was the last question.", a short note, the "Your answers so far" summary (filter chips All, Answered,
+  Not answered, Not opened, Flagged with counts; a chip shows only those tiles), the tiles to go back, then Back and
   Finish in the bottom bar. Finish asks first ("Finish the test?", with the number not answered), then marks
   everything.
 - At Finish (or time up) every question is marked and reported in order (`session.answer`, `onAnswered` with chosen

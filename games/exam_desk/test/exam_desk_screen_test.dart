@@ -131,10 +131,7 @@ void main() {
       // Next on the last question: the end page
       await tap(t, ExamDeskIds.next);
       expect(find.byKey(ExamDeskIds.endPage), findsOneWidget);
-      expect(
-        find.text('You have reached the end of the test.'),
-        findsOneWidget,
-      );
+      expect(find.text('That was the last question.'), findsOneWidget);
       await tap(t, ExamDeskIds.endFilter('flagged'));
       expect(find.byKey(ExamDeskIds.endTile(0)), findsOneWidget);
       expect(find.byKey(ExamDeskIds.endTile(1)), findsNothing);
