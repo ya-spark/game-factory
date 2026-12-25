@@ -695,8 +695,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     key: TestIds.gameOverRevive,
                     kind: GameOverButtonKind.primary,
                     icon: Icons.smart_display,
-                    label:
-                        '$continueLabel · ${game.state.revivesRemaining} left (R)',
+                    label: hintedLabel(
+                      context,
+                      '$continueLabel · ${game.state.revivesRemaining} left',
+                      'R',
+                    ),
                     fontSize: _kLargeFont,
                     padding: _kLargePadding,
                     onPressed: () => Navigator.pop(ctx, 'revive'),
