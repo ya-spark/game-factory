@@ -44,7 +44,7 @@ jobs:
       - name: game_core and every game
         run: |
           set -e
-          for d in game_core games/*/ tv/container tv/shell tv/apps/*/; do
+          for d in game_core games/*/ tv/container tv/shell tv/apps/*/ phone/shell; do
             echo "::group::$d"
             (cd "$d" && flutter pub get && dart format --output=none --set-exit-if-changed . && flutter analyze && flutter test)
             echo "::endgroup::"
