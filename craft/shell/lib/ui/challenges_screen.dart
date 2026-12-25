@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../core/config/app_config.dart';
 import '../core/retention/achievements.dart';
 import '../core/services.dart';
 import 'share_card.dart';
+import 'parent_gate.dart';
 import 'test_ids.dart';
 import 'widgets.dart';
 
@@ -157,6 +159,15 @@ class ChallengesScreen extends StatelessWidget {
                                         color: KidColors.inkOf(context),
                                       ),
                                       onPressed: () async {
+                                        if (s.config.audience ==
+                                                Audience.child &&
+                                            !await showParentGate(
+                                              context,
+                                              s.parentGate,
+                                            )) {
+                                          return;
+                                        }
+                                        if (!ctx.mounted) return;
                                         final png = await captureShareCard(
                                           ctx,
                                           ShareCardData(

@@ -237,7 +237,10 @@ class SettingsScreen extends StatelessWidget {
                     key: TestIds.settingsShareApp,
                     leading: const Icon(Icons.share),
                     title: const Text('Share app'),
-                    onTap: () => s.share.shareApp(bestScore: p.data.bestScore),
+                    onTap: () async {
+                      if (!await _leaveAllowed(context, s)) return;
+                      await s.share.shareApp(bestScore: p.data.bestScore);
+                    },
                   ),
                 ),
               if (s.ads.privacyOptionsRequired && !s.webShell)
@@ -379,6 +382,7 @@ class SettingsScreen extends StatelessWidget {
                     title: const Text('Privacy policy'),
                     onTap: () async {
                       final messenger = ScaffoldMessenger.of(context);
+                      if (!await _leaveAllowed(context, s)) return;
                       if (!await s.links.openUrl(s.config.privacyUrl)) {
                         messenger.showSnackBar(
                           const SnackBar(
@@ -438,3 +442,8 @@ Future<void> _schedule(Services s, int hour, int minute) =>
       title: s.config.displayName,
       body: 'Your daily reward is waiting!',
     );
+
+/// In a child app, anything that leaves the app opens only after the grown-up question.
+Future<bool> _leaveAllowed(BuildContext context, Services s) async =>
+    s.config.audience != Audience.child ||
+    await showParentGate(context, s.parentGate);
