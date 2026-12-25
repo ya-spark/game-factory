@@ -24,6 +24,7 @@ import '../theme/design_scope.dart';
 import '../trail_screen.dart';
 import 'tab_data.dart';
 import 'topic_map_view.dart';
+import '../unlock_screen.dart';
 
 /// Study mode pages: Learn, Map, Progress and Revise (the bottom bar picks one with [page]).
 /// Practice is untimed, uses the Quick quiz in study mode and shows the explanation after
@@ -50,7 +51,8 @@ class StudyTab extends StatefulWidget {
 }
 
 class _StudyData {
-  const _StudyData(this.open, this.packs, [this.topics]);
+  const _StudyData(this.open, this.packs, this.locked, [this.topics]);
+  final List<LoadedPack> locked;
   final List<PoolItem> open;
   final List<LoadedPack> packs;
 
@@ -76,6 +78,7 @@ class _StudyTabState extends State<StudyTab> {
   Future<_StudyData> _load() async => _StudyData(
     await _loaders.openItems(widget.child.id),
     await _loaders.packs(),
+    await _loaders.locked(),
     widget.page == 'map' ? await _loadTopics() : null,
   );
 
@@ -463,6 +466,7 @@ class _StudyTabState extends State<StudyTab> {
           child: _topicCard(d, tp),
         ),
       ],
+      ..._locked(d),
       if (extra.isNotEmpty) ...[
         _section('Extra packs'),
         for (final lp in extra)
@@ -487,6 +491,40 @@ class _StudyTabState extends State<StudyTab> {
     ];
   }
 
+  bool _isFree(_Topic tp) =>
+      ServicesScope.of(context).catalog
+          .yearProduct(tp.subject, tp.year)
+          ?.freeTopics
+          .contains(tp.topic) ??
+      false;
+
+  /// One row for every topic that waits for a purchase: a lock, no price, no pop-up.
+  List<Widget> _locked(_StudyData d) {
+    final t = ThemeTokens.of(context);
+    final catalog = ServicesScope.of(context).catalog;
+    String? last;
+    return [
+      for (final lp in d.locked) ...[
+        if (last !=
+            (last = catalog.yearProduct(lp.pack.subject, lp.pack.year)?.title))
+          _section('$last: more topics'),
+        ListTile(
+          key: TestIds.lockedTopic(
+            topicKey(lp.pack.subject, lp.pack.year, lp.pack.topic),
+          ),
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.lock_outline, color: t.textMuted),
+          title: Text(lp.pack.title, style: t.styles['body']!),
+          subtitle: Text('Ask a grown-up', style: t.styles['caption']!),
+          onTap: () async {
+            await openUnlock(context, lp.pack);
+            if (mounted) _reload();
+          },
+        ),
+      ],
+    ];
+  }
+
   Widget _topicCard(_StudyData d, _Topic tp) {
     final progress = _progressData;
     final key = topicKey(tp.subject, tp.year, tp.topic);
@@ -494,7 +532,7 @@ class _StudyTabState extends State<StudyTab> {
     final ids = {for (final p in tp.items) p.id};
     final total = tp.items.length;
     final passed = min(r.passed, total);
-    return DsTopicCard(
+    final card = DsTopicCard(
       id: key,
       title: _name(d, tp.subject, tp.year, tp.topic),
       subject: tp.subject,
@@ -512,6 +550,14 @@ class _StudyTabState extends State<StudyTab> {
       onTap: () =>
           _practice(d, subject: tp.subject, year: tp.year, topic: tp.topic),
     );
+    if (!_isFree(tp)) return card;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Free', style: ThemeTokens.of(context).styles['caption']!),
+        card,
+      ],
+    );
   }
 
   // ---- Map ------------------------------------------------------------------------------
@@ -519,7 +565,8 @@ class _StudyTabState extends State<StudyTab> {
   List<Widget> _map(BuildContext context, _StudyData d) {
     final t = ThemeTokens.of(context);
     final s = ServicesScope.of(context);
-    final years = TopicMap.years(d.packs);
+    final all = [...d.packs, ...d.locked];
+    final years = TopicMap.years(all);
     if (years.isEmpty) {
       return [
         Container(
@@ -532,14 +579,14 @@ class _StudyTabState extends State<StudyTab> {
     final year = years.contains(_mapYear)
         ? _mapYear!
         : (years.contains(own) ? own! : years.first);
-    final subjects = TopicMap.subjects(d.packs, year);
+    final subjects = TopicMap.subjects(all, year);
     final subject = subjects.contains(_mapSubject)
         ? _mapSubject!
         : subjects.first;
     final nodes = TopicMap.build(
       subject: subject,
       year: year,
-      packs: d.packs,
+      packs: all,
       open: d.open,
       progress: _progressData,
       today: s.profile.today,
@@ -598,11 +645,22 @@ class _StudyTabState extends State<StudyTab> {
   }
 
   Future<void> _mapSheet(_StudyData d, MapNode n) async {
+    final locked = d.locked
+        .where(
+          (lp) =>
+              lp.pack.subject == n.subject &&
+              lp.pack.year == n.year &&
+              lp.pack.topic == n.topic,
+        )
+        .firstOrNull;
     final choice = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       builder: (sheet) => TopicMapSheet(
         node: n,
+        onUnlock: locked == null
+            ? null
+            : () => Navigator.of(sheet).pop('unlock'),
         showAccuracy: _showAccuracy,
         onPractise: () => Navigator.of(sheet).pop('practise'),
         onRevise: () => Navigator.of(sheet).pop('revise'),
@@ -613,6 +671,11 @@ class _StudyTabState extends State<StudyTab> {
       ),
     );
     if (choice == null || !mounted) return;
+    if (choice == 'unlock') {
+      await openUnlock(context, locked!.pack);
+      if (mounted) _reload();
+      return;
+    }
     await _practice(
       d,
       subject: n.subject,

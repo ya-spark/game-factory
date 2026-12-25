@@ -3,7 +3,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:game_core/engine/engine.dart';
 
 import '../ads/ad_service.dart';
-import '../ads/admob_ad_service.dart';
 import '../config/app_config.dart';
 import '../config/products.dart';
 import '../content/connectivity_probe.dart';
@@ -24,7 +23,7 @@ const bool isWebBuild = false;
 
 String? preferencesPrefix(AppConfig config) => null;
 
-/// Android: the real vendor-backed services (Play Games, AdMob, Play Billing, local notifications).
+/// Android: the real vendor-backed services (Play Games, Play Billing, local notifications). The apps show no ads.
 CloudSaveBackend createCloudSave(AppConfig config) =>
     config.playGames.enabled ? PlayGamesCloudSave() : const NoCloudSave();
 
@@ -45,11 +44,7 @@ AdService createAdService(
   AppConfig config, {
   required bool release,
   required bool adsRemoved,
-}) => AdMobAdService(
-  ids: config.admobFor(release: release),
-  pacing: config.adPacing,
-  isReleaseBuild: release,
-)..adsRemoved = adsRemoved;
+}) => NoAdService();
 
 PurchaseService createPurchaseService(ProductCatalog catalog) =>
     PlayPurchaseService(catalog);

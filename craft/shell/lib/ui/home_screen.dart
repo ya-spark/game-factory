@@ -6,7 +6,6 @@ import 'challenges_screen.dart';
 import 'daily_reward_screen.dart';
 import 'more_games_screen.dart';
 import 'settings_screen.dart';
-import 'shop_screen.dart';
 import 'test_ids.dart';
 import 'tip_dialog.dart';
 import 'widgets.dart';
@@ -207,14 +206,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           label: 'More games',
                           colors: const [Color(0xFF7AD7F0), Color(0xFF3FA7FF)],
                           onPressed: () => openMoreGames(context),
-                        ),
-                      if (!s.webShell)
-                        HomeIconButton(
-                          key: TestIds.homeShop,
-                          icon: Icons.shopping_basket,
-                          label: 'Shop',
-                          colors: const [Color(0xFF6BEBB0), Color(0xFF1FB57A)],
-                          onPressed: () => _open(const ShopScreen()),
                         ),
                       HomeIconButton(
                         key: TestIds.homeSettings,

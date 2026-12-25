@@ -10,7 +10,7 @@ class StoreProduct {
   final String price;
 }
 
-enum PurchaseStatus { purchased, restored, canceled, failed }
+enum PurchaseStatus { purchased, restored, pending, canceled, failed }
 
 class PurchaseUpdate {
   const PurchaseUpdate(this.productId, this.status, {this.purchaseId});
@@ -42,6 +42,10 @@ abstract interface class PurchaseService {
 
   Future<void> buy(String productId);
   Future<void> restore();
+
+  /// The one-time products the store says this account owns now, or null when the store cannot
+  /// say (offline, no billing, web). Used to restore after a reinstall and to drop refunds.
+  Future<Set<String>?> ownedProductIds();
   void dispose();
 
   /// Non-null when purchases cannot work in this build (the web copy): a parent-friendly sentence
@@ -72,6 +76,8 @@ class UnavailablePurchaseService implements PurchaseService {
   Future<void> buy(String productId) async {}
   @override
   Future<void> restore() async {}
+  @override
+  Future<Set<String>?> ownedProductIds() async => null;
   @override
   void dispose() {}
   @override
@@ -113,6 +119,11 @@ class FakePurchaseService implements PurchaseService {
 
   @override
   Future<void> restore() async {}
+
+  /// What a test says the store holds; null means the store cannot say.
+  Set<String>? owned;
+  @override
+  Future<Set<String>?> ownedProductIds() async => owned;
   @override
   void dispose() => _controller.close();
   @override

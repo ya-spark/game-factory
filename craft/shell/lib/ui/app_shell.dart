@@ -87,7 +87,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (_released[key] == day) return;
     _released[key] = day;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) learning.refreshRelease(child.id).ignore();
+      if (mounted) learning.openItems(child.id).ignore();
     });
   }
 

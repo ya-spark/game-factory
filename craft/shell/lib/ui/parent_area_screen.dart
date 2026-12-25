@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../core/content/learning_service.dart';
+import 'parent_gate.dart';
+import 'unlock_screen.dart';
 import '../core/profile/child_profile.dart';
 import '../core/save/save_data.dart';
 import '../core/services.dart';
@@ -22,6 +24,7 @@ class ParentAreaScreen extends StatefulWidget {
 }
 
 class _ParentAreaScreenState extends State<ParentAreaScreen> {
+  Future<bool>? _hasExtras;
   String? _childId;
   bool _allYears = false;
   String? _message;
@@ -34,6 +37,12 @@ class _ParentAreaScreenState extends State<ParentAreaScreen> {
     _years ??=
         ServicesScope.of(context).learning?.contentYears() ??
         Future.value(const <int>[]);
+    _hasExtras ??= () async {
+      final learning = ServicesScope.of(context).learning;
+      if (learning == null) return false;
+      return (await learning.packsFor(null)).isNotEmpty ||
+          (await learning.bundlesFor(null)).isNotEmpty;
+    }();
   }
 
   @override
@@ -384,98 +393,102 @@ class _ParentAreaScreenState extends State<ParentAreaScreen> {
       const SizedBox(height: 8),
       if (!s.webShell) ...[
         Text('Purchases', style: Theme.of(context).textTheme.titleMedium),
-        ListTile(
-          title: const Text('Remove Ads'),
-          subtitle: const Text(
-            'One purchase. No ads, now and in later updates.',
+        if (s.catalog.yearProducts.isEmpty)
+          const Text(
+            'Nothing is for sale in this app yet. All topics are open.',
           ),
-          trailing: d.adsRemoved
-              ? const Text('Owned')
-              : FilledButton(
-                  key: TestIds.parentRemoveAds,
-                  onPressed: () => _buy(context, s, 'remove_ads_all'),
-                  child: Text(s.purchases.priceOf('remove_ads_all') ?? 'Buy'),
-                ),
-        ),
-        ListTile(
-          title: const Text('Full Unlock'),
-          subtitle: const Text(
-            'Opens all built-in content, including updates.',
+        for (final p in s.catalog.yearProducts)
+          ListTile(
+            key: TestIds.yearProduct(p.id),
+            title: Text(p.title),
+            subtitle: Text(p.description),
+            trailing: s.profile.ownsPack(p.id)
+                ? const Text('Owned')
+                : const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => UnlockScreen(product: p)),
+            ),
           ),
-          trailing: d.fullUnlock
-              ? const Text('Owned')
-              : FilledButton(
-                  key: TestIds.parentBuyFull,
-                  onPressed: () => _buy(context, s, 'unlock_full'),
-                  child: Text(s.purchases.priceOf('unlock_full') ?? 'Buy'),
-                ),
-        ),
         TextButton(
           key: TestIds.parentRestore,
-          onPressed: () => learning != null
-              ? learning.restorePurchases()
-              : s.purchases.restore(),
+          onPressed: () async {
+            final m = await restoreAndReport(s);
+            if (mounted) setState(() => _message = m);
+          },
           child: const Text('Restore purchases'),
         ),
       ],
-      if (learning != null && !s.webShell) ...[
-        const SizedBox(height: 8),
-        Text('Extra packs', style: Theme.of(context).textTheme.titleMedium),
-        SwitchListTile(
-          key: TestIds.parentAllYears,
-          title: const Text('Show all year levels'),
-          value: _allYears,
-          onChanged: (v) => setState(() => _allYears = v),
-        ),
-        FutureBuilder<List<BundleEntry>>(
-          future: learning.bundlesFor(child?.year, allYears: _allYears),
-          builder: (context, snap) => Column(
-            children: [
-              for (final b in snap.data ?? const <BundleEntry>[])
-                ListTile(
-                  title: Text(b.title),
-                  subtitle: Text(
-                    'All ${b.packs.length} packs of year ${b.year}',
-                  ),
-                  trailing: learning.ownsBundle(b)
-                      ? const Text('Owned')
-                      : FilledButton(
-                          key: TestIds.parentBundleBuy(b.productId),
-                          onPressed: () => _buy(context, s, b.productId),
-                          child: Text(
-                            s.purchases.priceOf(b.productId) ?? 'Buy',
-                          ),
-                        ),
+      if (learning != null && !s.webShell)
+        FutureBuilder<bool>(
+          future: _hasExtras,
+          builder: (context, has) => has.data != true
+              ? const SizedBox.shrink()
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 8),
+                    Text(
+                      'Extra packs',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    SwitchListTile(
+                      key: TestIds.parentAllYears,
+                      title: const Text('Show all year levels'),
+                      value: _allYears,
+                      onChanged: (v) => setState(() => _allYears = v),
+                    ),
+                    FutureBuilder<List<BundleEntry>>(
+                      future: learning.bundlesFor(
+                        child?.year,
+                        allYears: _allYears,
+                      ),
+                      builder: (context, snap) => Column(
+                        children: [
+                          for (final b in snap.data ?? const <BundleEntry>[])
+                            ListTile(
+                              title: Text(b.title),
+                              subtitle: Text(
+                                'All ${b.packs.length} packs of year ${b.year}',
+                              ),
+                              trailing: learning.ownsBundle(b)
+                                  ? const Text('Owned')
+                                  : FilledButton(
+                                      key: TestIds.parentBundleBuy(b.productId),
+                                      onPressed: () =>
+                                          buyWithGate(context, s, b.productId),
+                                      child: Text(
+                                        s.purchases.priceOf(b.productId) ??
+                                            'Buy',
+                                      ),
+                                    ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    FutureBuilder<List<CatalogPack>>(
+                      future: learning.packsFor(
+                        child?.year,
+                        allYears: _allYears,
+                      ),
+                      builder: (context, snap) {
+                        final packs = snap.data ?? const <CatalogPack>[];
+                        if (packs.isEmpty) {
+                          return const Text(
+                            'No extra packs for this year level yet.',
+                          );
+                        }
+                        return Column(
+                          children: [
+                            for (final c in packs)
+                              _packTile(context, s, learning, c),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
                 ),
-            ],
-          ),
         ),
-        FutureBuilder<List<CatalogPack>>(
-          future: learning.packsFor(child?.year, allYears: _allYears),
-          builder: (context, snap) {
-            final packs = snap.data ?? const <CatalogPack>[];
-            if (packs.isEmpty) {
-              return const Text('No extra packs for this year level yet.');
-            }
-            return Column(
-              children: [
-                for (final c in packs) _packTile(context, s, learning, c),
-              ],
-            );
-          },
-        ),
-      ],
     ];
-  }
-
-  /// A purchase, or the "not available in this web version" note where there is no store.
-  Future<void> _buy(BuildContext context, Services s, String productId) async {
-    final note = s.purchases.unavailableMessage;
-    if (note != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(note)));
-      return;
-    }
-    await s.purchases.buy(productId);
   }
 
   Widget _packTile(
@@ -504,7 +517,7 @@ class _ParentAreaScreenState extends State<ParentAreaScreen> {
           if (!owned)
             FilledButton(
               key: TestIds.parentPackBuy(c.id),
-              onPressed: () => _buy(context, s, pid),
+              onPressed: () => buyWithGate(context, s, pid),
               child: Text(s.purchases.priceOf(pid) ?? 'Buy'),
             ),
           if (owned && !c.cachedFull)

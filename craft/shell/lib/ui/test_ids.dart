@@ -37,10 +37,14 @@ abstract final class TestIds {
       Key('parent.reminders.day.$weekday');
   static const parentRemindersDenied = Key('parent.reminders.denied');
   static const parentAllYears = Key('parent.allYears');
-  static const parentBuyFull = Key('parent.buy.full');
   static const parentRestore = Key('parent.restore');
   static Key parentPackPreview(String id) => Key('parent.pack.preview.$id');
   static Key parentBundleBuy(String id) => Key('parent.bundle.buy.$id');
+  static const unlockScreen = Key('unlock.screen');
+  static const unlockRestore = Key('unlock.restore');
+  static Key yearBuy(String id) => Key('unlock.buy.$id');
+  static Key yearProduct(String id) => Key('parent.year.$id');
+  static Key lockedTopic(String id) => Key('topic.locked.$id');
   static Key parentPackBuy(String id) => Key('parent.pack.buy.$id');
   static Key parentPackDownload(String id) => Key('parent.pack.download.$id');
   static const parentMobileConfirm = Key('parent.mobile.confirm');
@@ -281,7 +285,6 @@ abstract final class TestIds {
   static Key reportTopic(String key) => Key('report.topic.$key');
   static const parentReset = Key('parent.reset');
   static const parentResetConfirm = Key('parent.reset.confirm');
-  static const parentRemoveAds = Key('parent.removeAds');
 
   /// Exam practice (C7).
   static const examEntry = Key('exam.entry');

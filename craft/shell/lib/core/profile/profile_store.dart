@@ -407,6 +407,20 @@ class ProfileStore extends ChangeNotifier {
     await _commit(d);
   }
 
+  /// Matches the bought packs and years to what the store says: adds the missing ones (a
+  /// reinstall or another device) and drops the refunded ones.
+  Future<void> syncOwnedPacks(Set<String> storeIds) async {
+    final owned = {
+      for (final id in storeIds)
+        if (isExtraProductId(id)) id,
+    };
+    if (owned.length == _data.ownedPacks.length &&
+        owned.containsAll(_data.ownedPacks)) {
+      return;
+    }
+    await _commit(_data.copyWith(ownedPacks: owned));
+  }
+
   // ---- child profiles -----------------------------------------------------
 
   /// The child using the device now. Not saved: the picker shows on every launch.

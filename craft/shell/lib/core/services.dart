@@ -143,6 +143,7 @@ class Services {
       config: config.content,
       profile: profile,
       purchases: purchases,
+      catalog: catalog,
       connectivity: createConnectivityProbe(),
       repository: ContentRepository(
         builtIn: BuiltInContentSource((path) async {
@@ -215,6 +216,18 @@ class Services {
     });
   }
 
+  /// Connects to the store, then matches the owned years to it.
+  Future<void> _startPurchases() async {
+    await purchases.initialize();
+    await syncPurchases();
+  }
+
+  /// Restores and drops refunds. Does nothing when the store cannot say what is owned.
+  Future<void> syncPurchases() async {
+    final owned = await purchases.ownedProductIds();
+    if (owned != null) await profile.syncOwnedPacks(owned);
+  }
+
   /// Explicit "Sign in with Google Play Games" (settings). True when signed in afterwards.
   Future<bool> connectPlayGames() async {
     await identity.signIn();
@@ -236,7 +249,7 @@ class Services {
   Future<void> initPlugins() async {
     await Future.wait([
       ads.initialize(),
-      purchases.initialize(),
+      _startPurchases(),
       notifications.initialize(),
       remoteConfig.refresh(),
     ]);

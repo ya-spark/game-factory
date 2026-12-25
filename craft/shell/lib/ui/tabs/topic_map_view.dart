@@ -192,7 +192,11 @@ class TopicMapSheet extends StatelessWidget {
     required this.onPractise,
     required this.onRevise,
     this.onOther,
+    this.onUnlock,
   });
+
+  /// Set for a topic that waits for a purchase.
+  final VoidCallback? onUnlock;
   final MapNode node;
   final bool showAccuracy;
   final VoidCallback onPractise;
@@ -218,7 +222,17 @@ class TopicMapSheet extends StatelessWidget {
               child: Text(node.name, style: t.styles['heading']!),
             ),
             SizedBox(height: t.sp('sm')),
-            if (!node.isOpen)
+            if (onUnlock != null) ...[
+              Text('This topic is locked.', style: caption),
+              SizedBox(height: t.sp('md')),
+              DsButton(
+                id: 'map.unlock',
+                label: 'Ask a grown-up',
+                icon: 'lock',
+                onPressed: onUnlock!,
+                expand: true,
+              ),
+            ] else if (!node.isOpen)
               Text(
                 'Opens as you go. Keep practising and more questions in this '
                 'topic will open.',

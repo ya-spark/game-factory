@@ -20,6 +20,9 @@ class ProductDef {
     required this.description,
     this.coins = 0,
     this.grants,
+    this.subject,
+    this.year,
+    this.freeTopics = const {},
   });
 
   final String id;
@@ -30,6 +33,15 @@ class ProductDef {
 
   /// Special entitlement, e.g. `remove_ads`.
   final String? grants;
+
+  /// A year product sells one subject of one year: the topics of [subject] and [year] that are
+  /// not in [freeTopics] stay locked until it is owned. Only years on sale are listed in
+  /// products.yaml; every other subject and year is open to all.
+  final String? subject;
+  final int? year;
+  final Set<String> freeTopics;
+
+  bool get isYearProduct => subject != null && year != null;
 
   static const String removeAdsGrant = 'remove_ads_all';
 
@@ -54,6 +66,30 @@ class ProductCatalog {
 
   Set<String> get ids => {for (final p in products) p.id};
 
+  /// The year products on sale, in file order.
+  List<ProductDef> get yearProducts => [
+    for (final p in products)
+      if (p.isYearProduct) p,
+  ];
+
+  ProductDef? yearProduct(String subject, int year) {
+    for (final p in yearProducts) {
+      if (p.subject == subject && p.year == year) return p;
+    }
+    return null;
+  }
+
+  /// True when this topic needs a purchase that [owns] does not confirm.
+  bool isLocked(
+    String subject,
+    int year,
+    String topic, {
+    required bool Function(String productId) owns,
+  }) {
+    final p = yearProduct(subject, year);
+    return p != null && !p.freeTopics.contains(topic) && !owns(p.id);
+  }
+
   factory ProductCatalog.fromYamlString(String source) {
     final root = loadYaml(source) as YamlMap;
     final list = (root['products'] as YamlList?) ?? YamlList();
@@ -70,6 +106,9 @@ class ProductCatalog {
           description: (e['description'] as String?) ?? '',
           coins: (e['coins'] as int?) ?? 0,
           grants: e['grants'] as String?,
+          subject: e['subject'] as String?,
+          year: e['year'] as int?,
+          freeTopics: {...?(e['free_topics'] as YamlList?)?.cast<String>()},
         ),
     ]);
   }

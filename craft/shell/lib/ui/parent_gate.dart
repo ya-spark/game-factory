@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/purchase/parent_gate_guard.dart';
+import '../core/services.dart';
 import 'test_ids.dart';
 
 /// Asks a grown-up (a multiplication) before a real-money purchase. Returns true when answered
@@ -12,6 +13,20 @@ Future<bool> showParentGate(BuildContext context, ParentGateGuard guard) async {
     builder: (_) => _ParentGateDialog(guard: guard),
   );
   return ok ?? false;
+}
+
+/// Every real-money purchase starts here: the grown-up question first in child and teen apps,
+/// then the store. In a build without a store it only says so.
+Future<void> buyWithGate(BuildContext context, Services s, String id) async {
+  final note = s.purchases.unavailableMessage;
+  if (note != null) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(note)));
+    return;
+  }
+  if (!s.config.policy.parentGateOnPurchases ||
+      await showParentGate(context, s.parentGate)) {
+    await s.purchases.buy(id);
+  }
 }
 
 class _ParentGateDialog extends StatefulWidget {

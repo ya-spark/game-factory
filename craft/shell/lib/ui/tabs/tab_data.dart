@@ -10,7 +10,15 @@ typedef PacksLoader = Future<List<LoadedPack>> Function();
 /// Where the tabs read the open items and packs from. Defaults to the app's `LearningService`;
 /// tests pass their own.
 class TabLoaders {
-  const TabLoaders({required this.openItems, required this.packs});
+  const TabLoaders({
+    required this.openItems,
+    required this.packs,
+    this.locked = _none,
+  });
+  static Future<List<LoadedPack>> _none() async => const [];
+
+  /// Topics that wait for a purchase.
+  final PacksLoader locked;
   final OpenItemsLoader openItems;
   final PacksLoader packs;
 
@@ -19,6 +27,7 @@ class TabLoaders {
     return TabLoaders(
       openItems: (id) async => learning?.openItems(id) ?? const <PoolItem>[],
       packs: () async => learning?.loadedPacks() ?? const <LoadedPack>[],
+      locked: () async => learning?.lockedPacks() ?? const <LoadedPack>[],
     );
   }
 }

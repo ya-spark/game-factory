@@ -86,7 +86,10 @@ jobs:
       - name: Check real AdMob IDs are configured
         shell: bash
         run: |
-          if awk '/^admob:/{a=1;next} /^[^ #]/{a=0} a && /^  release:/{r=1;next} a && /^  [a-z]+:/{r=0} a&&r' app.config.yaml | grep -q PLACEHOLDER; then
+          # An app without the ads SDK (the Craft apps) has no AdMob ids to fill in.
+          if ! grep -qs 'google_mobile_ads' pubspec.yaml pubspec.lock; then
+            echo "This app has no ads SDK; no AdMob ids needed."
+          elif awk '/^admob:/{a=1;next} /^[^ #]/{a=0} a && /^  release:/{r=1;next} a && /^  [a-z]+:/{r=0} a&&r' app.config.yaml | grep -q PLACEHOLDER; then
             echo "::error title=AdMob placeholders::app.config.yaml admob.release still has PLACEHOLDER values. Create the AdMob app + ad units and fill them in (docs/PLAY_SETUP.md)."
             exit 1
           fi

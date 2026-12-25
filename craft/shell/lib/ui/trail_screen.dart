@@ -47,7 +47,10 @@ class TrailScreen extends StatefulWidget {
 
 /// What the trail needs: the rungs, the open items (with skill keys) and the packs.
 class TrailData {
-  TrailData(this.skills, this.open, this.packs);
+  TrailData(this.skills, this.open, this.packs, {this.locked = const {}});
+
+  /// `subject/year/topic` of the topics that wait for a purchase: not on the trail.
+  final Set<String> locked;
   final SkillMap skills;
   final List<PoolItem> open;
   final List<LoadedPack> packs;
@@ -64,7 +67,16 @@ class _TrailScreenState extends State<TrailScreen> {
     if (learning == null) return TrailData(SkillMap.empty, const [], const []);
     final skills = await learning.skills();
     final open = await learning.openItems(widget.child.id);
-    return TrailData(skills, open, await learning.loadedPacks());
+    final locked = {
+      for (final l in await learning.lockedPacks())
+        '${l.pack.subject}/${l.pack.year}/${l.pack.topic}',
+    };
+    return TrailData(
+      skills,
+      open,
+      await learning.loadedPacks(),
+      locked: locked,
+    );
   }
 
   @override
@@ -80,15 +92,19 @@ class _TrailScreenState extends State<TrailScreen> {
 
   SkillRules get _rules => SkillRules.forYear(_child.year);
 
-  List<TrailNode> _nodes(TrailData d, String subject) => Trail.build(
-    subject: subject,
-    year: _child.year ?? 0,
-    skills: d.skills,
-    progress: _child.progress,
-    open: d.open,
-    rules: _rules,
-    today: ServicesScope.of(context).profile.today,
-  );
+  List<TrailNode> _nodes(TrailData d, String subject) => [
+    for (final n in Trail.build(
+      subject: subject,
+      year: _child.year ?? 0,
+      skills: d.skills,
+      progress: _child.progress,
+      open: d.open,
+      rules: _rules,
+      today: ServicesScope.of(context).profile.today,
+    ))
+      if (!d.locked.contains('$subject/${_child.year ?? 0}/${n.skill.topic}'))
+        n,
+  ];
 
   Set<String> get _unlocked =>
       ServicesScope.of(context).profile.data.unlockedGames.toSet();

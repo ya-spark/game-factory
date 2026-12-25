@@ -11,14 +11,13 @@ import '../kit/ds_chips.dart';
 import '../parent_area_screen.dart';
 import '../parent_gate.dart';
 import '../kit/ds_art.dart';
-import '../shop_screen.dart';
 import '../test_ids.dart';
 import '../theme/app_theme.dart';
 import 'play_tab.dart';
 import 'tab_data.dart';
 
 /// Shop (Game mode): avatars (shapes, never people), colour themes and coin-locked games, all
-/// bought with coins. Coin packs, Remove Ads and Full Unlock are behind the parent gate; no
+/// bought with coins. Year purchases are behind the parent gate; no
 /// money price is shown on this page.
 class ShopTab extends StatelessWidget {
   const ShopTab({super.key, required this.child, this.registry, this.loaders});
@@ -194,7 +193,9 @@ class ShopTab extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Coin packs, Remove Ads and the full pack are for a grown-up.',
+                  ServicesScope.of(context).catalog.yearProducts.isEmpty
+                      ? 'Progress and settings are for a grown-up.'
+                      : 'Buying a year of topics is for a grown-up.',
                   style: t.styles['body']!,
                 ),
                 SizedBox(height: t.sp('sm')),
@@ -203,19 +204,7 @@ class ShopTab extends StatelessWidget {
                   label: 'Ask a grown-up',
                   icon: 'lock',
                   kind: DsButtonKind.secondary,
-                  onPressed: () => gated(
-                    s.config.content.enabled
-                        ? const ParentAreaScreen()
-                        : const ShopScreen(),
-                  ),
-                ),
-                SizedBox(height: t.sp('xs')),
-                DsButton(
-                  id: 'shop.coins',
-                  label: 'Coins and Remove Ads',
-                  icon: 'lock',
-                  kind: DsButtonKind.ghost,
-                  onPressed: () => gated(const ShopScreen()),
+                  onPressed: () => gated(const ParentAreaScreen()),
                 ),
               ],
             ),

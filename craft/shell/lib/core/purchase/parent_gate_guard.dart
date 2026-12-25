@@ -4,7 +4,7 @@ import '../clock.dart';
 
 enum GateAnswer { correct, wrong, locked }
 
-/// Pure-Dart rules of the parent gate: a multiplication with factors 6 to 9, new numbers after
+/// Pure-Dart rules of the parent gate: a two-digit multiplication (12 to 19 times 6 to 9), new numbers after
 /// every wrong answer, and a lock after [maxWrong] wrong answers in a row.
 /// The clock is injectable so tests can move time.
 class ParentGateGuard {
@@ -19,7 +19,7 @@ class ParentGateGuard {
 
   final Clock _clock;
   final Random _random;
-  int a = 6;
+  int a = 12;
   int b = 6;
   int _wrongInARow = 0;
   DateTime? _lockedUntil;
@@ -40,7 +40,7 @@ class ParentGateGuard {
   }
 
   void newQuestion() {
-    a = 6 + _random.nextInt(4);
+    a = 12 + _random.nextInt(8);
     b = 6 + _random.nextInt(4);
   }
 

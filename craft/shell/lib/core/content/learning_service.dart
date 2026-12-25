@@ -4,7 +4,7 @@ import 'package:game_core/engine/engine.dart';
 
 import '../clock.dart';
 import '../config/app_config.dart';
-import '../profile/child_profile.dart';
+import '../config/products.dart';
 import '../profile/profile_store.dart';
 import '../purchase/purchase_service.dart';
 import 'connectivity_probe.dart';
@@ -18,6 +18,7 @@ class LearningService {
     required this.repository,
     required this.connectivity,
     required this.purchases,
+    this.catalog = const ProductCatalog([]),
     Clock? clock,
   }) : _clock = clock ?? DateTime.now;
 
@@ -26,7 +27,13 @@ class LearningService {
   final ContentRepository repository;
   final ConnectivityProbe connectivity;
   final PurchaseService purchases;
+
+  /// The products of this app: says which topics need a purchase.
+  final ProductCatalog catalog;
   final Clock _clock;
+
+  /// Every pack, read once: a year product has too many to read again for each screen.
+  Future<List<LoadedPack>>? _all;
 
   DownloadSettings get downloadSettings =>
       config.downloadSettings(wifiOnly: profile.data.downloadWifiOnly);
@@ -42,33 +49,82 @@ class LearningService {
         connection: await connectivity.current(),
         settings: downloadSettings,
       );
+      _all = null;
       await purchases.registerExtraProducts(await repository.productIds());
     } on Object {
       // silent: the app works offline from the built-in content
     }
   }
 
+  Future<List<LoadedPack>> _everyPack() => _all ??= () async {
+    return [
+      for (final l in await repository.loadAllForPlay())
+        LoadedPack(l.pack, previewOnly: l.previewOnly),
+    ];
+  }();
+
+  bool _isLocked(ContentPack p) =>
+      !p.isExtra &&
+      catalog.isLocked(p.subject, p.year, p.topic, owns: profile.ownsPack);
+
+  /// The packs this device may play: locked topics of a year on sale are left out.
   Future<List<LoadedPack>> _loaded() async => [
-    for (final l in await repository.loadAllForPlay())
-      LoadedPack(l.pack, previewOnly: l.previewOnly),
+    for (final l in await _everyPack())
+      if (!_isLocked(l.pack)) l,
   ];
 
-  /// Opens today's items for the child (daily release of built-in content) and saves it.
-  /// Needs the child's year; does nothing before the year is picked.
-  Future<ChildProfile?> refreshRelease(String childId) async {
-    final child = profile.children.where((c) => c.id == childId).firstOrNull;
-    final year = child?.year;
-    if (child == null || year == null) return child;
-    final next = ReleaseEngine.refresh(
-      child.progress,
-      await _loaded(),
-      year,
-      today,
-      config.dailyRelease,
-    );
-    await profile.setChildProgress(childId, next);
-    return profile.children.firstWhere((c) => c.id == childId);
+  /// The topics that wait for a purchase, in teaching order, for the locked rows.
+  Future<List<LoadedPack>> lockedPacks() async {
+    final locked = [
+      for (final l in await _everyPack())
+        if (_isLocked(l.pack)) l,
+    ];
+    return _inTeachingOrder(locked);
   }
+
+  /// How many topics a year product holds, and how many of them are free.
+  Future<({int topics, int free})> topicCounts(ProductDef product) async {
+    var topics = 0;
+    var free = 0;
+    for (final l in await _everyPack()) {
+      final p = l.pack;
+      if (p.isExtra || p.subject != product.subject || p.year != product.year) {
+        continue;
+      }
+      topics++;
+      if (product.freeTopics.contains(p.topic)) free++;
+    }
+    return (topics: topics, free: free);
+  }
+
+  Future<List<LoadedPack>> _inTeachingOrder(List<LoadedPack> packs) async {
+    Topics topics;
+    try {
+      topics = Topics.parse(
+        await rootBundle.loadString('assets/content/topics.yaml'),
+      );
+    } on Object {
+      return packs;
+    }
+    int rank(ContentPack p) {
+      final i = topics.orderFor(p.subject, p.year).indexOf(p.topic);
+      return i < 0 ? 1 << 20 : i;
+    }
+
+    return packs..sort((a, b) {
+      final y = a.pack.year.compareTo(b.pack.year);
+      if (y != 0) return y;
+      final s = a.pack.subject.compareTo(b.pack.subject);
+      return s != 0 ? s : rank(a.pack).compareTo(rank(b.pack));
+    });
+  }
+
+  /// Every built-in item on this device is open; locked topics are not among the packs.
+  List<PoolItem> _open(
+    List<LoadedPack> packs,
+    ChildProgress progress,
+    SkillMap skills,
+  ) => OpenItems.compute(packs, progress, fullUnlock: true, skills: skills);
 
   /// Year levels the built-in content covers (0 = Foundation), lowest first. The year picker
   /// offers these, so each app lists only its own years. Empty when the content cannot be read.
@@ -118,15 +174,9 @@ class LearningService {
     if (!map.isEmpty &&
         child.progress.skills.isEmpty &&
         child.progress.items.isNotEmpty) {
-      final everything = OpenItems.compute(
-        packs,
-        child.progress,
-        fullUnlock: true,
-        skills: map,
-      );
       final moved = migrateToSkills(
         child.progress,
-        everything,
+        _open(packs, child.progress, map),
         rulesFor(child.year),
       );
       if (!identical(moved, child.progress)) {
@@ -134,12 +184,7 @@ class LearningService {
         return openItems(childId);
       }
     }
-    return OpenItems.compute(
-      packs,
-      child.progress,
-      fullUnlock: profile.data.fullUnlock,
-      skills: map,
-    );
+    return _open(packs, child.progress, map);
   }
 
   /// Records one answer for a child.
@@ -187,21 +232,32 @@ class LearningService {
 
   bool ownsBundle(BundleEntry b) => profile.ownsPack(b.productId);
 
-  Future<DownloadResult> downloadPreview(CatalogPack c) async => repository
-      .download(c, PackPart.preview, connection: await connectivity.current());
+  Future<DownloadResult> downloadPreview(CatalogPack c) async {
+    final r = await repository.download(
+      c,
+      PackPart.preview,
+      connection: await connectivity.current(),
+    );
+    _all = null;
+    return r;
+  }
 
   /// Full pack download. Returns `needsParentApproval` on mobile data above the size limit;
   /// call again with `parentApproved: true` after the grown-up agrees.
   Future<DownloadResult> downloadFull(
     CatalogPack c, {
     bool parentApproved = false,
-  }) async => repository.download(
-    c,
-    PackPart.full,
-    connection: await connectivity.current(),
-    settings: downloadSettings,
-    parentApproved: parentApproved,
-  );
+  }) async {
+    final r = await repository.download(
+      c,
+      PackPart.full,
+      connection: await connectivity.current(),
+      settings: downloadSettings,
+      parentApproved: parentApproved,
+    );
+    _all = null;
+    return r;
+  }
 
   /// Starts the purchase (the caller has already passed the parent gate).
   Future<void> buy(String productId) => purchases.buy(productId);

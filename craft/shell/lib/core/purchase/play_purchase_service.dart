@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart' as iap;
+import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 
 import '../config/products.dart';
 import 'purchase_service.dart';
@@ -56,7 +57,7 @@ class PlayPurchaseService implements PurchaseService {
     for (final p in list) {
       switch (p.status) {
         case iap.PurchaseStatus.pending:
-          break;
+          _updates.add(PurchaseUpdate(p.productID, PurchaseStatus.pending));
         case iap.PurchaseStatus.purchased:
         case iap.PurchaseStatus.restored:
           _updates.add(
@@ -117,6 +118,27 @@ class PlayPurchaseService implements PurchaseService {
 
   @override
   Future<void> restore() => _iap.restorePurchases();
+
+  @override
+  Future<Set<String>?> ownedProductIds() async {
+    if (!_available) return null;
+    try {
+      final r = await _iap
+          .getPlatformAddition<InAppPurchaseAndroidPlatformAddition>()
+          .queryPastPurchases();
+      if (r.error != null) return null;
+      final owned = <String>{};
+      for (final p in r.pastPurchases) {
+        if (p.status == iap.PurchaseStatus.pending) continue;
+        owned.add(p.productID);
+        if (p.pendingCompletePurchase) await _iap.completePurchase(p);
+      }
+      return owned;
+    } on Object catch (e) {
+      debugPrint('Owned products query failed: $e');
+      return null;
+    }
+  }
 
   @override
   String? get unavailableMessage => null;
